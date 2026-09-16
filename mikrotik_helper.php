@@ -394,9 +394,60 @@ function renewHotspotUser($API, $username, $profile, $limitUptime)
         return false;
     }
 
+    // ── COUNTER LAZIMA ZISAFISHWE KWANZA ──
+    // MikroTik hulinganisha `uptime` (jumla iliyokusanywa tangu mwanzo)
+    // na `limit-uptime`. Mteja aliyemaliza 1d/1d akipewa limit-uptime
+    // mpya ya 24h anabaki amezuiliwa PAPO HAPO - uptime yake bado ni 24h.
+    // Bila hii, "Renew" ilionekana imefanikiwa lakini mteja hakupata
+    // intaneti hata kidogo.
+    $API->comm('/ip/hotspot/user/reset-counters', [
+        '.id' => $users[0]['.id']
+    ]);
+
+    // disabled=no ni LAZIMA: expire_vouchers.php huzima vocha muda
+    // ukiisha. Bila kuiwasha hapa, renew ingesasisha profile na muda
+    // wa mtumiaji ambaye bado amezimwa - asingeweza kuingia kabisa.
     return $API->comm('/ip/hotspot/user/set', [
         '.id'          => $users[0]['.id'],
         'profile'      => $profile,
-        'limit-uptime' => $limitUptime
+        'limit-uptime' => $limitUptime,
+        'disabled'     => 'no'
     ]);
+}
+
+/**
+ * ZIMA (disabled=yes) vocha/user kwenye MikroTik - inatumiwa na
+ * expire_vouchers.php pale muda wa vocha unapoisha.
+ *
+ * KWA NINI KUZIMA BADALA YA KUFUTA:
+ * renew.php inahitaji user AWEPO kwenye MikroTik (renewHotspotUser()
+ * hurudisha false kama hayupo). Tukimfuta kila anayeisha muda, kitufe
+ * cha "Renew" kingevunjika kwa kila mteja wa zamani. Kuzima kunakata
+ * intaneti vilevile lakini kunabakisha njia ya kurudi.
+ *
+ * @return bool|null - true amezimwa (au alishazimwa), false MikroTik
+ *                     imekataa, null hayupo kabisa kwenye router
+ */
+function disableHotspotUserOnMikrotik($API, $username)
+{
+    $users = $API->comm('/ip/hotspot/user/print', ['?name' => $username]);
+
+    if (empty($users) || !is_array($users) || !isset($users[0]['.id'])) {
+        return null; // hayupo - hakuna cha kuzima, wala njia ya kuingia
+    }
+
+    // Akiwa ameshazimwa, usitume amri bure kila mzunguko wa cron.
+    if (($users[0]['disabled'] ?? 'false') === 'true') {
+        return true;
+    }
+
+    $res = $API->comm('/ip/hotspot/user/set', [
+        '.id'      => $users[0]['.id'],
+        'disabled' => 'yes'
+    ]);
+
+    // comm() hurudisha array; kosa halisi huja kama '!trap'. Kuangalia
+    // `!== false` PEKEE huhesabu hata jibu la kosa kama mafanikio
+    // (somo lile lile la kick_user.php).
+    return ($res !== false && !isset($res['!trap']));
 }

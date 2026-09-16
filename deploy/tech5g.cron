@@ -2,7 +2,7 @@
 # tech5g.cron — sakinisha kama /etc/cron.d/tech5g
 #
 #   sudo install -m 644 -o root -g root deploy/tech5g.cron /etc/cron.d/tech5g
-#   sudo touch /var/log/tech5g-{vouchers,router-health,payouts}.log
+#   sudo touch /var/log/tech5g-{vouchers,router-health,payouts,expiry}.log
 #   sudo chown tech5g:tech5g /var/log/tech5g-*.log
 #
 # (cron hugundua mabadiliko ya /etc/cron.d yenyewe - hakuna haja ya
@@ -24,6 +24,19 @@
 #                            mara 5; bila cron, cash-out hubaki
 #                            'awaiting_approval' MILELE.
 #
+# Tarehe 2026-09-16 iligundulika kazi ya NNE iliyokuwa HAIPO KABISA:
+#
+#   expire_vouchers        — vocha ikiisha muda HAKUNA kilichoikata.
+#                            Uthibitisho: vouchers.status='expired'
+#                            ilikuwa na rekodi SIFURI tangu mfumo uanze.
+#                            Router ya TAVETA ilikuwa na vocha 18
+#                            zilizoisha muda ambazo BADO zilikuwa na
+#                            haki ya kuingia; wawili walikuwa ONLINE.
+#                            `limit-uptime` ya MikroTik HAIWEZI kuziba
+#                            pengo hili - inahesabu muda ulioungana,
+#                            siyo kalenda (vocha ya siku 1 kwa mtu
+#                            anayetumia saa 1 kwa siku = siku 24).
+#
 # MUHIMU: zinaendeshwa kama mtumiaji `tech5g`, siyo root. Mtumiaji huyo
 # yuko kwenye group `tech5g`, hivyo anaweza kusoma secrets.env (640
 # root:tech5g). Usizibadilishe ziwe root bila sababu.
@@ -44,3 +57,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 
 # hali ya cash-out (Snippe huacha kujaribu webhook baada ya mara 5)
 */5 * * * * tech5g set -a; . /var/www/tech5g/private/secrets.env; set +a; php /var/www/tech5g/app/poll_payouts.php >> /var/log/tech5g-payouts.log 2>&1
+
+# muda wa vocha ukiisha, intaneti LAZIMA ikatike (dakika 5 = ucheleweshaji
+# mbaya zaidi anaoweza kupata mteja asiyelipa)
+*/5 * * * * tech5g set -a; . /var/www/tech5g/private/secrets.env; set +a; php /var/www/tech5g/app/expire_vouchers.php >> /var/log/tech5g-expiry.log 2>&1
