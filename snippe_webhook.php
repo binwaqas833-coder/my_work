@@ -98,11 +98,29 @@ if (strncmp($aina, 'payment.', 8) === 0) {
     $external_id = trim((string)($metadata['transaction_id'] ?? ''));
 
     if ($external_id === '' && $snippe_ref !== '') {
-        $q = $conn->prepare("SELECT transaction_id FROM payment_transactions WHERE gateway_reference = ? LIMIT 1");
+        // Muamala MMOJA anaweza kuwa amekwisha dai malipo haya (mteja
+        // alibonyeza "Lipa" mara mbili). Huyo ndiye mmiliki halali - siyo
+        // "wa kwanza tuliyemkuta", ambaye LIMIT 1 bila ORDER BY humpa
+        // MySQL uhuru wa kuchagua tofauti kila mara.
+        $q = $conn->prepare("SELECT transaction_id FROM gateway_payment_claims WHERE gateway_reference = ? LIMIT 1");
         $q->bind_param("s", $snippe_ref);
         $q->execute();
         if ($row = $q->get_result()->fetch_assoc()) $external_id = $row['transaction_id'];
         $q->close();
+
+        if ($external_id === '') {
+            // Bado hakuna aliyedai - chukua rekodi ya KWANZA kwa muda.
+            // completeVoucherPayment() ndiyo itakayoamua mmiliki kwa njia
+            // ya atomic; hapa tunahitaji tu mahali pa kuanzia.
+            $q = $conn->prepare(
+                "SELECT transaction_id FROM payment_transactions
+                  WHERE gateway_reference = ? ORDER BY created_at ASC, id ASC LIMIT 1"
+            );
+            $q->bind_param("s", $snippe_ref);
+            $q->execute();
+            if ($row = $q->get_result()->fetch_assoc()) $external_id = $row['transaction_id'];
+            $q->close();
+        }
 
         if ($external_id === '') {
             $q2 = $conn->prepare("SELECT payment_transaction_id FROM subscriptions WHERE gateway_reference = ? LIMIT 1");
@@ -121,15 +139,28 @@ if (strncmp($aina, 'payment.', 8) === 0) {
     }
 
     // Hifadhi reference ya Snippe (ya kunukuu kwa support yao)
+    //
+    // try/catch: uq_completed_gateway_ref inakataa reference moja kuwa na
+    // miamala miwili 'completed'. Rekodi iliyokamilishwa bila reference
+    // (mfano admin alibonyeza "Kukamilisha") ikipokea reference ya malipo
+    // ambayo tayari yana muamala mwingine uliokamilika, UPDATE hii
+    // inakataliwa - na hilo ni SAHIHI. Lakini lisitupe 500: webhook
+    // isiyojibu 2xx huanzisha mzunguko wa Snippe wa kujaribu tena.
     if ($snippe_ref !== '') {
-        if (strncmp($external_id, 'SUB-', 4) === 0) {
-            $g = $conn->prepare("UPDATE subscriptions SET gateway_reference=? WHERE payment_transaction_id=?");
-        } else {
-            $g = $conn->prepare("UPDATE payment_transactions SET gateway_reference=? WHERE transaction_id=?");
+        try {
+            if (strncmp($external_id, 'SUB-', 4) === 0) {
+                $g = $conn->prepare("UPDATE subscriptions SET gateway_reference=? WHERE payment_transaction_id=?");
+            } else {
+                $g = $conn->prepare("UPDATE payment_transactions SET gateway_reference=? WHERE transaction_id=?");
+            }
+            $g->bind_param("ss", $snippe_ref, $external_id);
+            $g->execute();
+            $g->close();
+        } catch (\Throwable $e) {
+            logSystemError($conn, 'snippe_webhook.php',
+                'Imeshindikana kuhifadhi reference ya Snippe: ' . $e->getMessage(),
+                ['context' => ['transaction_id' => $external_id, 'snippe_ref' => $snippe_ref]]);
         }
-        $g->bind_param("ss", $snippe_ref, $external_id);
-        $g->execute();
-        $g->close();
     }
 
     if (strncmp($external_id, 'SUB-', 4) === 0) {
@@ -152,6 +183,11 @@ if (strncmp($aina, 'payment.', 8) === 0) {
             logSystemError($conn, 'snippe_webhook.php',
                 'Malipo yamepokelewa lakini vocha bado haijatolewa (itajaribiwa tena): ' . $res['message'],
                 ['context' => ['transaction_id' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        } elseif ($res['status'] === 'duplicate') {
+            // Mteja alibonyeza "Lipa" mara mbili na Snippe wakarudisha
+            // reference ile ile; vocha ilikwisha tolewa kwenye rekodi
+            // mwenzake. Hakuna hatua - na MUHIMU: hakuna mkopo wa pili
+            // kwa reseller. Tunakubali kimya kimya.
         } elseif ($res['status'] === 'failed') {
             // Haitokei kwa muamala uliolipiwa (mfano: transaction_id haipo
             // kwenye database kabisa). Ni ishara ya tatizo kubwa la data.

@@ -67,6 +67,42 @@ function completeVoucherPayment($conn, $transaction_id)
         // Muamala uliolipiwa hauwezi kufika hapa (angalia maelezo ya juu).
         return ['status' => 'failed', 'voucher_code' => null, 'message' => 'Malipo yalishindikana.'];
     }
+    if ($txn['status'] === 'duplicate') {
+        // Rekodi hii inaelekeza kwenye malipo ambayo tayari yametolewa
+        // vocha kupitia muamala mwingine. Mteja ANA vocha yake - tunamrudishia
+        // ile ile, siyo kumtengenezea nyingine.
+        return ['status'       => 'duplicate',
+                'voucher_code' => voucherYaMalipoYaleYale($conn, $txn['gateway_reference']),
+                'message'      => 'Malipo haya tayari yametolewa vocha.'];
+    }
+
+    // ── MALIPO MAMOJA YA GATEWAY = VOCHA MOJA = MKOPO MMOJA ──
+    // (2026-09-18) Mteja anapobonyeza "Lipa" mara mbili, lipia.php ilikuwa
+    // inatengeneza rekodi MBILI - lakini Snippe hawaanzishi malipo mapya kwa
+    // namba na kiasi kile kile ndani ya sekunde ~90: wanarudisha reference
+    // ILE ILE. Rekodi zetu mbili zikaelekeza kwenye MALIPO MAMOJA, zote
+    // zikakamilika (moja kwa webhook, nyingine kwa poll), na reseller
+    // akalipwa MARA MBILI kwa pesa iliyotoka MARA MOJA.
+    //
+    // Ulinzi wa claimed_at hapa chini HAUTOSHI: unalinda rekodi MOJA
+    // isishughulikiwe na watu wawili, siyo MALIPO MOJA yasitengeneze vocha
+    // mbili kupitia rekodi tofauti.
+    //
+    // gateway_payment_claims ina PRIMARY KEY juu ya gateway_reference,
+    // hivyo INSERT inafanikiwa kwa muamala MMOJA tu kwa kila malipo halisi.
+    // Tunaidai KABLA ya kutengeneza vocha - siyo baada - ili aliyeshindwa
+    // asiwahi kugusa MikroTik wala salio.
+    if (!empty($txn['gateway_reference'])) {
+        $mmiliki = daiMalipoYaGateway($conn, $txn['gateway_reference'], $transaction_id);
+
+        if ($mmiliki !== $transaction_id) {
+            // Muamala MWINGINE tayari ameyadai malipo haya.
+            markTransactionDuplicate($conn, $transaction_id, $mmiliki);
+            return ['status'       => 'duplicate',
+                    'voucher_code' => voucherYaMalipoYaleYale($conn, $txn['gateway_reference']),
+                    'message'      => 'Malipo haya tayari yametolewa vocha.'];
+        }
+    }
 
     // ── ULINZI DHIDI YA VOCHA MBILI KWA MALIPO MAMOJA ──
     // Webhook ya gateway na poll ya ukurasa wa mteja zinaweza kufika
@@ -211,18 +247,136 @@ function completeVoucherPayment($conn, $transaction_id)
     // next_attempt_at inafutwa: deni limelipwa, cron isiiguse tena.
     // fail_reason inafutwa pia - vinginevyo sababu ya jaribio lililoshindwa
     // ingebaki ikionekana kwenye rekodi iliyofanikiwa.
-    $u = $conn->prepare(
-        "UPDATE payment_transactions
-            SET status='completed', voucher_code=?,
-                fee_percent=?, fee_amount=?, net_amount=?,
-                fail_reason=NULL, next_attempt_at=NULL, updated_at=NOW()
-          WHERE transaction_id=?"
-    );
-    $u->bind_param("sddds", $voucher_code, $fee_p, $fee, $net, $transaction_id);
-    $u->execute();
-    $u->close();
+    //
+    // try/catch: uq_completed_gateway_ref inaweza kukataa UPDATE hii endapo
+    // reference hii tayari ina muamala 'completed' (hali ambayo claim ya
+    // hapo juu inapaswa kuwa imezuia - hivyo ni ishara ya data mbovu, siyo
+    // mtiririko wa kawaida). Vocha TAYARI imetengenezwa na kupandishwa
+    // router, na mteja anaisubiri; hivyo tunamkabidhi vocha yake na kuacha
+    // kelele kwenye error_logs badala ya kumtupia 500 - webhook ikipata 500
+    // Snippe huanza mzunguko wa kujaribu tena bila mwisho.
+    try {
+        $u = $conn->prepare(
+            "UPDATE payment_transactions
+                SET status='completed', voucher_code=?,
+                    fee_percent=?, fee_amount=?, net_amount=?,
+                    fail_reason=NULL, next_attempt_at=NULL, updated_at=NOW()
+              WHERE transaction_id=?"
+        );
+        $u->bind_param("sddds", $voucher_code, $fee_p, $fee, $net, $transaction_id);
+        $u->execute();
+        $u->close();
+    } catch (\Throwable $e) {
+        logSystemError($conn, 'payment_helper.php',
+            "Imeshindikana kuweka {$transaction_id} 'completed': " . $e->getMessage(),
+            ['user_id' => $user_id, 'router_id' => $router_id,
+             'context' => ['voucher_code' => $voucher_code,
+                           'gateway_reference' => $txn['gateway_reference'] ?? '']]);
+    }
 
     return ['status' => 'completed', 'voucher_code' => $voucher_code, 'message' => 'Malipo yamekamilika.'];
+}
+
+/**
+ * DAI MALIPO MAMOJA YA GATEWAY KWA NIABA YA MUAMALA MMOJA.
+ *
+ * Inarudisha transaction_id ya MMILIKI HALALI wa malipo haya - ambaye
+ * anaweza kuwa mwitaji mwenyewe (ameshinda, aendelee) au mwingine
+ * (mwitaji ni nakala, asimame).
+ *
+ * KWA NINI JEDWALI TOFAUTI NA SIYO ukaguzi wa kawaida wa SELECT?
+ * Kwa sababu SELECT-kisha-INSERT ina mwanya wa mbio: miamala miwili
+ * ingeweza kusoma "hakuna aliyedai" kwa wakati mmoja na wote wakaendelea.
+ * Tarehe 2026-09-18 tofauti kati ya nyakati mbili za kudai ilikuwa
+ * SEKUNDE TATU - mwanya halisi, siyo wa kinadharia. PRIMARY KEY ya
+ * MySQL haina mwanya: INSERT ya pili inashindikana, hakuna namna.
+ */
+function daiMalipoYaGateway($conn, string $gateway_reference, string $transaction_id): string
+{
+    try {
+        $ins = $conn->prepare(
+            "INSERT INTO gateway_payment_claims (gateway_reference, transaction_id) VALUES (?, ?)"
+        );
+        $ins->bind_param("ss", $gateway_reference, $transaction_id);
+        $ins->execute();
+        $ins->close();
+
+        return $transaction_id;   // tumeshinda - malipo haya ni yetu
+    } catch (\Throwable $e) {
+        // Duplicate key (1062) = mwingine alishadai. Hitilafu nyingine
+        // yoyote ya database tunaichukulia vivyo hivyo: kutokujua ni
+        // nani mmiliki ni sababu ya KUSIMAMA, siyo ya kuendelea kutoa
+        // vocha ambayo inaweza kuwa ya pili.
+        $q = $conn->prepare(
+            "SELECT transaction_id FROM gateway_payment_claims WHERE gateway_reference = ? LIMIT 1"
+        );
+        $q->bind_param("s", $gateway_reference);
+        $q->execute();
+        $row = $q->get_result()->fetch_assoc();
+        $q->close();
+
+        return $row['transaction_id'] ?? '';
+    }
+}
+
+/**
+ * Vocha iliyotolewa kwa malipo fulani ya gateway (ya muamala ULIOSHINDA).
+ *
+ * Mteja aliyelipa MARA MOJA anastahili kuona vocha YAKE, hata kama
+ * ukurasa anaoutazama ni wa rekodi ya nakala. Hivyo poll ya rekodi ya
+ * nakala inarudisha kodi hii - siyo "hitilafu", wala siyo kodi mpya.
+ */
+function voucherYaMalipoYaleYale($conn, ?string $gateway_reference): ?string
+{
+    if (empty($gateway_reference)) {
+        return null;
+    }
+
+    $q = $conn->prepare(
+        "SELECT voucher_code FROM payment_transactions
+          WHERE gateway_reference = ? AND status = 'completed' AND voucher_code IS NOT NULL
+          LIMIT 1"
+    );
+    $q->bind_param("s", $gateway_reference);
+    $q->execute();
+    $row = $q->get_result()->fetch_assoc();
+    $q->close();
+
+    return $row['voucher_code'] ?? null;
+}
+
+/**
+ * REKODI HII NI NAKALA YA MALIPO YALE YALE - haitoi vocha, haiingii
+ * kwenye salio.
+ *
+ * ⚠️ SIYO 'failed'. 'failed' ina maana "mteja HAKULIPA" (angalia
+ * markTransactionFailed), na hapa mteja ALILIPA - mara moja tu, na
+ * akapata vocha yake kupitia muamala mwenzake. Kuiita 'failed'
+ * kungeficha ukweli na kuvuruga ripoti za malipo yaliyoshindikana.
+ *
+ * net_amount na fee_amount zinawekwa 0: balance_helper.php inahesabu
+ * status='completed' pekee, lakini tunazifuta pia ili rekodi isidanganye
+ * yeyote anayeisoma moja kwa moja.
+ */
+function markTransactionDuplicate($conn, string $transaction_id, string $mmiliki): void
+{
+    $sababu = mb_substr(
+        $mmiliki !== ''
+            ? "Nakala ya malipo yale yale ya Snippe - vocha ilitolewa kwenye $mmiliki."
+            : 'Nakala ya malipo yale yale ya Snippe - vocha ilitolewa kwenye muamala mwingine.',
+        0, 255
+    );
+
+    $u = $conn->prepare(
+        "UPDATE payment_transactions
+            SET status='duplicate', fee_amount=0, net_amount=0, fail_reason=?,
+                claimed_at=NULL, next_attempt_at=NULL, updated_at=NOW()
+          WHERE transaction_id=?
+            AND status NOT IN ('completed','duplicate')"
+    );
+    $u->bind_param("ss", $sababu, $transaction_id);
+    $u->execute();
+    $u->close();
 }
 
 /**
@@ -256,7 +410,7 @@ function markTransactionPaidPendingVoucher($conn, $transaction_id, $reason)
                 next_attempt_at   = DATE_ADD(NOW(), INTERVAL LEAST(POW(2, LEAST(delivery_attempts + 1, 5)), 30) MINUTE),
                 updated_at        = NOW()
           WHERE transaction_id = ?
-            AND status <> 'completed'"
+            AND status NOT IN ('completed','duplicate')"
     );
     $u->bind_param("ss", $reason, $transaction_id);
     $u->execute();
@@ -287,7 +441,7 @@ function markTransactionFailed($conn, $transaction_id, $reason)
         "UPDATE payment_transactions
          SET status='failed', fail_reason=?, claimed_at=NULL, next_attempt_at=NULL, updated_at=NOW()
          WHERE transaction_id=?
-           AND status NOT IN ('completed','paid_pending_voucher')"
+           AND status NOT IN ('completed','paid_pending_voucher','duplicate')"
     );
     $u->bind_param("ss", $reason, $transaction_id);
     $u->execute();

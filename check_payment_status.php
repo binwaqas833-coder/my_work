@@ -50,6 +50,18 @@ function jibuLaVocha(array $res): array {
             'message' => 'Malipo yako yamepokelewa. Tunaandaa vocha yako...',
         ];
     }
+
+    // 'duplicate' = rekodi hii ni ya mbonyezo la pili la mteja, na malipo
+    // yale yale tayari yametolewa vocha kwenye rekodi mwenzake. Mteja
+    // ALILIPA (mara moja) na ANA haki ya vocha yake - hivyo tunamwonyesha
+    // kodi ILE ILE, siyo "hitilafu" wala kodi mpya.
+    if ($res['status'] === 'duplicate') {
+        return empty($res['voucher_code'])
+            ? ['status'  => 'processing',
+               'message' => 'Malipo yako yamepokelewa. Tunaandaa vocha yako...']
+            : ['status' => 'completed', 'voucher_code' => $res['voucher_code']];
+    }
+
     return [
         'status'       => $res['status'],
         'voucher_code' => $res['voucher_code'],
@@ -82,6 +94,16 @@ if ($txn['status'] === 'completed') {
 }
 if ($txn['status'] === 'failed') {
     jibu(['status' => 'failed', 'message' => $txn['fail_reason'] ?: 'Malipo yameshindikana.']);
+}
+
+// ── REKODI HII NI NAKALA YA MALIPO YALE YALE ──
+// Mteja alibonyeza "Lipa" mara mbili; pesa ilitoka MARA MOJA na vocha
+// ilitolewa kwenye rekodi mwenzake. Tunamwonyesha vocha yake halali.
+if ($txn['status'] === 'duplicate') {
+    $kodi = voucherYaMalipoYaleYale($conn, $txn['gateway_reference']);
+    jibu($kodi
+        ? ['status' => 'completed', 'voucher_code' => $kodi]
+        : ['status' => 'processing', 'message' => 'Malipo yako yamepokelewa. Tunaandaa vocha yako...']);
 }
 
 // ── PESA IMEINGIA LAKINI VOCHA HAIJATOKA ──

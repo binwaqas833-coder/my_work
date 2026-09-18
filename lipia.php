@@ -88,44 +88,82 @@ if (!PAYMENT_MOCK_MODE && $price < SNIPPE_MIN_AMOUNT) {
     onyeshaUkurasaWaHitilafu("Kifurushi hiki (TSh " . number_format($price) . ") kiko chini ya kiwango cha chini cha malipo (TSh " . number_format(SNIPPE_MIN_AMOUNT) . "). Tafadhali chagua kifurushi kingine.");
 }
 
-// ── 5. TENGENEZA REJEA YA KIPEKEE YA TRANSACTION ──
-$transaction_id = 'TXN-' . strtoupper(bin2hex(random_bytes(6)));
+// ── 5. JE KUNA MALIPO YALE YALE AMBAYO BADO YAPO NJIANI? ──
+//
+// Mteja asipoona STK push mara moja hurudi nyuma na kubonyeza "Lipa"
+// tena. Hapo awali kila mbonyezo lilitengeneza rekodi MPYA - lakini
+// Snippe HAWAANZISHI malipo mapya kwa namba na kiasi kile kile ndani
+// ya muda mfupi: wanarudisha reference ILE ILE ya malipo ya kwanza.
+//
+// Matokeo yake (2026-09-18): rekodi ZETU MBILI zikaelekeza kwenye
+// MALIPO MAMOJA, zote zikakamilika, na reseller akalipwa MARA MBILI
+// kwa pesa iliyotoka MARA MOJA. Rejea 11 ziliathirika.
+//
+// Hivyo: ombi la pili halianzishi malipo mapya. Linamrudisha mteja
+// kwenye ukurasa wa kusubiri wa muamala ULE ULE - push ya kwanza
+// bado ipo kwenye simu yake, na ndiyo atakayoilipia.
+//
+// DAKIKA 2: dirisha halisi la dedupe la Snippe lililopimwa kwenye data
+// yetu ni sekunde ~81 (rejea moja ilitumika tena baada ya sekunde 81).
+// Dakika 2 linaifunika kwa nafasi. Kupanua zaidi kungezuia mteja
+// anayetaka KWELI kununua vocha ya pili ya kifurushi kile kile -
+// jambo ambalo baada ya dirisha hilo Snippe huliruhusu kama malipo
+// mapya kabisa.
+$dup = $conn->prepare(
+    "SELECT transaction_id FROM payment_transactions
+      WHERE user_id = ? AND router_id = ? AND phone = ? AND package_type = ?
+        AND amount = ? AND status IN ('pending','paid_pending_voucher')
+        AND created_at >= DATE_SUB(NOW(), INTERVAL 2 MINUTE)
+      ORDER BY created_at DESC LIMIT 1"
+);
+$dup->bind_param("iissd", $user_id, $router_id, $namba_simu, $package_type, $price);
+$dup->execute();
+$linaloendelea = $dup->get_result()->fetch_assoc();
+$dup->close();
 
-// ── 6. HIFADHI KAMA "PENDING" (bado si voucher - malipo hayajathibitika) ──
-$ins = $conn->prepare("
-    INSERT INTO payment_transactions (user_id, router_id, phone, package_type, amount, transaction_id, status, client_mac, client_ip)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-");
-$ins->bind_param("iissdsss", $user_id, $router_id, $namba_simu, $package_type, $price, $transaction_id, $client_mac, $client_ip);
-$ins->execute();
-$ins->close();
+if ($linaloendelea) {
+    // Tumia muamala uliopo. HAKUNA ombi jipya kwa Snippe.
+    $transaction_id = $linaloendelea['transaction_id'];
+} else {
+    // ── 6. TENGENEZA REJEA YA KIPEKEE NA HIFADHI KAMA "PENDING" ──
+    // (bado si voucher - malipo hayajathibitika)
+    $transaction_id = 'TXN-' . strtoupper(bin2hex(random_bytes(6)));
 
-// ── 7. ANZISHA MALIPO HALISI KWENYE GATEWAY (USSD prompt kwenye simu) ──
-// Rekodi ya 'pending' tayari ipo hapo juu KABLA ya ombi hili kwa makusudi:
-// kama gateway itapokea ombi lakini jibu lipotee njiani (timeout), tunataka
-// bado tuwe na rekodi yenye external_id ile ile ambayo callback itaitambua.
-if (!PAYMENT_MOCK_MODE) {
-    $malipo = snippeCreatePayment($namba_simu, $price, $transaction_id);
+    $ins = $conn->prepare("
+        INSERT INTO payment_transactions (user_id, router_id, phone, package_type, amount, transaction_id, status, client_mac, client_ip)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    ");
+    $ins->bind_param("iissdsss", $user_id, $router_id, $namba_simu, $package_type, $price, $transaction_id, $client_mac, $client_ip);
+    $ins->execute();
+    $ins->close();
 
-    if (!$malipo['ok']) {
-        markTransactionFailed($conn, $transaction_id, $malipo['error']);
-        logSystemError($conn, 'lipia.php', 'Kuanzisha malipo kumeshindikana: ' . $malipo['error'], [
-            'user_id'   => $user_id,
-            'router_id' => $router_id,
-            'context'   => ['transaction_id' => $transaction_id, 'phone' => $namba_simu],
-        ]);
-        onyeshaUkurasaWaHitilafu("Imeshindikana kuanzisha malipo: " . $malipo['error']);
+    // ── 7. ANZISHA MALIPO HALISI KWENYE GATEWAY (USSD prompt kwenye simu) ──
+    // Rekodi ya 'pending' tayari ipo hapo juu KABLA ya ombi hili kwa makusudi:
+    // kama gateway itapokea ombi lakini jibu lipotee njiani (timeout), tunataka
+    // bado tuwe na rekodi yenye external_id ile ile ambayo callback itaitambua.
+    if (!PAYMENT_MOCK_MODE) {
+        $malipo = snippeCreatePayment($namba_simu, $price, $transaction_id);
+
+        if (!$malipo['ok']) {
+            markTransactionFailed($conn, $transaction_id, $malipo['error']);
+            logSystemError($conn, 'lipia.php', 'Kuanzisha malipo kumeshindikana: ' . $malipo['error'], [
+                'user_id'   => $user_id,
+                'router_id' => $router_id,
+                'context'   => ['transaction_id' => $transaction_id, 'phone' => $namba_simu],
+            ]);
+            onyeshaUkurasaWaHitilafu("Imeshindikana kuanzisha malipo: " . $malipo['error']);
+        }
+
+        // Hifadhi reference ya Snippe. TOFAUTI na gateway iliyotangulia, hii
+        // INATUMIKA: check_payment_status.php huitumia kuuliza hali moja kwa
+        // moja, hivyo webhook ikipotea mteja bado anaunganishwa.
+        $g = $conn->prepare(
+            "UPDATE payment_transactions SET gateway_uuid=?, gateway_reference=? WHERE transaction_id=?"
+        );
+        $g->bind_param("sss", $malipo['reference'], $malipo['reference'], $transaction_id);
+        $g->execute();
+        $g->close();
     }
-
-    // Hifadhi reference ya Snippe. TOFAUTI na gateway iliyotangulia, hii
-    // INATUMIKA: check_payment_status.php huitumia kuuliza hali moja kwa
-    // moja, hivyo webhook ikipotea mteja bado anaunganishwa.
-    $g = $conn->prepare(
-        "UPDATE payment_transactions SET gateway_uuid=?, gateway_reference=? WHERE transaction_id=?"
-    );
-    $g->bind_param("sss", $malipo['reference'], $malipo['reference'], $transaction_id);
-    $g->execute();
-    $g->close();
 }
 
 // ── 7. ONYESHA UKURASA WA "KUSUBIRI MALIPO" (JS itapoll hadi ikamilike) ──

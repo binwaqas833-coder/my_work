@@ -304,6 +304,10 @@ $stmt->close();
     /* Deni: mteja AMELIPA, vocha bado. Rangi ya bluu kwa makusudi -
        isionekane kama 'failed' nyekundu, wala kama 'completed' kijani. */
     .badge-paid_pending_voucher{ background:rgba(63,199,253,0.20); color:var(--accent2); }
+    /* Nakala: mteja alibonyeza "Lipa" mara mbili, Snippe wakarudisha malipo
+       yale yale. Kijivu kwa makusudi - hakuna pesa iliyopotea wala
+       iliyoingia hapa, hivyo isivute macho kama 'failed' nyekundu. */
+    .badge-duplicate{ background:rgba(148,163,184,0.20); color:#94a3b8; }
 
     .stuck{ color:var(--amber); font-size:10.5px; display:block; margin-top:3px; }
     .deni{ color:var(--accent2); font-size:10.5px; display:block; margin-top:3px; }
@@ -470,7 +474,9 @@ $stmt->close();
             // 'PAID_PENDING_VOUCHER' ni neno la database. Kwa mtu anayeangalia
             // ukurasa, jambo muhimu ni MOJA: pesa ipo, vocha bado.
             $ni_deni      = ($r['status'] === 'paid_pending_voucher');
-            $status_label = $ni_deni ? 'IMELIPWA · VOCHA INASUBIRI' : strtoupper($r['status']);
+            $ni_nakala    = ($r['status'] === 'duplicate');
+            $status_label = $ni_deni   ? 'IMELIPWA · VOCHA INASUBIRI'
+                          : ($ni_nakala ? 'NAKALA · HAIHESABIKI' : strtoupper($r['status']));
             $dakika_deni  = $ni_deni ? (int)round((time() - strtotime($r['created_at'])) / 60) : 0;
         ?>
             <tr id="row-<?php echo htmlspecialchars($r['transaction_id']); ?>">
@@ -496,6 +502,11 @@ $stmt->close();
                         Dakika <?php echo $dakika_deni; ?> · majaribio <?php echo (int)$r['delivery_attempts']; ?>
                         <?php if (!empty($r['fail_reason'])): ?><br><?php echo htmlspecialchars($r['fail_reason']); ?><?php endif; ?>
                     </span>
+                    <?php endif; ?>
+                    <?php // Nakala: onyesha muamala ULIOTOA vocha, ili mtu asiwaze
+                          // pesa imepotea. Hakuna kitufe cha "Kukamilisha" hapa. ?>
+                    <?php if ($ni_nakala && !empty($r['fail_reason'])): ?>
+                    <span class="stuck" style="color:#94a3b8;"><i class="fa-solid fa-copy"></i> <?php echo htmlspecialchars($r['fail_reason']); ?></span>
                     <?php endif; ?>
                 </td>
                 <td data-voucher><?php echo $r['voucher_code'] ? "<span class='voucher-code'>{$r['voucher_code']}</span>" : '-'; ?></td>
