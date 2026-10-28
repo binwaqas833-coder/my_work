@@ -64,12 +64,14 @@ if (!$res || $res->num_rows === 0) {
 $idadi = ['success' => 0, 'failed' => 0, 'rejected' => 0, 'bado' => 0, 'bila_rejea' => 0];
 
 while ($po = $res->fetch_assoc()) {
+    // Ombi bila gateway_reference HALIRUKWI tena. Hapo awali `continue`
+    // hapa lilimaanisha ombi lililoisha muda wakati wa kutuma halikaguliwi
+    // KAMWE - #12 (TSh 23,000) likakwama 'awaiting_approval' mwezi mzima
+    // wakati pesa ilikwisha kwenda. pollPayoutStatus() sasa inatafuta kwa
+    // rejea YETU (metadata.payout_id) kwa ombi la aina hiyo.
     if (empty($po['gateway_reference'])) {
-        // Halikuwahi kufika gateway (mtandao ulikatika wakati wa kutuma).
-        // HALIGUSWI kiotomatiki - linahitaji ukaguzi wa mkono kwenye Snippe.
         $idadi['bila_rejea']++;
-        echo "[$ts] Ombi #{$po['id']} ({$po['external_id']}) halina gateway_reference - KAGUA KWA MKONO.\n";
-        continue;
+        echo "[$ts] Ombi #{$po['id']} ({$po['external_id']}) halina reference - natafuta kwa rejea yetu...\n";
     }
 
     $hali = pollPayoutStatus($conn, $po);

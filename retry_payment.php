@@ -43,26 +43,30 @@ if ($transaction_id === '') {
 $my_id    = (int)$_SESSION['user_id'];
 $ni_admin = (($_SESSION['role'] ?? '') === 'admin');
 
-// ── Thibitisha umiliki wa muamala huu ──
-$stmt = $conn->prepare("SELECT user_id FROM payment_transactions WHERE transaction_id = ? LIMIT 1");
-$stmt->bind_param("s", $transaction_id);
-$stmt->execute();
-$txn = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-if (!$txn) {
-    jibu(['status' => 'failed', 'message' => 'Muamala huu haujapatikana.']);
-}
-if (!$ni_admin && (int)$txn['user_id'] !== $my_id) {
+// ── ADMIN PEKEE ──
+// Button hii hukamilisha muamala na kumkopesha mmiliki salio. Mikononi
+// mwa reseller ni njia ya kujitengenezea pesa: muamala wa mteja
+// ASIYELIPA unageuzwa 'completed' na salio lake la cash-out linapanda.
+//
+// 2026-10-28: reseller mmoja aliibonyeza mara 1,202 kwa siku moja
+// (akipitia malipo_status.php ukurasa kwa ukurasa), akajitengenezea
+// TSh 1,870,050 ambayo haikuwahi kuingia Snippe, kisha akaomba
+// cash-out ya TSh 1,135,000. Snippe pekee ilimzuia - kikomo chao cha
+// 1,000,000 kwa ombi moja, SIYO ukaguzi wetu.
+if (!$ni_admin) {
     http_response_code(403);
-    jibu(['status' => 'failed', 'message' => 'Huna ruhusa kwenye muamala huu.']);
+    jibu(['status'  => 'failed',
+          'message' => 'Kukamilisha muamala kwa mkono hufanywa na Tech5G pekee. '
+                     . 'Wasiliana na msaada ikiwa mteja alilipa na vocha haikutoka.']);
 }
 
-// retryPaymentTransaction() inafuta claimed_at na kurudisha 'pending'
-// kabla ya kujaribu - hiyo ndiyo inayoruhusu muamala uliokwama kuendelea.
-// Muamala uliokwisha kamilika haubadiliki: UPDATE yake haigusi rekodi
-// yenye status='completed', na jibu linabaki lile lile.
-$res = retryPaymentTransaction($conn, $transaction_id);
+// ── UTHIBITISHO UPO KWENYE SAFU YA HUDUMA, SIYO HAPA ──
+// retryPaymentTransaction() yenyewe inauliza Snippe na inakataa
+// ('fail closed') kila muamala ambao gateway haisemi 'success'. Ukaguzi
+// huo uliwekwa HUKO - siyo hapa - ili mwitaji YEYOTE mpya alindwe pia,
+// siyo URL hii peke yake. Pia inaandika kila jaribio kwenye
+// manual_payment_recoveries: nani, lini, muamala upi, gateway ilisema nini.
+$res = retryPaymentTransaction($conn, $transaction_id, $my_id);
 
 jibu([
     'status'       => $res['status'],

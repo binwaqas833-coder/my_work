@@ -41,13 +41,18 @@ require_once 'routeros_api.class.php';
 require_once 'mikrotik_helper.php';   // toleo JIPYA (multi-router)
 require_once 'error_logger.php';
 require_once 'balance_helper.php';    // ada ya 3.8% - CHANZO KIMOJA cha ukweli
+require_once 'snippe_client.php';     // snippePaymentStatus() - lango la uthibitisho
+require_once 'payment_proof.php';     // LANGO: hakuna mkopo bila uthibitisho
 
 /**
  * Kamilisha malipo ya "pending" transaction: tengeneza voucher ya kipekee,
  * ipandishe MikroTik (router iliyohifadhiwa kwenye txn), fanya auto-login
  * kama mac/ip zipo, kisha sasisha rekodi za payment_transactions na vouchers.
+ *
+ * @param string $uthibitisho LAZIMA - UTHIBITISHO_* inayoeleza pesa
+ *        imethibitishwaje. Angalia kwaniniHatuwezikukopesha().
  */
-function completeVoucherPayment($conn, $transaction_id)
+function completeVoucherPayment($conn, $transaction_id, string $uthibitisho)
 {
     $t_stmt = $conn->prepare("SELECT * FROM payment_transactions WHERE transaction_id = ? LIMIT 1");
     $t_stmt->bind_param("s", $transaction_id);
@@ -74,6 +79,25 @@ function completeVoucherPayment($conn, $transaction_id)
         return ['status'       => 'duplicate',
                 'voucher_code' => voucherYaMalipoYaleYale($conn, $txn['gateway_reference']),
                 'message'      => 'Malipo haya tayari yametolewa vocha.'];
+    }
+
+    // ── LANGO: HAKUNA MKOPO BILA UTHIBITISHO ──
+    // Kuanzia hapa chini kila njia inaelekea kwenye kumkopesha mmiliki,
+    // hivyo hapa ndipo tunasimama. Kukataa kunaandikwa kwenye error_logs
+    // kwa sababu ni jaribio la kutengeneza pesa, siyo kosa la kawaida.
+    $kosa_la_lango = kwaniniHatuwezikukopesha($txn, $uthibitisho);
+    if ($kosa_la_lango !== '') {
+        logSystemError($conn, 'payment_helper.php',
+            'LANGO LA UTHIBITISHO limekataa kumkopesha mmiliki: ' . $kosa_la_lango,
+            ['user_id'   => (int)($txn['user_id'] ?? 0),
+             'router_id' => (int)($txn['router_id'] ?? 0),
+             'context'   => ['transaction_id'    => $transaction_id,
+                             'gateway_reference' => $txn['gateway_reference'] ?? '',
+                             'hali'              => $txn['status'],
+                             'uthibitisho'       => $uthibitisho]]);
+
+        return ['status' => 'failed', 'voucher_code' => null,
+                'message' => 'Malipo haya hayakuthibitishwa, hivyo vocha haiwezi kutolewa.'];
     }
 
     // ── MALIPO MAMOJA YA GATEWAY = VOCHA MOJA = MKOPO MMOJA ──
@@ -458,29 +482,143 @@ function markTransactionFailed($conn, $transaction_id, $reason)
  * router ilikuwa chini), na bila kufuta alama hiyo hakuna anayeweza
  * kuudai tena - ungebaki 'pending' milele.
  */
-function retryPaymentTransaction($conn, $transaction_id)
+function retryPaymentTransaction($conn, $transaction_id, int $mtendaji_id = 0)
 {
+    $t = $conn->prepare(
+        "SELECT user_id, router_id, status, amount, voucher_code, gateway_reference
+           FROM payment_transactions WHERE transaction_id = ? LIMIT 1"
+    );
+    $t->bind_param("s", $transaction_id);
+    $t->execute();
+    $txn = $t->get_result()->fetch_assoc();
+    $t->close();
+
+    if (!$txn) {
+        return ['status' => 'failed', 'voucher_code' => null, 'message' => 'Transaction haipo.'];
+    }
+
+    // Tayari imekamilika - rudisha vocha ile ile. Hakuna mkopo wa pili.
+    if ($txn['status'] === 'completed') {
+        andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+            'completed', 'tayari ilikuwa imekamilika - hakuna kilichobadilika');
+        return ['status' => 'completed', 'voucher_code' => $txn['voucher_code'],
+                'message' => 'Malipo yamekamilika.'];
+    }
+
+    // ── DENI: pesa ilikwisha thibitishwa, vocha pekee imekwama ──
+    // Hapa hakuna haja ya kuuliza gateway tena: hali hii HAIWEKWI bila
+    // uthibitisho (markTransactionPaidPendingVoucher huitwa tu baada ya
+    // pesa kuingia). Tunaruhusu jaribio la haraka la kutengeneza vocha.
+    if ($txn['status'] === 'paid_pending_voucher') {
+        $d = $conn->prepare(
+            "UPDATE payment_transactions
+                SET claimed_at=NULL, next_attempt_at=NULL
+              WHERE transaction_id=? AND status='paid_pending_voucher'"
+        );
+        $d->bind_param("s", $transaction_id);
+        $d->execute();
+        $d->close();
+
+        $res = completeVoucherPayment($conn, $transaction_id, UTHIBITISHO_DENI);
+        andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+            $res['status'], "deni lililothibitishwa - jaribio la vocha: {$res['status']}");
+        return $res;
+    }
+
+    // ── 'failed' / 'pending': LAZIMA TUULIZE GATEWAY ──
+    // HII NDIYO ILIYOKOSEKANA (tukio la 2026-10-28). Maandishi ya awali
+    // yalisema "admin amethibitisha kwenye dashboard ya Snippe", lakini
+    // hakuna kitu kilichokuwa kinalazimisha hilo, hivyo button hii
+    // ilikuwa njia ya kugeuza muamala wa mteja ASIYELIPA kuwa salio.
+    //
+    // Uthibitisho sasa unafanyika HAPA, ndani ya safu ya huduma, siyo
+    // kwenye endpoint moja - hivyo mwitaji YEYOTE mpya analindwa pia.
+    if (empty($txn['gateway_reference'])) {
+        andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+            'imekataliwa', 'hakuna gateway_reference - hakuna ushahidi wa malipo');
+        return ['status' => 'failed', 'voucher_code' => null,
+                'message' => 'Muamala huu hauna rejea ya gateway, hivyo hauwezi kuthibitishwa.'];
+    }
+
+    if (!function_exists('snippePaymentStatus')) {
+        andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+            'imekataliwa', 'snippe_client.php haijapakiwa - hatuwezi kuthibitisha');
+        return ['status' => 'failed', 'voucher_code' => null,
+                'message' => 'Mfumo wa uthibitisho haupatikani kwa sasa.'];
+    }
+
+    $hali = snippePaymentStatus($txn['gateway_reference']);
+
+    // FAIL CLOSED: "hatujui" SIYO "amelipa".
+    if (!$hali['ok']) {
+        andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+            'haijulikani', 'gateway haipatikani: ' . mb_substr((string)$hali['error'], 0, 120));
+        return ['status' => 'failed', 'voucher_code' => null,
+                'message' => 'Imeshindikana kuthibitisha malipo na Snippe kwa sasa. Jaribu tena baadaye.'];
+    }
+
+    if ($hali['status'] !== 'success') {
+        andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+            'imekataliwa', "Snippe inasema '{$hali['status']}' - pesa haikuingia");
+        return ['status' => 'failed', 'voucher_code' => null,
+                'message' => 'Snippe inasema malipo haya hayakufanikiwa, hivyo vocha '
+                           . 'haiwezi kutolewa na salio haliwezi kuongezwa.'];
+    }
+
+    // Gateway imethibitisha. Sasa - na sasa pekee - inaruhusiwa kudaiwa.
     $u = $conn->prepare(
         "UPDATE payment_transactions
-         SET claimed_at=NULL, next_attempt_at=NULL
-         WHERE transaction_id=? AND status IN ('failed','pending','paid_pending_voucher')"
+            SET status='pending', claimed_at=NULL, next_attempt_at=NULL
+          WHERE transaction_id=? AND status IN ('failed','pending')"
     );
     $u->bind_param("s", $transaction_id);
     $u->execute();
     $u->close();
 
-    // 'failed' pekee ndiyo inayohitaji kurudishwa 'pending' - hapo admin
-    // anadai "amelipa kweli, nimethibitisha kwenye dashboard ya Snippe".
-    // 'paid_pending_voucher' HAIGUSWI: tayari ni hali inayoruhusu kudaiwa,
-    // na kuirudisha 'pending' kungefuta ushahidi kuwa pesa ilishaingia.
-    $r = $conn->prepare(
-        "UPDATE payment_transactions SET status='pending' WHERE transaction_id=? AND status='failed'"
-    );
-    $r->bind_param("s", $transaction_id);
-    $r->execute();
-    $r->close();
+    $res = completeVoucherPayment($conn, $transaction_id, UTHIBITISHO_POLL);
+    andikaJaribioLaKurejesha($conn, $transaction_id, $mtendaji_id, $txn,
+        $res['status'], "Snippe imethibitisha 'success' - matokeo: {$res['status']}");
 
-    return completeVoucherPayment($conn, $transaction_id);
+    return $res;
+}
+
+/**
+ * Rekodi ya kila jaribio la kurejesha muamala kwa mkono.
+ *
+ * Tukio la 2026-10-28 lilichukua masaa kuchunguza kwa sababu HAKUKUWA na
+ * rekodi ya nani alibonyeza "Kukamilisha", lini, kwa muamala upi, na
+ * gateway ilisema nini. Jedwali hili linazuia hilo lisirudie.
+ *
+ * Haivunji mtiririko: ikiwa jedwali halipo (migration haijaendeshwa),
+ * tunaandika kwenye error_logs badala yake.
+ */
+function andikaJaribioLaKurejesha($conn, string $transaction_id, int $mtendaji_id,
+                                  array $txn, string $matokeo, string $maelezo): void
+{
+    try {
+        $s = $conn->prepare(
+            "INSERT INTO manual_payment_recoveries
+                (transaction_id, operator_user_id, owner_user_id, router_id,
+                 amount, status_before, gateway_reference, outcome, evidence)
+             VALUES (?,?,?,?,?,?,?,?,?)"
+        );
+        $owner  = (int)($txn['user_id'] ?? 0);
+        $router = (int)($txn['router_id'] ?? 0);
+        $amount = (float)($txn['amount'] ?? 0);
+        $before = (string)($txn['status'] ?? '');
+        $ref    = (string)($txn['gateway_reference'] ?? '');
+        $s->bind_param("siiidssss", $transaction_id, $mtendaji_id, $owner, $router,
+                       $amount, $before, $ref, $matokeo, $maelezo);
+        $s->execute();
+        $s->close();
+    } catch (\Throwable $e) {
+        logSystemError($conn, 'payment_helper.php',
+            "Jaribio la kurejesha muamala (jedwali la audit halipatikani): {$maelezo}",
+            ['user_id' => $mtendaji_id, 'router_id' => (int)($txn['router_id'] ?? 0),
+             'context' => ['transaction_id' => $transaction_id,
+                           'hali_kabla'     => $txn['status'] ?? '',
+                           'matokeo'        => $matokeo]]);
+    }
 }
 
 function tambuaMtandaoWaSimuHelper($namba)

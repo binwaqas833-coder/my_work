@@ -86,6 +86,37 @@ define('SNIPPE_WEBHOOK_MAX_AGE', (int)(getenv('SNIPPE_WEBHOOK_MAX_AGE') ?: 300))
 // DEPLOY_SNIPPE.md §2 kwa query ya kuzitafuta kabla ya kuwasha.
 define('SNIPPE_MIN_AMOUNT', (int)(getenv('SNIPPE_MIN_AMOUNT') ?: 500));
 
+// ══════════════════════════════════════════════════════════════════
+//  VIKOMO VYA CASH-OUT (tukio la 2026-10-28)
+// ══════════════════════════════════════════════════════════════════
+// Hizi ni vikomo VYA SNIPPE, siyo matakwa yetu. Zimethibitishwa kwa
+// majibu HALISI ya gateway, siyo kudhania:
+//
+//   max 1,000,000 - ombi #95 (TSh 1,135,000) lilikataliwa 2026-10-28:
+//                   "amount 1135000 exceeds maximum of 1000000"
+//   min     5,000 - "VAL_001 amount 1 is below minimum of 5000" (2026-09-22)
+//
+// ⚠️ cash_out.php ilikuwa na MAX_PAYOUT = 5,000,000 - MARA TANO kikomo
+// halisi. Ombi la 1,135,000 lilipita ukaguzi WETU wote na likazuiwa na
+// Snippe pekee. Kikomo kinapaswa kuwa chetu, siyo cha bahati.
+//
+// Vikomo vya Snippe vinaweza kubadilika na vinaweza kutofautiana kwa
+// kila njia ya kutuma. Vinaweza kupangwa kwa env bila kugusa code.
+define('SNIPPE_PAYOUT_MIN', (int)(getenv('SNIPPE_PAYOUT_MIN') ?: 5000));
+define('SNIPPE_PAYOUT_MAX', (int)(getenv('SNIPPE_PAYOUT_MAX') ?: 1000000));
+
+// ── SWICHI YA KUZIMA CASH-OUT (containment) ──
+// Inazuia maombi MAPYA ya cash-out bila kuzima kitu kingine: kuingia,
+// kuona salio, kuuza vocha na uchunguzi vyote vinaendelea.
+//
+// Kuzima:  PAYOUTS_ENABLED=0  kwenye /var/www/tech5g/private/secrets.env
+//          kisha: systemctl reload php8.3-fpm
+// Kuwasha: PAYOUTS_ENABLED=1 (au iondoe kabisa) kisha reload ile ile.
+//
+// SIYO mbadala wa uthibitisho - ni kizuizi cha dharura wakati
+// tunachunguza. Angalia incident/2026-10-28-payment-integrity/.
+define('PAYOUTS_ENABLED', strtolower((string)(getenv('PAYOUTS_ENABLED') ?: '1')) !== '0');
+
 // Domain ya barua pepe za kujaza nafasi kwa wateja wa hotspot (Snippe
 // inalazimisha email kwa kila malipo; mteja wa vocha hatupi barua pepe).
 // Haitumiki kutuma chochote.

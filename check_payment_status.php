@@ -120,7 +120,8 @@ if ($txn['status'] === 'paid_pending_voucher') {
     $muda_umefika = empty($txn['next_attempt_at']) || strtotime($txn['next_attempt_at']) <= time();
 
     if ($muda_umefika) {
-        $res = completeVoucherPayment($conn, $ref);
+        // UTHIBITISHO_DENI: tawi hili ni la 'paid_pending_voucher' pekee.
+        $res = completeVoucherPayment($conn, $ref, UTHIBITISHO_DENI);
         if ($res['status'] === 'completed') {
             jibu(['status' => 'completed', 'voucher_code' => $res['voucher_code']]);
         }
@@ -135,7 +136,7 @@ if ($txn['status'] === 'paid_pending_voucher') {
 // ── MOCK (development bila API key): jikamilishe baada ya sekunde chache ──
 if (PAYMENT_MOCK_MODE) {
     if ((time() - strtotime($txn['created_at'])) >= PAYMENT_MOCK_DELAY_SECONDS) {
-        jibu(jibuLaVocha(completeVoucherPayment($conn, $ref)));
+        jibu(jibuLaVocha(completeVoucherPayment($conn, $ref, UTHIBITISHO_MOCK)));
     }
     jibu(['status' => 'pending']);
 }
@@ -157,7 +158,8 @@ if (!$hali['ok']) {
 }
 
 if ($hali['status'] === 'success') {
-    jibu(jibuLaVocha(completeVoucherPayment($conn, $ref)));
+    // UTHIBITISHO_POLL: tumeuliza Snippe mstari mmoja hapo juu.
+    jibu(jibuLaVocha(completeVoucherPayment($conn, $ref, UTHIBITISHO_POLL)));
 }
 
 if ($hali['status'] === 'failed') {

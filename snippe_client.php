@@ -359,8 +359,15 @@ function snippeCreatePayout(string $namba_simu, float $kiasi, string $external_i
     $res = snippeRequest('POST', '/v1/payouts/send', $payload, ['Idempotency-Key: ' . $external_id]);
 
     if (!$res['ok']) {
+        // 'http' na 'error_code' ZINAPITISHWA. Hapo awali zilidondoshwa
+        // hapa, hivyo payout_helper.php iliandika `{"http":0}` BILA code
+        // kwa kila kukataliwa - haikuwezekana kujua KWA NINI ombi lilifeli.
+        // Ndiyo iliyofanya maombi 6 ("The payout could not be completed")
+        // yasiweze kuchunguzwa kabisa.
         return ['ok' => false, 'sent' => $res['sent'], 'reference' => null, 'status' => null,
                 'fee' => null, 'total' => null,
+                'http'       => $res['http']       ?? 0,
+                'error_code' => $res['error_code'] ?? '',
                 'definitive' => $res['definitive'], 'error' => $res['error']];
     }
 
@@ -393,6 +400,74 @@ function snippePayoutStatus(string $reference): array
     return ['ok' => true,
             'status' => snippeNormalizeStatus((string)($res['data']['status'] ?? '')),
             'error' => ''];
+}
+
+/**
+ * TAFUTA cash-out kwa REJEA YETU (PO-...), siyo yao.
+ *
+ * KWA NINI HII INAHITAJIKA: ombi la kutuma linaweza kuisha muda (timeout)
+ * KABLA jibu lao lililo na reference yao kutufikia. Rekodi yetu inabaki na
+ * gateway_reference = NULL, na hali HAIJULIKANI - pesa inaweza kuwa imetoka
+ * au siyo. Hali hiyo HAIPASWI kubahatishwa (angalia payout_helper.php).
+ *
+ * `GET /v1/payouts/{rejea-yetu}` HAIFANYI KAZI - imethibitishwa 2026-10-28
+ * kuwa inarudisha 404 RES_001 kwa PO-EBE61A525BC2 ambayo Snippe WALIITUMA
+ * kweli. Njia pekee ni kuorodhesha na kulinganisha metadata.payout_id.
+ *
+ * Ombi #12 (TSh 23,000) lilibaki 'awaiting_approval' kwa mwezi mzima kwa
+ * sababu njia hii haikuwepo, wakati pesa ilikwisha kwenda 2026-09-26.
+ *
+ * SIYO ya kuitwa kwenye ukurasa wa mtumiaji: inaorodhesha kurasa kadhaa.
+ * Tumia kwenye cron/reconciliation pekee.
+ *
+ * @param int $kurasa idadi ya kurasa (100 kwa kila moja) kutafuta
+ * @return array ['ok'=>bool, 'found'=>bool, 'status'=>?string,
+ *                'reference'=>?string, 'amount'=>?int, 'fee'=>?int,
+ *                'completed_at'=>?string, 'error'=>string]
+ */
+function snippeFindPayoutByOurRef(string $external_id, int $kurasa = 10): array
+{
+    $hakuna = ['ok' => true, 'found' => false, 'status' => null, 'reference' => null,
+               'amount' => null, 'fee' => null, 'completed_at' => null, 'error' => ''];
+
+    for ($i = 0; $i < max(1, $kurasa); $i++) {
+        $res = snippeRequest('GET', '/v1/payouts?limit=100&offset=' . ($i * 100), null, [], 30);
+
+        if (!$res['ok']) {
+            return ['ok' => false, 'found' => false, 'status' => null, 'reference' => null,
+                    'amount' => null, 'fee' => null, 'completed_at' => null,
+                    'error' => $res['error']];
+        }
+
+        $items = $res['data']['items'] ?? [];
+        if (!is_array($items) || count($items) === 0) {
+            return $hakuna; // mwisho wa orodha - hakuna
+        }
+
+        foreach ($items as $it) {
+            if (($it['metadata']['payout_id'] ?? null) === $external_id) {
+                return [
+                    'ok'           => true,
+                    'found'        => true,
+                    'status'       => snippeNormalizeStatus((string)($it['status'] ?? '')),
+                    'reference'    => $it['reference'] ?? null,
+                    'amount'       => isset($it['amount']['value']) ? (int)$it['amount']['value'] : null,
+                    'fee'          => isset($it['fees']['value'])   ? (int)$it['fees']['value']   : null,
+                    'completed_at' => $it['completed_at'] ?? null,
+                    'error'        => '',
+                ];
+            }
+        }
+
+        if (count($items) < 100) {
+            return $hakuna; // ukurasa wa mwisho
+        }
+    }
+
+    // Tumeacha kutafuta kabla ya mwisho wa orodha - SIYO "haipo".
+    return ['ok' => false, 'found' => false, 'status' => null, 'reference' => null,
+            'amount' => null, 'fee' => null, 'completed_at' => null,
+            'error' => 'Orodha ya cash-out ni ndefu kuliko kurasa ' . $kurasa . ' - hatujamaliza kutafuta.'];
 }
 
 /**

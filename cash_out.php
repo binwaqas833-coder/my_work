@@ -33,8 +33,12 @@ require_once 'balance_helper.php';  // CHANZO KIMOJA cha ada ya 3.8% na salio
 // cha zamani (TSh 1,000) kilikuwa kidogo kuliko ada yenyewe - mmiliki
 // angelipa 1,500 kutoa 1,000. Sasa ada ni 30% ya ombi dogo kabisa, na
 // inapungua kadri ombi linavyokuwa kubwa.
-define('MIN_PAYOUT', 5000);
-define('MAX_PAYOUT', 5000000); // kikomo cha juu cha ombi moja
+// Vikomo HALISI vya Snippe (config.php) - siyo namba tulizozibuni.
+// MAX_PAYOUT ilikuwa 5,000,000 hapa: MARA TANO kikomo cha gateway, hivyo
+// ombi la TSh 1,135,000 (#95, 2026-10-28) lilipita ukaguzi wetu wote na
+// likazuiwa na Snippe PEKEE. Kikomo ni lazima kiwe chetu.
+define('MIN_PAYOUT', SNIPPE_PAYOUT_MIN);
+define('MAX_PAYOUT', SNIPPE_PAYOUT_MAX);
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -86,7 +90,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_cashout'])) {
     $amount        = (float)($_POST['amount'] ?? 0);
     $post_router   = (int)($_POST['router_id'] ?? 0);
 
-    if ($post_router <= 0) {
+    // ── SWICHI YA DHARURA ──
+    // Ukaguzi uko upande wa SEVER, siyo kwenye HTML - ombi lililotengenezwa
+    // kwa mkono halipiti. Kuona salio na kuuza vocha vinaendelea kama kawaida;
+    // maombi MAPYA ya cash-out pekee yanazuiwa. Angalia config.php.
+    if (!PAYOUTS_ENABLED) {
+        $toast = ['type' => 'error',
+                  'msg'  => 'Cash-out imesimama kwa muda tunapofanya ukaguzi wa mahesabu. '
+                          . 'Salio lako ni salama. Tafadhali jaribu baadaye. ⏸️'];
+    } elseif ($post_router <= 0) {
         $toast = ['type' => 'error', 'msg' => 'Tafadhali chagua router unayotaka kutoa pesa zake. ⚠️'];
     } elseif ($user_phone === '') {
         $toast = ['type' => 'error', 'msg' => 'Huna namba ya simu kwenye akaunti yako. Iweke kwenye Mipangilio kabla ya kuomba cash out. 🚫'];

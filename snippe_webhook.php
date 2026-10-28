@@ -174,7 +174,48 @@ if (strncmp($aina, 'payment.', 8) === 0) {
     }
 
     if ($ni_mafanikio) {
-        $res = completeVoucherPayment($conn, $external_id);
+
+        // ── KIASI LAZIMA KILINGANE ──
+        // Saini halali inathibitisha kuwa TUKIO limetoka Snippe. HAITHIBITISHI
+        // kuwa kiasi kilicholipwa ni kile tulichoomba. Bila ukaguzi huu, malipo
+        // ya TSh 1,000 kwenye muamala wa TSh 50,000 yangetoa vocha ya 50,000 na
+        // kumkopesha mmiliki net ya 50,000 - pesa ambayo haikuwahi kuingia.
+        //
+        // Mkopo unakokotolewa kutoka payment_transactions.amount (YETU), hivyo
+        // tofauti yoyote ni hasara ya kweli. Tunaiweka kama deni la ukaguzi
+        // badala ya kuikamilisha au kuiita 'failed' - pesa IMEINGIA, kiasi tu
+        // ndicho kinachotofautiana, na mtu LAZIMA aiangalie.
+        $kiasi_cha_gateway = isset($data['amount']['value'])
+            ? (float)$data['amount']['value']
+            : (isset($data['amount']) && is_numeric($data['amount']) ? (float)$data['amount'] : null);
+
+        $sarafu = strtoupper((string)($data['amount']['currency'] ?? $data['currency'] ?? 'TZS'));
+
+        $q = $conn->prepare("SELECT amount FROM payment_transactions WHERE transaction_id=? LIMIT 1");
+        $q->bind_param("s", $external_id);
+        $q->execute();
+        $tarajiwa = $q->get_result()->fetch_assoc();
+        $q->close();
+
+        if ($tarajiwa && $kiasi_cha_gateway !== null
+            && (abs((float)$tarajiwa['amount'] - $kiasi_cha_gateway) > 0.01 || $sarafu !== 'TZS')) {
+
+            logSystemError($conn, 'snippe_webhook.php',
+                'KIASI HAKILINGANI: webhook inasema ' . $kiasi_cha_gateway . ' ' . $sarafu
+                . ' lakini muamala ni ' . $tarajiwa['amount'] . ' TZS. Haikukamilishwa.',
+                ['context' => ['transaction_id'    => $external_id,
+                               'snippe_ref'        => $snippe_ref,
+                               'kiasi_cha_gateway' => $kiasi_cha_gateway,
+                               'kiasi_tarajiwa'    => (float)$tarajiwa['amount'],
+                               'sarafu'            => $sarafu]]);
+
+            markTransactionPaidPendingVoucher($conn, $external_id,
+                'Kiasi cha webhook hakilingani na muamala - inahitaji ukaguzi wa mkono.');
+
+            webhookJibu(200, ['received' => true, 'message' => 'Kiasi hakilingani - kimewekwa kwa ukaguzi.']);
+        }
+
+        $res = completeVoucherPayment($conn, $external_id, UTHIBITISHO_WEBHOOK);
 
         // Pesa ipo kwetu lakini vocha haijatoka. SIYO mwisho wa safari:
         // muamala umewekwa 'paid_pending_voucher' na retry_pending_vouchers.php

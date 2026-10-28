@@ -174,8 +174,10 @@ function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
         refundPayout($conn, $payout_id, 'failed', $res['error']);
         logSystemError($conn, 'payout_helper.php', 'Cash-out imekataliwa: ' . $res['error'],
             ['user_id' => (int)$po['user_id'],
-             'context' => ['payout_id' => $payout_id, 'http' => (int)($res['http'] ?? 0),
-                           'ilitumwa' => (bool)($res['sent'] ?? false)]]);
+             'context' => ['payout_id'  => $payout_id,
+                           'http'       => (int)($res['http'] ?? 0),
+                           'error_code' => (string)($res['error_code'] ?? ''),
+                           'ilitumwa'   => (bool)($res['sent'] ?? false)]]);
         return ['ok' => false, 'status' => 'failed',
                 'message' => $res['error'] . ' (salio limerudishwa - hakuna pesa iliyotoka)'];
     }
@@ -206,11 +208,42 @@ function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
  */
 function pollPayoutStatus($conn, array $payout): string
 {
+    // ── OMBI BILA REFERENCE YAO: TAFUTA KWA REJEA YETU ──
+    // Ombi lililoisha muda wakati wa kutuma halina gateway_reference, na
+    // hapo awali tawi hili lilirudisha 'awaiting_approval' MILELE - hivyo
+    // ombi #12 (TSh 23,000) likakwama mwezi mzima wakati Snippe walikwisha
+    // tuma pesa 2026-09-26. Cron ilikuwa inaliruka kila dakika 5.
+    //
+    // Hatubahatishi: tunaorodhesha cash-out zao na kulinganisha
+    // metadata.payout_id. Tusipoipata KWA UHAKIKA (orodha imekwisha),
+    // ndiyo pale tunasema haikuwahi kutumwa.
     if (empty($payout['gateway_reference'])) {
-        return 'awaiting_approval'; // haikuwahi kufika gateway - ukaguzi wa mkono
+        $tafuta = snippeFindPayoutByOurRef((string)$payout['external_id']);
+
+        if (!$tafuta['ok']) {
+            return 'awaiting_approval'; // hatujui bado - jaribu tena baadaye
+        }
+
+        if (!$tafuta['found']) {
+            // UHAKIKA: Snippe hawakutengeneza chochote - hakuna pesa iliyosonga.
+            refundPayout($conn, (int)$payout['id'], 'failed',
+                'Snippe hawana rekodi ya ombi hili - hakuna pesa iliyotoka.');
+            return 'failed';
+        }
+
+        // Tumeipata. Hifadhi reference yao ili mara ijayo iwe ya haraka.
+        $id  = (int)$payout['id'];
+        $ref = (string)$tafuta['reference'];
+        $g = $conn->prepare("UPDATE payout_requests SET gateway_reference=?, updated_at=NOW() WHERE id=? AND gateway_reference IS NULL");
+        $g->bind_param("si", $ref, $id);
+        $g->execute();
+        $g->close();
+
+        $hali = ['ok' => true, 'status' => $tafuta['status'], 'error' => ''];
+    } else {
+        $hali = snippePayoutStatus($payout['gateway_reference']);
     }
 
-    $hali = snippePayoutStatus($payout['gateway_reference']);
     if (!$hali['ok']) {
         return 'awaiting_approval'; // hitilafu ya mtandao - jaribu tena baadaye
     }

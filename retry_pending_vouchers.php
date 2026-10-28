@@ -114,7 +114,9 @@ $idadi = ['imetolewa' => 0, 'bado' => 0, 'imeonywa' => 0];
 while ($txn = $res->fetch_assoc()) {
     $ref = $txn['transaction_id'];
 
-    $out = completeVoucherPayment($conn, $ref);
+    // UTHIBITISHO_DENI: query hapo juu inachagua 'paid_pending_voucher'
+    // PEKEE - pesa ilikwisha thibitishwa, vocha tu imekwama.
+    $out = completeVoucherPayment($conn, $ref, UTHIBITISHO_DENI);
 
     if ($out['status'] === 'completed') {
         $idadi['imetolewa']++;
