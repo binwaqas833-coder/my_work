@@ -164,9 +164,36 @@ Defence in depth, so no single check carries the money:
    A customer blocked in error is directed to support, not told the voucher
    doesn't exist.
 
-**State:** the code is **live**, the table **exists and is empty**, so behaviour is
-currently identical to before — verified on the server. The holds engage only once
-the marks are written (§12D), which is the one step still outstanding.
+**State: ENGAGED 2026-10-28 18:18:35 UTC.** 1,388 marks written, TSh 2,242,695 held.
+Verified on the server:
+
+| reseller | available before | available after | under review |
+|---|---|---|---|
+| DHAHABU | 956,275.00 | **0.00** | 2,002,650.00 |
+| Ali | 109,146.25 | **0.00** | 231,270.00 |
+| bin waqas | 53,600.00 | 46,775.00 | 6,825.00 |
+| Said | 171,600.00 | 169,650.00 | 1,950.00 |
+| Mohamed AMIRI | 23,050.00 | 23,050.00 | — |
+| AISHA KHAMIS | 110,175.00 | 110,175.00 | — |
+| Hafidh Daddy | 175,500.00 | 175,500.00 | — |
+| Kiungo | 11,700.00 | 11,700.00 | — |
+| **platform** | | **536,850.00** | **2,242,695.00** |
+
+`payment_transactions` is untouched — all 1,388 rows are still `completed`; nothing was
+rewritten. The dispatch guard now refuses both pending payouts, verified by evaluating
+the exact condition the code uses: #98 `net_position` −243,475 and #99 −516,075. New
+requests are blocked too — routers 6 and 7 both report 0.00 available, below the 5,000
+minimum — while Hafidh Daddy can still request his full 175,500.
+
+Voucher effect is selective, not indiscriminate: **877 unused vouchers remain
+redeemable**, 1,315 unbacked ones are blocked, and the 9 already-used phantom vouchers
+were left exactly as they were rather than retroactively invalidated.
+
+No fatals, no new error classes, both crons healthy, site HTTP 200. **Not yet proven by
+live traffic:** no voucher redemption has been attempted since the holds engaged
+(normal rate is 11–26/hour), so the block has not fired on a real customer yet. Watch
+`error_logs` for `source='unganisha_vocha.php'` with `isiyosimamiwa` — each entry is a
+customer to triage, and any who genuinely paid must be restored.
 
 ### Outstanding operational exposure
 
