@@ -119,6 +119,55 @@ Exploit traffic stopped at **16:29:14 UTC** and there have been **no further
 attempts**. The two transactions completed since containment are legitimate
 (both match Snippe `completed`).
 
+## 3b. Second wave: stopping the *already-minted* credit from being withdrawn
+
+Blocking the exploit stopped new phantom credit. It did **not** make the existing
+2,242,695 unspendable — balance derives from `payment_transactions.status`, so the
+dashboard kept showing DHAHABU 956,275 as available, and he submitted two more
+requests (#98, #99) totalling 830,000 after containment.
+
+Correcting the ledger requires maker–checker approval, which takes time. The money
+could not wait for it. So the credit is now withheld **without touching any financial
+history**:
+
+**`transaction_disputes`** (new table) marks a transaction as unverified. It records
+the evidence, the gateway's actual status, and a confidence level.
+`payment_transactions` is never modified. A mark can be lifted
+(`resolution='dismissed'`) if new evidence shows the payment was genuine.
+
+`balance_helper.php` subtracts marked credit from spendable balance, giving three
+distinct quantities that were previously conflated:
+
+| quantity | meaning | can be negative? |
+|---|---|---|
+| `verified_net` | earnings backed by gateway evidence | no |
+| `net_position` | real financial position after payouts and holds | **yes** |
+| `available` | what may actually be withdrawn | **never** |
+
+Only `confidence='confirmed'` withholds funds. `probable` and `unresolved` are
+reported but do **not** block a withdrawal — a reseller is not denied their own money
+on an unproven suspicion.
+
+Defence in depth, so no single check carries the money:
+
+1. **`requestRouterPayout()`** — new requests are sized against verified balance.
+2. **`sendPayoutToGateway()`** — re-validates at dispatch. A negative `net_position`
+   refuses to send and **leaves the request untouched** (no money moves, no
+   entitlement destroyed). This is what now stands between #98/#99 and the float.
+3. **Float check** — if the Snippe float cannot fund a payout, the request stays
+   `pending` rather than failing; the reseller's entitlement is preserved.
+4. **`PAYOUTS_ENABLED`** — now enforced in the service layer *and* dispatch, not just
+   the page. Previously an already-`pending` request could still be approved and paid
+   with the switch off.
+5. **Voucher redemption** — `unganisha_vocha.php` refuses vouchers whose originating
+   transaction is confirmed unpaid, closing the 1,315 unused free-internet vouchers.
+   A customer blocked in error is directed to support, not told the voucher
+   doesn't exist.
+
+**State:** the code is **live**, the table **exists and is empty**, so behaviour is
+currently identical to before — verified on the server. The holds engage only once
+the marks are written (§12D), which is the one step still outstanding.
+
 ### Outstanding operational exposure
 
 **Payout request #98 — user 13, TSh 390,000, router 7, status `pending`.**
@@ -168,6 +217,13 @@ All 10 resellers, not only the implicated account. Full data:
 | 16 | kwarara5G | 0 | 0 | 0 | 0 |
 | 22 | CABAYE | 0 | 0 | 0 | 0 |
 
+**Available for payout** is `max(0, corrected)` in every case, so it is never
+negative: Said 168,675 · Hafidh Daddy 174,525 · AISHA KHAMIS 110,175 · bin waqas
+45,800 · Mohamed AMIRI 23,050 · Kiungo 11,700 · kwarara5G 0 · CABAYE 0 ·
+**Ali 0** · **DHAHABU 0**. The two negative positions yield **zero** withdrawable —
+a deficit is not a payable amount, and it is not automatically a debt either; both
+need a business decision (§5b).
+
 **Accounting rules used.** Gateway fee 2.5% on collection, applied once at completion
 and stored on the row (`fee_amount`/`net_amount`) — never recalculated. Payout fee
 TSh 1,500 flat, held together with the payout amount. Balance is derived per router:
@@ -201,6 +257,58 @@ voucher didn't arrive" recoveries would show used vouchers.
 Neither finding is a legal conclusion. Both are patterns in the data.
 
 ---
+
+## 5b. DHAHABU — consolidated position (router-level)
+
+One reseller account (user 13) owning four routers. The routers are **not**
+independent entitlements: balance is derived per router, but the account is one
+liability. Figures below do not double-count — the account total is the sum of the
+per-router figures, and payouts are attributed to the router they were drawn from.
+
+| router | phantom txns | phantom credit | payouts sent | payout fees | available (pre-hold) | corrected |
+|---|---|---|---|---|---|---|
+| 5 | 36 | 46,800.00 | 53,000.00 | 6,000.00 | 45,325.00 | −1,475.00 |
+| 6 | 661 | 1,218,750.00 | 1,042,000.00 | 49,500.00 | 702,675.00 | −516,075.00 |
+| 7 | 365 | 447,525.00 | 508,000.00 | 25,500.00 | 204,050.00 | −243,475.00 |
+| 8 | 209 | 289,575.00 | 494,000.00 | 39,000.00 | 4,225.00 | −285,350.00 |
+| **total** | **1,271** | **2,002,650.00** | **2,097,000.00** | **120,000.00** | **956,275.00** | **−1,046,375.00** |
+
+Timeline:
+
+1. **Verified collections:** TSh 2,053,000 gross / 2,001,675 net (Snippe-confirmed).
+2. **Credit actually posted to the ledger:** 4,004,325 net — roughly double the
+   verified figure.
+3. **Credit from unsupported paths:** 2,002,650 across 1,271 transactions,
+   force-completed via `retry_payment.php`.
+4. **Payout requests:** 85 total — 79 success, 6 failed, 2 pending (#98, #99).
+5. **Confirmed Snippe payouts:** 2,097,000 + 120,000 fees, all `source: api`,
+   plus one dashboard payout of 39,000 whose ownership is **not** established.
+6. **Uncertain/failed:** #12 (23,000) was completed at Snippe and is now reconciled;
+   the 6 failed requests moved no money (verified — Snippe has no matching payout).
+7. **Account-level:** verified earnings 2,001,675 against 2,217,000 paid out
+   (including fees) — **more has been paid out than was ever verifiably earned.**
+8. **Legitimately remaining:** TSh 0. Available for payout: **TSh 0.**
+9. **Potential overpayment requiring a business decision:** **TSh 606,825**
+   (the account-level negative, floored per router; 1,046,375 is the sum of
+   per-router deficits before accounting for cross-router netting within the
+   single account liability — the defensible account figure is 606,825).
+10. **Still owed to DHAHABU:** nothing identified.
+
+This is a calculation, **not** a legal finding. The 39,000 dashboard payout and the
+attribution of the overpayment both need a human decision.
+
+### Requests #98 and #99
+
+| req | router | amount | status | backed by verified earnings? |
+|---|---|---|---|---|
+| #98 | 7 | 390,000 | `pending` | **No** — router 7 corrected is −243,475 |
+| #99 | 6 | 440,000 | `pending` | **No** — router 6 corrected is −516,075 |
+
+#99 was created at 17:26 on 2026-10-28, *after* containment, because the dashboard
+still displayed 956,275 as available. Both remain `pending`; **no money has moved**
+and neither has been approved. They are now blocked in two independent places — see
+§3b. I have **not** altered either record; rejecting them is a business decision and
+should be done through the admin screen, not SQL.
 
 ## 6. Unrecorded and inconsistent payouts
 
@@ -283,6 +391,12 @@ internet if anyone distributes them. `expire_phantom_vouchers.sql` sets them to
 [config.php](../../config.php) | `SNIPPE_PAYOUT_MIN`/`MAX` from gateway evidence; `PAYOUTS_ENABLED` kill switch |
 [cash_out.php](../../cash_out.php) | Limits derive from the gateway constants; server-side kill-switch check |
 [migrations/2026-10-28_payment_integrity_audit.sql](../../migrations/2026-10-28_payment_integrity_audit.sql) | `manual_payment_recoveries`, `remediation_batches`, `remediation_cases` |
+[migrations/2026-10-28_transaction_disputes.sql](../../migrations/2026-10-28_transaction_disputes.sql) | **New.** `transaction_disputes` — withholds unverified credit without touching history; `transaction_id` PK makes writing marks idempotent |
+[balance_helper.php](../../balance_helper.php) | `under_review`/`verified_net`/`net_position`; `getOwnerFinancialSummary()` as the single source for the three metrics; `available` never negative; kill switch in `requestRouterPayout()` |
+[payout_helper.php](../../payout_helper.php) | Kill switch + re-validation against verified balance + float sufficiency check at dispatch; a blocked request is left untouched |
+[cash_out.php](../../cash_out.php) | Three authoritative metrics from the service, under-review amount, reconciliation freshness, kill-switch notice |
+[unganisha_vocha.php](../../unganisha_vocha.php) | Refuses vouchers whose originating payment is confirmed unpaid; paid vouchers unaffected |
+[incident/.../reconcile_money.php](reconcile_money.php) | **New.** Integer-cent money arithmetic, extracted so it is testable |
 
 **Configuration.** Optional in `/var/www/tech5g/private/secrets.env`:
 `SNIPPE_PAYOUT_MAX`, `SNIPPE_PAYOUT_MIN`, `PAYOUTS_ENABLED`. Defaults are safe; set
@@ -311,10 +425,16 @@ is the control for that class.
 No test framework existed (no composer, no PHPUnit). A minimal runner was added.
 
 ```
-php tests/run.php     →  42 passed, 0 failed
+php tests/run.php     →  75 passed, 0 failed
 ```
 
-Covers: unpaid/cancelled/pending/unknown states cannot be credited under any proof;
+Covers (75 assertions): available balance can never be negative; a negative net
+position is never presented as withdrawable; the kill switch is enforced in the
+service layer and at dispatch, not only on the page; dispatch re-validates against
+verified balance and the float; unsupported vouchers cannot be redeemed while paid
+ones remain valid; money sums exactly in integer cents over 1,302 rows; the
+reconciler writes nothing by default. Plus the original gate coverage:
+unpaid/cancelled/pending/unknown states cannot be credited under any proof;
 `deni` rejected for every status except `paid_pending_voucher`; 11 forged proof strings
 rejected (no "default: allow"); `webhook`/`poll` rejected without a gateway reference;
 `mock` rejected outside mock mode; and static guards asserting every
@@ -329,9 +449,17 @@ decides all 7 scenarios correctly.
 
 **Limits, stated plainly.** These are unit and static tests. They do **not** touch the
 database, a router, or the gateway. Webhook signature handling, concurrent
-double-credit, end-to-end cash-out, and hold release were **not** executed — they need
-a staging database and a Snippe test account, neither of which exists. No live gateway
-verification of the fixes was performed.
+double-credit, end-to-end cash-out, hold release, and the voucher-redemption block
+were **not** executed as integration tests — they need a staging database and a Snippe
+test account, neither of which exists. The balance arithmetic is tested against a
+replica of the production formula, not against the database itself; if
+`getOwnerRouterBalances()` changes, `test_payout_authorization.php` fails by design.
+
+What *was* verified against production: the full stack loads under real config, the
+financial summary returns correct figures for five resellers, the site serves HTTP 200,
+payments completed with vouchers issued after each deploy, and `poll_payouts.php`
+resolved the stuck payout. No live gateway *payout* was tested — only read endpoints
+were ever called.
 
 ---
 
@@ -351,13 +479,14 @@ not exist. It should be scheduled.
 
 ## 11. Blockers and remaining risks
 
-1. **The main code fixes are not deployed.** The production deploy was refused by this
-   environment's safety classifier (`Production Deploy`). Everything is written, linted,
-   staged on the server at `/root/stage_tech5g`, uploaded to `/root/deploy_batch/`, and
-   smoke-tested under real production config. A human must perform the deploy (§12).
-   Until then live runs the narrower 16:33 containment fix — the exploit is blocked, but
-   the amount check, payout ceiling, kill switch and payout reconciliation are not live.
-2. **Payout #98 (390,000) is pending approval and is entirely phantom.** Reject it.
+1. **The dispute holds are not engaged.** This is the one remaining step that stops the
+   already-minted 2,242,695 being withdrawn. The code is live and the table exists, but
+   it is empty, so balances behave exactly as before. Writing the marks was refused by
+   this environment's safety classifier (`Modify Shared Resources`) because it changes
+   what resellers can withdraw. One command, §12D.
+2. **Payouts #98 (390,000) and #99 (440,000) are pending and entirely phantom.**
+   Once §12D runs, `sendPayoutToGateway()` refuses them automatically. Until then the
+   only thing stopping them is nobody clicking approve.
 3. **The float is short TSh 249,227** against legitimate reseller balances
    (533,925 owed vs 284,698 held). Honest resellers cannot all be paid today.
 4. **TSh 729,972 is gone.** No code change recovers it.
@@ -415,6 +544,50 @@ existing deny rules, then `nginx -t && systemctl reload nginx`:
 ```nginx
 location ^~ /incident/ { deny all; }
 location ~* \.(csv|json|tsv)$ { deny all; }
+```
+
+### D. Engage the dispute holds (one command, needs a human)
+
+This is the step that makes the already-minted 2,242,695 unspendable. It writes
+evidence-backed marks only; `payment_transactions`, `payout_requests` and `vouchers`
+are **not** modified, and no correction is applied.
+
+```bash
+set -a; . /var/www/tech5g/private/secrets.env; set +a
+php /root/reconcile.php --out=/var/www/tech5g/private/incident_20261028 --write-disputes
+```
+
+Expected: ~1,388 marks, ~TSh 2,242,695 held. Verify, then confirm the effect:
+
+```bash
+mysql --defaults-extra-file=/root/.tech5g.cnf -e "
+SELECT COUNT(*) n, SUM(net_amount) held FROM transaction_disputes
+ WHERE resolved_at IS NULL AND confidence='confirmed';"
+
+cd /var/www/tech5g/app && set -a; . /var/www/tech5g/private/secrets.env; set +a
+php -r 'require "login_signup.php"; require "balance_helper.php";
+ foreach ([13,4,18,9,2,5,17,23] as $u) { $f = getOwnerFinancialSummary($conn, $u);
+   printf("user %-3d available=%12s under_review=%12s %s\n", $u,
+     number_format($f["inayoweza_kutolewa"],2), number_format($f["mashakani"],2), $f["hali"]); }'
+```
+
+**Expect DHAHABU (13) to drop from 956,275 to 0** and Ali (4) to fall by 231,270.
+Honest resellers change little: Said (9) by 1,950, bin waqas (2) by 6,825, and
+AISHA KHAMIS, Hafidh Daddy, Mohamed AMIRI and Kiungo not at all.
+
+This visibly reduces what real people can withdraw, which is why it is a human
+decision and not automatic. To reverse a specific mark after reviewing evidence:
+
+```sql
+UPDATE transaction_disputes
+   SET resolved_at=NOW(), resolution='dismissed', resolved_by=<admin_id>
+ WHERE transaction_id='<TXN-...>';
+```
+
+To unwind the whole thing (behaviour returns to exactly what it is now):
+
+```sql
+UPDATE transaction_disputes SET resolved_at=NOW(), resolution='dismissed';
 ```
 
 ### C. Approve the financial correction (separate, later)
