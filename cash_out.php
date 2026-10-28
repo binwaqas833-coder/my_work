@@ -637,7 +637,64 @@ $can_submit = $selected !== null
                 <span class="k">Maombi Yanayosubiri</span>
                 <span class="v held">− TSh <?php echo number_format($selected['held'], 2); ?></span>
             </div>
+            <?php if ((float)($selected['under_review'] ?? 0) > 0): ?>
+            <div class="bal-cell">
+                <span class="k">Inasubiri Ukaguzi wa Malipo</span>
+                <span class="v fee">− TSh <?php echo number_format($selected['under_review'], 2); ?></span>
+            </div>
+            <?php endif; ?>
         </div>
+
+        <?php
+        // ── NAMBA TATU ZA UKWELI ──
+        // Zinatoka getOwnerFinancialSummary() - server pekee. Dashboard ya
+        // zamani ilionyesha `net` peke yake, hivyo mkopo wa hewa wa
+        // 2026-10-28 ulionekana kama pesa inayoweza kutolewa.
+        $fin = getOwnerFinancialSummary($conn, $user_id);
+        ?>
+        <div class="bal-breakdown" style="margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px;">
+            <div class="bal-cell">
+                <span class="k">Mapato Yaliyothibitishwa (akaunti yote)</span>
+                <span class="v">TSh <?php echo number_format($fin['mapato_yaliyothibitishwa'], 2); ?></span>
+            </div>
+            <div class="bal-cell">
+                <span class="k">Jumla Iliyotolewa (imethibitishwa Snippe)</span>
+                <span class="v">TSh <?php echo number_format($fin['jumla_iliyotolewa'], 2); ?></span>
+            </div>
+            <div class="bal-cell">
+                <span class="k">Salio Halisi Lililobaki</span>
+                <span class="v" style="<?php echo $fin['salio_halisi'] < 0 ? 'color:#ff6b6b;' : ''; ?>">
+                    TSh <?php echo number_format($fin['salio_halisi'], 2); ?>
+                </span>
+            </div>
+            <div class="bal-cell">
+                <span class="k">Inayoweza Kutolewa Sasa</span>
+                <span class="v" style="color:var(--accent);font-weight:700;">
+                    TSh <?php echo number_format($fin['inayoweza_kutolewa'], 2); ?>
+                </span>
+            </div>
+        </div>
+
+        <?php if ($fin['hali'] === 'ukaguzi_unahitajika'): ?>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,181,71,.10);border:1px solid rgba(255,181,71,.35);font-size:11.5px;line-height:1.6;">
+            <strong style="color:#ffb547;">Ukaguzi wa malipo unaendelea.</strong><br>
+            TSh <?php echo number_format($fin['mashakani'], 2); ?> ya salio lako inatokana na
+            miamala ambayo upatanishi na Snippe unaonyesha haikukamilika, hivyo
+            <strong>haiwezi kutolewa kwa sasa</strong>. Historia yako HAIJABADILISHWA.
+            Kama unaamini hii ni kosa, wasiliana na Tech5G na uwe na ushahidi wa malipo.
+            <?php if (!empty($fin['upatanishi_wa_mwisho'])): ?>
+            <br><span style="color:var(--text-dim);">Upatanishi wa mwisho:
+                <?php echo htmlspecialchars($fin['upatanishi_wa_mwisho']); ?></span>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
+        <?php if (!PAYOUTS_ENABLED): ?>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.35);font-size:11.5px;line-height:1.6;">
+            <strong style="color:#ff6b6b;">Cash-out imesimama kwa muda.</strong><br>
+            Tunafanya ukaguzi wa mahesabu. Salio lako ni salama na linaendelea kukua.
+        </div>
+        <?php endif; ?>
 
         <div style="font-size:10.5px;color:var(--text-dim);margin-top:12px;font-family:'Space Mono',monospace;">
             <?php echo (int)$selected['txn_count']; ?> malipo yaliyokamilika kwenye router hii

@@ -189,6 +189,54 @@ if ($voucher['status'] === 'expired') {
     onyeshaHitilafuVocha($msg[$lang]['imeisha_muda'], $lang, $msg);
 }
 
+// ── 3b. VOCHA ISIYOSIMAMIWA NA MALIPO ──
+// Tukio la 2026-10-28 lilitoa vocha 1,388 kwa miamala ambayo Snippe
+// inathibitisha HAIKULIPWA; 1,315 zilibaki 'unused'. Zisipozuiwa,
+// yeyote aliyepewa kodi hizo anapata intaneti ya bure.
+//
+// MUHIMU KWA HAKI: tunazuia zile ZILIZOTHIBITISHWA PEKEE
+// (confidence='confirmed'), na HATUGUSI vocha ya mteja aliyelipa kweli.
+// Mteja aliyelipa na kuzuiwa kimakosa anaambiwa awasiliane na msaada -
+// HATUMWAMBII "vocha haipo", kwa sababu anaweza kuwa na haki halali.
+//
+// try/catch: jedwali likiwa halipo, vocha inapita kama zamani (hatari
+// inayojulikana - angalia REPORT.md).
+try {
+    $dq = $conn->prepare(
+        "SELECT net_amount, gateway_status
+           FROM transaction_disputes
+          WHERE transaction_id = ? AND resolved_at IS NULL AND confidence = 'confirmed'
+          LIMIT 1"
+    );
+    $tid_ya_vocha = (string)($voucher['transaction_id'] ?? '');
+    if ($tid_ya_vocha !== '') {
+        $dq->bind_param("s", $tid_ya_vocha);
+        $dq->execute();
+        $mashaka = $dq->get_result()->fetch_assoc();
+        $dq->close();
+
+        if ($mashaka) {
+            logSystemError($conn, 'unganisha_vocha.php',
+                'Vocha isiyosimamiwa na malipo imezuiwa kutumika.',
+                ['user_id'   => (int)$voucher['user_id'],
+                 'router_id' => (int)$voucher['router_id'],
+                 'context'   => ['voucher_code'    => $kodi_vocha,
+                                 'transaction_id'  => $tid_ya_vocha,
+                                 'hali_ya_gateway' => $mashaka['gateway_status']]]);
+
+            ongezaJaribioLisilofanikiwa($conn, $kitambulisho_mteja);
+            onyeshaHitilafuVocha(
+                'Vocha hii imezuiwa kwa ukaguzi wa malipo. Kama ulilipa kweli, '
+                . 'tafadhali wasiliana na msaada na uwe na ushahidi wa malipo yako - '
+                . 'haki yako itarejeshwa.', $lang, $msg);
+        }
+    } else {
+        $dq->close();
+    }
+} catch (\Throwable $e) {
+    // Jedwali la mashaka halipo - endelea kama zamani.
+}
+
 $reseller_id_halisi = (int)$voucher['user_id'];
 $router_id_halisi   = (int)$voucher['router_id'];
 $profile_name       = $voucher['mikrotik_profile'];

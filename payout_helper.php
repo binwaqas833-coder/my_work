@@ -34,6 +34,7 @@
 
 require_once __DIR__ . '/snippe_client.php';
 require_once __DIR__ . '/error_logger.php';
+require_once __DIR__ . '/balance_helper.php';  // getRouterBalance() - uthibitisho kabla ya kutuma
 
 /**
  * Rudisha salio la reseller na weka hali ya mwisho ya ombi.
@@ -93,6 +94,85 @@ function refundPayout($conn, int $payout_id, string $status, string $reason): bo
  */
 function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
 {
+    // ── 0a. SWICHI YA DHARURA ──
+    // Hapa ndipo pesa INATOKA kweli, hivyo swichi LAZIMA iwe hapa pia -
+    // siyo kwenye ukurasa wa kuomba peke yake. Maombi yaliyokwisha kuwa
+    // 'pending' yangeweza kuidhinishwa na pesa kutoka wakati swichi imezimwa.
+    if (defined('PAYOUTS_ENABLED') && !PAYOUTS_ENABLED) {
+        return ['ok' => false, 'status' => 'unchanged',
+                'message' => 'Kutuma cash-out kumesimamishwa kwa muda (PAYOUTS_ENABLED=0). '
+                           . 'Ombi limeachwa kama lilivyo.'];
+    }
+
+    // ── 0b. THIBITISHA TENA KABLA YA KUTUMA ──
+    // Salio linaweza kuwa limebadilika kati ya kuomba na kuidhinisha -
+    // na muhimu zaidi, upatanishi unaweza kuwa umeweka alama kwenye
+    // miamala iliyozalisha salio hilo.
+    //
+    // Tukio la 2026-10-28: maombi #98 (390,000) na #99 (440,000) yalitoka
+    // kwenye mkopo wa hewa. Yote mawili yalikuwa 'pending' yakisubiri
+    // admin. Bila ukaguzi huu, mbofyo mmoja wa admin ungetoa pesa ambayo
+    // HAIKUWAHI KUINGIA.
+    //
+    // net_position tayari inahesabu hold ya ombi hili lenyewe, hivyo
+    // thamani HASI inamaanisha: ombi hili halisimamiwi na mapato
+    // yaliyothibitishwa.
+    $chk = $conn->prepare(
+        "SELECT user_id, router_id, amount, fee_amount, status
+           FROM payout_requests WHERE id = ? LIMIT 1"
+    );
+    $chk->bind_param("i", $payout_id);
+    $chk->execute();
+    $ombi = $chk->get_result()->fetch_assoc();
+    $chk->close();
+
+    if (!$ombi) {
+        return ['ok' => false, 'status' => 'unchanged', 'message' => 'Ombi halijapatikana.'];
+    }
+
+    if ($ombi['router_id'] !== null) {
+        $bal = getRouterBalance($conn, (int)$ombi['user_id'], (int)$ombi['router_id']);
+        $nafasi = (float)($bal['net_position'] ?? 0);
+        $mashakani = (float)($bal['under_review'] ?? 0);
+
+        if ($nafasi < 0) {
+            logSystemError($conn, 'payout_helper.php',
+                'Kutuma cash-out kumezuiwa: ombi halisimamiwi na mapato yaliyothibitishwa.',
+                ['user_id' => (int)$ombi['user_id'], 'router_id' => (int)$ombi['router_id'],
+                 'context' => ['payout_id'    => $payout_id,
+                               'kiasi'        => (float)$ombi['amount'],
+                               'net_position' => $nafasi,
+                               'mashakani'    => $mashakani]]);
+
+            return ['ok' => false, 'status' => 'unchanged',
+                    'message' => 'Ombi hili haliwezi kutumwa: salio lake linatokana na miamala '
+                               . 'TSh ' . number_format($mashakani, 2) . ' ambayo upatanishi na '
+                               . 'Snippe unaonyesha HAIKULIPWA. Ombi limeachwa kama lilivyo '
+                               . '(hakuna pesa iliyotoka). Linahitaji uamuzi wa biashara.'];
+        }
+    }
+
+    // ── 0c. FLOAT YETU INATOSHA? ──
+    // Snippe hukata kiasi + ada kwenye float YETU. Float isipotosha, ombi
+    // linafeli upande wao - lakini tunaweza kuliona mapema na kuliacha
+    // 'pending' badala ya kuliharibu. HATUPUNGUZI haki ya mmiliki: ombi
+    // linabaki, pesa yake inabaki, float pekee ndiyo inayosubiriwa.
+    $jumla = (float)$ombi['amount'] + (float)$ombi['fee_amount'];
+    $float = snippeBalance();
+    if ($float['ok'] && $float['available'] !== null && (float)$float['available'] < $jumla) {
+        logSystemError($conn, 'payout_helper.php',
+            'Float ya Snippe haitoshi kwa ombi hili - limeachwa pending.',
+            ['user_id' => (int)$ombi['user_id'],
+             'context' => ['payout_id' => $payout_id, 'inahitajika' => $jumla,
+                           'float' => (float)$float['available']]]);
+
+        return ['ok' => false, 'status' => 'unchanged',
+                'message' => 'Float ya Snippe haitoshi kwa sasa (inahitajika TSh '
+                           . number_format($jumla, 2) . ', ipo TSh '
+                           . number_format((float)$float['available'], 2) . '). '
+                           . 'Ongeza float kisha jaribu tena - ombi na salio la mmiliki ni salama.'];
+    }
+
     // ── 1. DAI OMBI HILI (atomic) ──
     // external_id inawekwa HAPA, kabla ya kuita API, na ni UNIQUE. Hii
     // ndiyo inayozuia malipo mawili endapo admin atabofya mara mbili au

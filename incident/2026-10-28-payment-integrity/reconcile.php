@@ -46,12 +46,17 @@ require_once $APP . '/snippe_client.php';  // snippeRequest(), snippeNormalizeSt
 require_once $APP . '/balance_helper.php'; // GATEWAY_FEE_PERCENT, GATEWAY_PAYOUT_FEE
 
 // ── chaguo ──
-$OUT  = '/var/www/tech5g/private/incident_20261028';
-$MASK = true;
+$OUT      = '/var/www/tech5g/private/incident_20261028';
+$MASK     = true;
+$DISPUTES = false;   // --write-disputes: weka alama (HAIBADILISHI salio wala historia)
 foreach ($argv as $a) {
     if (strncmp($a, '--out=', 6) === 0)  $OUT  = substr($a, 6);
     if ($a === '--mask=0')               $MASK = false;
+    if ($a === '--write-disputes')       $DISPUTES = true;
 }
+
+// Hesabu ya pesa kwa senti (integer), siyo float - angalia faili hiyo.
+require_once __DIR__ . '/reconcile_money.php';
 @mkdir($OUT, 0750, true);
 if (!is_dir($OUT)) { fwrite(STDERR, "Siwezi kutengeneza {$OUT}\n"); exit(2); }
 
@@ -569,6 +574,68 @@ $R[] = '- `batch.json` — batch ya marekebisho + evidence_hash';
 $R[] = '';
 $R[] = '> Namba za simu zimefichwa. Endesha na `--mask=0` kwa faili za siri pekee.';
 file_put_contents($OUT . '/report.md', implode("\n", $R) . "\n");
+
+// ══════════════════════════════════════════════════════════════════
+//  6. ALAMA ZA MASHAKA (--write-disputes)
+// ══════════════════════════════════════════════════════════════════
+// HII SIYO MAREKEBISHO YA SALIO. payment_transactions HAIGUSWI.
+// Inaweka alama tu, na balance_helper.php inaondoa alama hizo kwenye
+// salio linaloweza kutolewa - hivyo mkopo wa hewa hauwezi kutolewa
+// wakati marekebisho halisi yanasubiri idhini ya maker-checker.
+if ($DISPUTES) {
+    say('');
+    say('Naandika alama za mashaka (transaction_disputes)...');
+
+    $aina_za_mashaka = ['completed_but_gateway_failed', 'completed_no_reference',
+                        'completed_no_gateway_record'];
+    $n_ins = 0; $n_senti = 0; $imeshindikana = 0;
+
+    $up = $conn->prepare(
+        "INSERT INTO transaction_disputes
+            (transaction_id, user_id, router_id, net_amount, anomaly_class,
+             internal_status, gateway_status, confidence, evidence, batch_ref, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,NOW())
+         ON DUPLICATE KEY UPDATE
+            net_amount     = VALUES(net_amount),
+            anomaly_class  = VALUES(anomaly_class),
+            gateway_status = VALUES(gateway_status),
+            confidence     = VALUES(confidence),
+            evidence       = VALUES(evidence),
+            batch_ref      = VALUES(batch_ref),
+            updated_at     = NOW()"
+    );
+
+    foreach ($anomalies as $a) {
+        if (!isset($a['txn']) || !in_array($a['class'], $aina_za_mashaka, true)) continue;
+        if (($a['confidence'] ?? '') !== 'confirmed') continue;  // shaka HAIZUII pesa
+
+        $t   = $a['txn'];
+        $tid = (string)$t['transaction_id'];
+        $uid = (int)$t['user_id'];
+        $rid = $t['router_id'] !== null ? (int)$t['router_id'] : null;
+        $net = shil(senti($a['net']));
+        $cls = $a['class'];
+        $ist = (string)$t['status'];
+        $gst = mb_substr((string)$a['gateway_status'], 0, 32);
+        $cnf = 'confirmed';
+        $ev  = mb_substr((string)$a['cause'], 0, 255);
+
+        $up->bind_param("siisssssss", $tid, $uid, $rid, $net, $cls, $ist, $gst, $cnf, $ev, $batch_ref);
+        if ($up->execute()) { $n_ins++; $n_senti += senti($a['net']); }
+        else { $imeshindikana++; }
+    }
+    $up->close();
+
+    say("  alama zilizoandikwa/zilizosasishwa: {$n_ins}  (TSh " . number_format($n_senti / 100, 2) . ')');
+    if ($imeshindikana) say("  ⚠️  zilizoshindikana: {$imeshindikana}");
+
+    $r = $conn->query("SELECT COUNT(*) n, COALESCE(SUM(net_amount),0) s
+                         FROM transaction_disputes
+                        WHERE resolved_at IS NULL AND confidence='confirmed'");
+    $live = $r->fetch_assoc();
+    say("  zinazoshikilia pesa SASA: {$live['n']} (TSh " . number_format((float)$live['s'], 2) . ')');
+    say('  payment_transactions HAIJAGUSWA - hii ni hold yenye ushahidi, siyo marekebisho.');
+}
 
 say('');
 say('Imeandikwa kwenye ' . $OUT . ':');
