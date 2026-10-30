@@ -51,6 +51,10 @@
  * ------------------------------------------------------------------
  */
 
+// Kizuizi cha cash-out cha reseller mmoja. Inatajwa kwenye
+// requestRouterPayout() PEKEE - HAIGUSI kukokotoa salio hata kidogo.
+require_once __DIR__ . '/payout_hold_helper.php';
+
 /**
  * Ada ya Snippe kwa malipo yanayoingia (%). HII NDIYO SEHEMU PEKEE
  * inayoifafanua. SIYO faida ya Tech5G - ni gharama halisi ya Snippe
@@ -385,6 +389,37 @@ function requestRouterPayout($conn, int $user_id, int $router_id, string $phone,
         $lk->execute();
         $lk->get_result();
         $lk->close();
+
+        // ── HOLD YA RESELLER MMOJA ──
+        // Ukaguzi uko NDANI ya transaction, BAADA ya lock ya mtumiaji.
+        // payoutHoldPlace() inashika lock ILE ILE, hivyo kuweka hold na
+        // kuomba cash-out haviwezi kupishana: ya pili inasoma hali
+        // iliyokwisha badilika. Ukaguzi ukiwa kabla ya lock, hold
+        // iliyowekwa sekunde ile ile ingeweza kukosa ombi hili.
+        $hold = payoutActiveHold($conn, $user_id, $router_id);
+        if (!empty($hold['found'])) {
+            // Rollback KWANZA: tukio la kuzuia linarekodiwa BAADA, la
+            // sivyo lingerudishwa pamoja na transaction na hatungekuwa
+            // na ushahidi kwamba kizuizi kilifanya kazi.
+            $conn->rollback();
+            payoutHoldEvent($conn, [
+                'hold_id'   => isset($hold['hold']['id']) ? (int)$hold['hold']['id'] : null,
+                'user_id'   => $user_id,
+                'actor_user_id' => $user_id,
+                'actor_role'    => 'user',
+                'action'    => 'request.blocked',
+                'scope'     => (string)($hold['hold']['scope'] ?? ''),
+                'router_id' => $router_id,
+                'amount'    => number_format($amount, 2, '.', ''),
+                'reason'    => (string)($hold['hold']['reason'] ?? ($hold['error'] ?? '')),
+                'authorization_ref' => $hold['hold']['authorization_ref'] ?? null,
+                'detail'    => ['phone' => $phone, 'error' => $hold['error'] ?? null],
+            ]);
+            return ['ok' => false,
+                    'msg' => payoutHoldBlockMessage($hold),
+                    'held' => true,
+                    'available' => 0.0];
+        }
 
         // Thibitisha router ni YAKE (usalama - router_id inatoka kwa mteja)
         $own = $conn->prepare("SELECT router_label FROM mikrotik_configs WHERE router_id = ? AND user_id = ? LIMIT 1");

@@ -35,6 +35,7 @@
 require_once __DIR__ . '/snippe_client.php';
 require_once __DIR__ . '/error_logger.php';
 require_once __DIR__ . '/balance_helper.php';  // getRouterBalance() - uthibitisho kabla ya kutuma
+require_once __DIR__ . '/payout_hold_helper.php';  // payoutActiveHold() - hold ya reseller mmoja
 
 /**
  * Rudisha salio la reseller na weka hali ya mwisho ya ombi.
@@ -102,6 +103,52 @@ function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
         return ['ok' => false, 'status' => 'unchanged',
                 'message' => 'Kutuma cash-out kumesimamishwa kwa muda (PAYOUTS_ENABLED=0). '
                            . 'Ombi limeachwa kama lilivyo.'];
+    }
+
+    // ── 0a2. HOLD YA RESELLER MMOJA ──
+    // Hapa ndipo pesa INATOKA, hivyo hold LAZIMA ikaguliwe hapa pia.
+    // Kuzuia kuomba pekee hakutoshi: maombi yaliyokwisha kuwa 'pending'
+    // kabla hold iwekwe yangeweza kuidhinishwa na pesa kutoka. Hii ni
+    // safu ya pili, siyo kurudia bure.
+    //
+    // Ombi linasomwa mapema kidogo kuliko ilivyokuwa, kwa sababu
+    // tunahitaji user_id na router_id kujua hold ipi inatumika.
+    $who = $conn->prepare(
+        "SELECT user_id, router_id, amount FROM payout_requests WHERE id = ? LIMIT 1"
+    );
+    $who->bind_param("i", $payout_id);
+    $who->execute();
+    $w = $who->get_result()->fetch_assoc();
+    $who->close();
+
+    if ($w) {
+        $hold = payoutActiveHold($conn, (int)$w['user_id'],
+                    $w['router_id'] !== null ? (int)$w['router_id'] : null);
+        if (!empty($hold['found'])) {
+            payoutHoldEvent($conn, [
+                'hold_id'   => isset($hold['hold']['id']) ? (int)$hold['hold']['id'] : null,
+                'user_id'   => (int)$w['user_id'],
+                'actor_user_id' => $admin_id,
+                'actor_role'    => 'admin',
+                'action'    => 'dispatch.blocked',
+                'scope'     => (string)($hold['hold']['scope'] ?? ''),
+                'router_id' => $w['router_id'] !== null ? (int)$w['router_id'] : null,
+                'amount'    => (string)$w['amount'],
+                'reason'    => (string)($hold['hold']['reason'] ?? ($hold['error'] ?? '')),
+                'authorization_ref' => $hold['hold']['authorization_ref'] ?? null,
+                'detail'    => ['payout_id' => $payout_id, 'error' => $hold['error'] ?? null],
+            ]);
+            logSystemError($conn, 'payout_helper.php',
+                'Kutuma cash-out kumezuiwa na hold ya reseller.',
+                ['user_id' => (int)$w['user_id'],
+                 'router_id' => $w['router_id'] !== null ? (int)$w['router_id'] : null,
+                 'context' => ['payout_id' => $payout_id,
+                               'hold_ref'  => $hold['hold']['hold_ref'] ?? null,
+                               'error'     => $hold['error'] ?? null]]);
+            return ['ok' => false, 'status' => 'unchanged', 'held' => true,
+                    'message' => payoutHoldBlockMessage($hold, true)
+                               . ' Ombi limeachwa kama lilivyo.'];
+        }
     }
 
     // ── 0b. THIBITISHA TENA KABLA YA KUTUMA ──

@@ -54,7 +54,10 @@ function kikundi(string $jina): void
 
 $dir = __DIR__;
 foreach (['test_payment_proof.php', 'test_no_unproofed_credit.php',
-          'test_payout_authorization.php'] as $f) {
+          'test_payout_authorization.php', 'test_recovery_settlement.php',
+          'test_payout_holds.php',
+          'test_recovery_db_integration.php',
+          'test_payout_hold_db.php'] as $f) {
     require $dir . '/' . $f;
 }
 
