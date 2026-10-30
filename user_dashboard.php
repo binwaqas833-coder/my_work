@@ -1214,6 +1214,138 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
             </form>
         </section>
 
+        <?php
+        // ── 6) MADAI YA KUREJESHA PESA (KUSOMA PEKEE) ──
+        // Inaonekana TU kama reseller huyu ana dai. Hesabu zinafanyika
+        // kwenye SQL (DECIMAL ni sahihi kabisa), hivyo ukurasa huu hauhitaji
+        // recovery_helper.php.
+        //
+        // KINACHOONEKANA: dai lake, alicholipa, kilichobaki, risiti zake.
+        // KINACHOFICHWA: evidence_ref, notes, basis/netting (mazungumzo ya
+        // ndani ya menejimenti), ukaguzi, na majina ya staff.
+        // try/catch NI LAZIMA: PHP 8.1+ huwasha MYSQLI_REPORT_STRICT, hivyo
+        // jedwali lisilokuwepo hutupa exception. Kabla migration ya
+        // 2026-10-29 kutekelezwa, hiyo ingeZIMA dashboard ya KILA reseller.
+        // Hapa kipengele kinajificha kimyakimya badala ya kuangusha ukurasa,
+        // hivyo mpangilio wa deploy (faili kwanza au migration kwanza)
+        // hauna umuhimu.
+        $my_claims   = [];
+        $my_receipts = [];
+        try {
+            $st = $conn->prepare(
+                "SELECT c.claim_ref, c.claim_amount, c.currency, c.status, c.opened_at,
+                        IFNULL((SELECT SUM(r.applied_amount) FROM recovery_receipts r
+                                 WHERE r.claim_id = c.id), 0) paid_amount,
+                        IFNULL((SELECT SUM(w.waived_amount) FROM recovery_waivers w
+                                 WHERE w.claim_id = c.id), 0) waived_amount,
+                        c.claim_amount
+                          - IFNULL((SELECT SUM(r.applied_amount) FROM recovery_receipts r
+                                     WHERE r.claim_id = c.id), 0)
+                          - IFNULL((SELECT SUM(w.waived_amount) FROM recovery_waivers w
+                                     WHERE w.claim_id = c.id), 0) outstanding_amount,
+                        c.id cid
+                   FROM recovery_claims c
+                  WHERE c.user_id = ? AND c.status <> 'void'
+                  ORDER BY c.opened_at DESC"
+            );
+            $st->bind_param('i', $my_id);
+            $st->execute();
+            $rs = $st->get_result();
+            while ($row = $rs->fetch_assoc()) $my_claims[] = $row;
+            $st->close();
+
+            if ($my_claims) {
+                $st = $conn->prepare(
+                    "SELECT r.receipt_ref, r.claim_id, r.method, r.external_reference,
+                            r.instrument_reference, r.value_date, r.gross_amount,
+                            r.fee_amount, r.net_amount, r.applied_amount, r.fee_borne_by,
+                            r.gateway_verified
+                       FROM recovery_receipts r
+                      WHERE r.user_id = ? ORDER BY r.value_date, r.id"
+                );
+                $st->bind_param('i', $my_id);
+                $st->execute();
+                $rs = $st->get_result();
+                while ($row = $rs->fetch_assoc()) $my_receipts[] = $row;
+                $st->close();
+            }
+        } catch (Throwable $e) {
+            // Jedwali bado halipo (migration haijakimbia) au hitilafu nyingine.
+            // Dashboard inaendelea; kipengele hiki kinajificha.
+            $my_claims = [];
+        }
+
+        if ($my_claims):
+        ?>
+        <section class="panel">
+            <div class="panel-title"><h3><i class="fa-solid fa-scale-balanced"></i> Madai ya Kurejesha Pesa</h3></div>
+            <p style="font-size:12px;color:var(--text-dim);margin-bottom:14px;line-height:1.6;">
+                Hapa ni rekodi ya deni lililodaiwa na pesa uliyorejesha. Risiti hizi
+                <strong>hazibadilishi salio lako</strong> na <strong>haziathiri cash-out</strong> —
+                ni uthibitisho wa pesa iliyoingia kwa dai lililoorodheshwa pekee.
+            </p>
+
+            <?php foreach ($my_claims as $c): ?>
+                <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;">
+                    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                        <strong style="font-family:ui-monospace,monospace;font-size:13px;"><?php echo htmlspecialchars($c['claim_ref']); ?></strong>
+                        <span style="font-size:12px;color:var(--text-dim);">
+                            <?php echo htmlspecialchars(strtoupper($c['status'])); ?>
+                        </span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;font-size:13px;">
+                        <div><span style="color:var(--text-dim);font-size:11px;display:block;">Dai la awali</span>
+                             TSh <?php echo number_format((float)$c['claim_amount'], 2); ?></div>
+                        <div><span style="color:var(--text-dim);font-size:11px;display:block;">Ulicholipa</span>
+                             TSh <?php echo number_format((float)$c['paid_amount'], 2); ?></div>
+                        <?php if ((float)$c['waived_amount'] > 0): ?>
+                        <div><span style="color:var(--text-dim);font-size:11px;display:block;">Ulioachiwa</span>
+                             TSh <?php echo number_format((float)$c['waived_amount'], 2); ?></div>
+                        <?php endif; ?>
+                        <div><span style="color:var(--text-dim);font-size:11px;display:block;">Kilichobaki</span>
+                             <strong>TSh <?php echo number_format((float)$c['outstanding_amount'], 2); ?></strong></div>
+                    </div>
+
+                    <?php
+                    $rows = array_filter($my_receipts, fn($r) => (int)$r['claim_id'] === (int)$c['cid']);
+                    if ($rows): ?>
+                    <div style="overflow-x:auto;margin-top:12px;">
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                        <tr style="color:var(--text-dim);text-align:left;">
+                            <th style="padding:6px 8px;">Risiti</th><th style="padding:6px 8px;">Tarehe</th>
+                            <th style="padding:6px 8px;">Njia</th><th style="padding:6px 8px;">Rejea</th>
+                            <th style="padding:6px 8px;text-align:right;">Ulilipa</th>
+                            <th style="padding:6px 8px;text-align:right;">Ada</th>
+                            <th style="padding:6px 8px;text-align:right;">Imepunguza deni</th>
+                        </tr>
+                        <?php foreach ($rows as $r): ?>
+                        <tr style="border-top:1px solid var(--border);">
+                            <td style="padding:6px 8px;font-family:ui-monospace,monospace;"><?php echo htmlspecialchars($r['receipt_ref']); ?></td>
+                            <td style="padding:6px 8px;"><?php echo htmlspecialchars($r['value_date']); ?></td>
+                            <td style="padding:6px 8px;"><?php echo htmlspecialchars($r['method']); ?>
+                                <?php echo $r['gateway_verified'] ? ' ✓' : ''; ?></td>
+                            <td style="padding:6px 8px;font-family:ui-monospace,monospace;font-size:11px;">
+                                <?php echo htmlspecialchars($r['instrument_reference'] ?: $r['external_reference']); ?></td>
+                            <td style="padding:6px 8px;text-align:right;">TSh <?php echo number_format((float)$r['gross_amount'], 2); ?></td>
+                            <td style="padding:6px 8px;text-align:right;">TSh <?php echo number_format((float)$r['fee_amount'], 2); ?></td>
+                            <td style="padding:6px 8px;text-align:right;"><strong>TSh <?php echo number_format((float)$r['applied_amount'], 2); ?></strong></td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </table>
+                    </div>
+                    <?php if ((float)$c['outstanding_amount'] > 0): ?>
+                        <p style="font-size:12px;color:var(--accent);margin:10px 0 0;line-height:1.6;">
+                            Deni hili bado halijakamilika. Ada ya mtandao inayokatwa wakati
+                            unatuma pesa hupunguza kinachotufikia, hivyo kilichopunguza deni
+                            kinaweza kuwa chini ya ulicholipa.
+                        </p>
+                    <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </section>
+        <?php endif; ?>
+
     </div><!-- END #mipangilio -->
 
 
