@@ -4,6 +4,11 @@ include 'login_signup.php';
 require_once 'error_logger.php';
 require_once 'mikrotik_helper.php'; // toleo JIPYA (multi-router) - lazima liwepo kabla ya kutumika hapa chini
 require_once 'subscription_helper.php';
+// CHANZO KIMOJA cha salio. Formula ya pesa HAIRUDIWI hapa kwa makusudi -
+// kuirudia kwenye view ni hasa aina ya kuachana ambayo balance_helper.php
+// inakataza kwenye kichwa chake.
+require_once 'balance_helper.php';
+require_once 'opening_baseline_helper.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -1343,6 +1348,119 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>
+        </section>
+        <?php endif; ?>
+
+
+        <?php
+        // ══════════════════════════════════════════════════════════
+        //  MSINGI MPYA WA KUANZIA (New Opening Balance)
+        //
+        //  ⚠️ NAMBA HIZI SIYO PESA INAYOWEZA KUTOLEWA. Ni kumbukumbu
+        //  za upatanishi. Zinaonyeshwa KANDO ya salio halisi ili
+        //  reseller aone tofauti, siyo badala yake.
+        //
+        //  HAKUNA kujumlisha msingi + salio mahali popote hapa.
+        //  Misingi ya MTIRIRIKO (mauzo ya kipindi) na AKIBA (salio la
+        //  wakati mmoja) zinajumlishwa TOFAUTI - haviwezi kuchanganywa.
+        //
+        //  Kipengele kinajificha kimyakimya kama migration haijakimbia,
+        //  ili mpangilio wa deploy usiangushe dashboard ya mtu yeyote.
+        // ══════════════════════════════════════════════════════════
+        $my_baselines = [];
+        $my_live = [];
+        try {
+            $my_baselines = baselineList($conn, $my_id);
+            if ($my_baselines) {
+                $my_live = getOwnerRouterBalances($conn, $my_id)['routers'] ?? [];
+            }
+        } catch (Throwable $e) {
+            $my_baselines = [];
+        }
+
+        if ($my_baselines):
+            $lbl = ['verified_net_sales_for_period' => 'Mauzo ya kipindi',
+                    'available_balance_at'          => 'Salio la wakati mmoja'];
+            $by_router = [];
+            foreach ($my_baselines as $bb) { $by_router[(int)$bb['router_id']][] = $bb; }
+        ?>
+        <section class="panel">
+            <div class="panel-title"><h3><i class="fa-solid fa-flag-checkered"></i> Msingi Mpya wa Kuanzia</h3></div>
+
+            <div style="border:1px solid var(--amber,#d29922);background:rgba(210,153,34,.08);
+                        border-radius:10px;padding:12px 14px;margin-bottom:14px;
+                        font-size:12.5px;line-height:1.65;color:#e3c07b;">
+                <strong>Hizi ni namba za KUMBUKUMBU, siyo pesa mpya.</strong>
+                Zinaonyesha mahali upatanishi wa mahesabu ulipoanzia —
+                <strong>HAZIJAWEKWA kwenye salio lako</strong>, hazitokani na
+                malipo mapya, na <strong>HAZIWEZI kutolewa</strong>.
+                Salio lako halisi linalopatikana linaonyeshwa kando ya kila router.
+            </div>
+
+            <?php foreach ($by_router as $rid => $rows):
+                    $live = $my_live[$rid] ?? null; ?>
+                <div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;">
+                    <div style="font-weight:600;font-size:14px;margin-bottom:10px;">
+                        <?php echo htmlspecialchars($rows[0]['router_label'] ?? ('Router ' . $rid)); ?>
+                        <span style="color:var(--text-dim);font-weight:400;font-size:12px;">· router <?php echo (int)$rid; ?></span>
+                    </div>
+                    <?php foreach ($rows as $bb): ?>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:13px;margin-bottom:8px;">
+                        <div>
+                            <span style="color:var(--text-dim);font-size:11px;display:block;">
+                                Msingi · <?php echo htmlspecialchars($lbl[$bb['basis']] ?? $bb['basis']); ?>
+                            </span>
+                            TSh <?php echo number_format((float)$bb['opening_amount'], 2); ?>
+                            <?php if ((int)$bb['verified'] !== 1): ?>
+                                <span style="color:var(--amber,#d29922);font-size:11px;display:block;margin-top:2px;">
+                                    haijathibitishwa (ledger: TSh <?php echo number_format((float)$bb['led_position'], 2); ?>)
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <div>
+                            <span style="color:var(--text-dim);font-size:11px;display:block;">Inahusu</span>
+                            <?php echo htmlspecialchars(substr((string)$bb['effective_at'], 0, 16)); ?>
+                            <span style="color:var(--text-dim);font-size:11px;"> UTC</span>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                    <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;font-size:13px;">
+                        <span style="color:var(--text-dim);font-size:11px;display:block;">
+                            Salio HALISI linalopatikana sasa (hili ndilo la cash-out)
+                        </span>
+                        <strong>TSh <?php echo $live ? number_format((float)$live['available'], 2) : '0.00'; ?></strong>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+
+            <?php
+            // Routers zisizo na msingi - zinatajwa WAZI badala ya kuachwa kimya.
+            $pending = [];
+            foreach (($my_live ?: []) as $rid => $rr) {
+                if (!isset($by_router[$rid])) $pending[] = $rr['router_label'] ?: ('Router ' . $rid);
+            }
+            if ($pending): ?>
+                <div style="font-size:12.5px;color:var(--text-dim);margin-bottom:12px;">
+                    <strong><?php echo htmlspecialchars(implode(', ', $pending)); ?></strong> —
+                    inasubiri upatanishi (hakuna msingi uliowekwa bado).
+                </div>
+            <?php endif; ?>
+
+            <?php
+            $tot_flow  = baselineTotalByBasis($my_baselines, 'verified_net_sales_for_period');
+            $tot_stock = baselineTotalByBasis($my_baselines, 'available_balance_at');
+            ?>
+            <div style="border-top:1px solid var(--border);padding-top:12px;font-size:13px;line-height:1.8;">
+                <div>Jumla ya misingi ya <strong>mauzo ya kipindi</strong>:
+                     TSh <?php echo number_format((float)$tot_flow, 2); ?></div>
+                <div>Jumla ya misingi ya <strong>salio la wakati mmoja</strong>:
+                     TSh <?php echo number_format((float)$tot_stock, 2); ?></div>
+                <div style="color:var(--text-dim);font-size:12px;margin-top:6px;">
+                    Jumla hizi mbili <strong>HAZIJUMLISHWI pamoja</strong> — moja ni mauzo ya
+                    kipindi, nyingine ni hali ya wakati mmoja. Na <strong>hakuna hata moja
+                    inayoongezwa kwenye salio lako</strong>.
+                </div>
+            </div>
         </section>
         <?php endif; ?>
 
