@@ -375,3 +375,92 @@ function ptpCountInfrastructure(int $user_id, $conn): int
     $stmt->close();
     return $n;
 }
+
+
+/* =====================================================================
+ * HATUA YA 2: vipimo
+ * ---------------------------------------------------------------------
+ * Hizi ziko hapa, siyo kwenye ptp_link_poller.php, kwa sababu mbili:
+ * zinaweza kujaribiwa (poller ni script ya CLI inayoendesha mara
+ * inapopakiwa), na Hatua ya 3 itazihitaji pia.
+ * ===================================================================*/
+
+// Ukubwa wa bucket kwa sekunde. Pengo kubwa kuliko mara 4 ya hii
+// linamaanisha poller ilikuwa imezimwa - wastani wake hauna maana.
+const PTP_BUCKET_SEKUNDE = 300;
+const PTP_PING_IDADI     = 3;
+
+/**
+ * Kasi kutoka tofauti ya counters. Inarudisha [tx_mbps, rx_mbps].
+ *
+ * Counter ikirudi nyuma (router imewashwa upya) tunarudisha NULL -
+ * namba ya uongo ni mbaya kuliko kukosa namba.
+ */
+function ptpThroughput($conn, int $link_id, string $bucket, ?int $tx, ?int $rx): array
+{
+    if ($tx === null && $rx === null) return [null, null];
+
+    $q = $conn->prepare(
+        "SELECT bucket_start, tx_bytes, rx_bytes
+           FROM link_metrics
+          WHERE link_id = ? AND bucket_start < ?
+            AND (tx_bytes IS NOT NULL OR rx_bytes IS NOT NULL)
+          ORDER BY bucket_start DESC LIMIT 1"
+    );
+    if (!$q) return [null, null];
+    $q->bind_param("is", $link_id, $bucket);
+    $q->execute();
+    $prev = $q->get_result()->fetch_assoc();
+    $q->close();
+    if (!$prev) return [null, null];          // mzunguko wa kwanza
+
+    $sekunde = strtotime($bucket) - strtotime($prev['bucket_start']);
+    if ($sekunde <= 0) return [null, null];
+    // Pengo kubwa mno (poller ilikuwa imezimwa) - wastani usio na maana.
+    if ($sekunde > PTP_BUCKET_SEKUNDE * 4) return [null, null];
+
+    $hesabu = function (?int $sasa, $zamani) use ($sekunde) {
+        if ($sasa === null || $zamani === null) return null;
+        $d = $sasa - (int) $zamani;
+        if ($d < 0) return null;              // counter imerudi nyuma
+        return round(($d * 8) / ($sekunde * 1000000), 2);
+    };
+    return [$hesabu($tx, $prev['tx_bytes']), $hesabu($rx, $prev['rx_bytes'])];
+}
+
+/**
+ * Signal ya RouterOS huja kama "-62" au "-62@MCS-7" - chukua namba.
+ */
+function ptpParseSignal(string $raw): ?int
+{
+    if ($raw === '') return null;
+    if (!preg_match('/-?\d+/', $raw, $mm)) return null;
+    $v = (int) $mm[0];
+    // Thamani halali za dBm. Kitu kingine ni kosa la kusoma.
+    return ($v >= -120 && $v <= 0) ? $v : null;
+}
+
+/**
+ * ICMP kwa upande wa mbali. Inarudisha [latency_ms, loss_pct].
+ * Inatumia `ping` ya mfumo - hakuna kuandika, hakuna root.
+ */
+function ptpPingHost(string $ip): array
+{
+    if (!filter_var($ip, FILTER_VALIDATE_IP)) return [null, null];
+    // escapeshellarg pamoja na ukaguzi wa IP juu - anwani inatoka
+    // database, hivyo haiaminiwi.
+    $cmd = 'ping -c ' . PTP_PING_IDADI . ' -W 2 ' . escapeshellarg($ip) . ' 2>/dev/null';
+    $out = shell_exec($cmd);
+    if (!$out) return [null, 100.00];
+
+    $loss = null; $lat = null;
+    if (preg_match('/(\d+(?:\.\d+)?)%\s*packet loss/', $out, $m1)) {
+        $loss = round((float) $m1[1], 2);
+    }
+    // Linux: "rtt min/avg/max/mdev = 1.2/3.4/5.6/0.7 ms"
+    // macOS: "round-trip min/avg/max/stddev = ..."
+    if (preg_match('#=\s*[\d.]+/([\d.]+)/#', $out, $m2)) {
+        $lat = round((float) $m2[1], 2);
+    }
+    return [$lat, $loss];
+}

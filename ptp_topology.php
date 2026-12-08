@@ -447,6 +447,34 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     .probe table{font-size:.8rem;}
     .probe h4{font-family:'Syne',sans-serif;font-size:.84rem;margin:10px 0 5px;color:var(--accent2);}
     .ok{color:var(--accent);}.no{color:var(--red);}
+    /* ── Chati (Hatua ya 2) ── */
+    /* Rangi za mfululizo: slot 1-3 za palette iliyothibitishwa, zilizopimwa
+       dhidi ya surface halisi ya ukurasa huu (#0d1b17), --pairs all:
+       vipimo vyote vimepita. Maandishi HAYAVAI rangi ya data. */
+    .chati-box{display:none;padding:14px 4px 6px;}
+    .chati-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(252px,1fr));gap:14px;}
+    .chati{background:rgba(0,0,0,.26);border:1px solid var(--border2);border-radius:10px;padding:11px 12px 6px;}
+    .chati h5{font-family:'Syne',sans-serif;font-size:.78rem;font-weight:700;color:var(--text-dim);
+              margin-bottom:2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+              min-height:2.4em;}   /* urefu sawa: kichwa kikijivunja kadi zisikosane */
+    .chati h5 span{font-family:'Space Mono',monospace;font-size:.74rem;color:var(--text-muted);font-weight:400;}
+    .chati svg{width:100%;height:76px;display:block;overflow:visible;}
+    .chati .hakuna{color:var(--text-muted);font-size:.78rem;font-style:italic;padding:22px 0 24px;text-align:center;}
+    .ctip{position:fixed;z-index:120;pointer-events:none;background:rgba(10,20,17,.96);
+          border:1px solid var(--border2);border-radius:8px;padding:7px 10px;font-size:.76rem;
+          color:var(--text);display:none;max-width:220px;box-shadow:0 6px 20px rgba(0,0,0,.5);}
+    .ctip b{font-family:'Space Mono',monospace;font-weight:700;}
+    .ctip i{font-style:normal;color:var(--text-muted);}
+    .cswatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:baseline;}
+    .chati-vichwa{display:flex;gap:14px;flex-wrap:wrap;align-items:center;
+                  margin-bottom:10px;font-size:.8rem;color:var(--text-dim);}
+    .chati-vichwa .muda{margin-left:auto;display:flex;gap:6px;}
+    .chati-vichwa button{background:rgba(255,255,255,.07);border:1px solid var(--border2);
+        color:var(--text-dim);border-radius:7px;padding:4px 9px;font-size:.76rem;cursor:pointer;font-family:inherit;}
+    .chati-vichwa button.active{border-color:var(--accent);color:var(--accent);background:rgba(7,247,147,.13);}
+    .jedwali-data{display:none;margin-top:12px;}
+    .jedwali-data table{font-size:.78rem;}
+
     @media(max-width:700px){
         .tscroll{overflow-x:auto;}
         body{padding:16px 10px 50px;}
@@ -875,6 +903,43 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     <?php endif; ?>
   </div>
 
+  <!-- ══════════ AFYA YA LINK (Hatua ya 2) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-wave-square"></i> Afya ya link</h2>
+    <p style="color:var(--text-muted);font-size:.84rem;margin-bottom:12px;">
+      Kumbukumbu zinakusanywa kila dakika 5 na <code>ptp_link_poller.php</code> (kusoma pekee).
+      Link ya <em>planned</em> haipimwi. Kipimo hakionyeshwi kama hakipo - mstari
+      unakatika badala ya kukisiwa.
+    </p>
+    <?php if (!$links): ?>
+      <p class="empty">Hakuna link ya kufuatilia bado.</p>
+    <?php else: ?>
+      <div class="tscroll"><table>
+        <tr><th>Link</th><th>Hali</th><th>Ilibadilika</th><th></th></tr>
+        <?php foreach ($links as $l): ?>
+        <tr>
+          <td><strong><?= h($l['jina']) ?></strong>
+              <span style="color:var(--text-muted);font-size:.78rem;"> · <?= h($l['link_type']) ?></span></td>
+          <td><span class="pill p-<?= in_array($l['status'],['up','down','degraded'],true)?h($l['status']):'planned' ?>"><?= h($l['status']) ?></span></td>
+          <td class="mono" style="color:var(--text-muted);white-space:nowrap;"><?= h($l['last_state_at'] ?: '—') ?></td>
+          <td style="text-align:right;">
+            <?php if ($l['status'] !== 'planned'): ?>
+            <button class="btn btn-sm btn-ghost" onclick="chatiLink(<?= (int)$l['id'] ?>, this)">
+              <i class="fa-solid fa-chart-line"></i> Chati
+            </button>
+            <?php else: ?>
+            <span style="color:var(--text-muted);font-size:.78rem;">haipimwi</span>
+            <?php endif; ?>
+          </td>
+        </tr>
+        <tr><td colspan="4" style="padding:0;border:none;">
+          <div class="chati-box" id="chati-<?= (int)$l['id'] ?>"></div>
+        </td></tr>
+        <?php endforeach; ?>
+      </table></div>
+    <?php endif; ?>
+  </div>
+
   <!-- ══════════ MATUKIO ══════════ -->
   <div class="card">
     <h2><i class="fa-solid fa-clock-rotate-left"></i> Matukio ya karibuni</h2>
@@ -965,6 +1030,346 @@ function soma(id){
         box.innerHTML = '<span class="no">Hitilafu ya mtandao. Jaribu tena.</span>';
       });
 }
+/* ═══════════════════════════════════════════════════════════════
+   CHATI ZA AFYA YA LINK  (Hatua ya 2)
+
+   Vipimo vina MIZANI TOFAUTI (dBm, %, Mbps, ms), hivyo kila kimoja
+   kinapata chati yake - "small multiples". HAKUNA chati ya axis MBILI:
+   mizani miwili kwenye chati moja ndiyo kosa la kwanza la chati, na
+   inafanya mtu aone uhusiano usiokuwepo.
+
+   Kutuma/kupokea VINASHIRIKI chati moja kwa sababu vina kipimo KILE
+   KILE (Mbps) - hiyo ni axis moja, siyo mbili.
+
+   Nukta tupu HAIKISIWI - mstari unakatika. Poller inaweza kukosa
+   kipimo (mzunguko wa kwanza hauna kasi), na kuunganisha pengo
+   kungedai tulipima kitu tusichopima.
+   ═══════════════════════════════════════════════════════════════ */
+const C_RANGI = { signal:'#338ced', ccq:'#00a888', tx:'#e76624', rx:'#338ced', latency:'#00a888' };
+const C_SURFACE = '#0d1b17';   // surface ya ukurasa - ring ya nukta ya mwisho
+const C_GRID    = 'rgba(255,255,255,0.13)';
+const C_SAA     = {};          // link_id -> saa zilizochaguliwa
+
+let ctipEl = null;
+function ctip(){
+    if (!ctipEl){ ctipEl = document.createElement('div'); ctipEl.className='ctip';
+                  document.body.appendChild(ctipEl); }
+    return ctipEl;
+}
+
+function chatiLink(id, btn){
+    const box = document.getElementById('chati-' + id);
+    if (box.style.display === 'block'){ box.style.display='none'; return; }
+    box.style.display = 'block';
+    pakuaChati(id);
+}
+
+function pakuaChati(id){
+    const box = document.getElementById('chati-' + id);
+    const saa = C_SAA[id] || 24;
+    box.innerHTML = '<div class="hakuna"><i class="fa-solid fa-spinner fa-spin"></i> inapakua...</div>';
+
+    fetch('ptp_metrics.php?link_id=' + encodeURIComponent(id) + '&saa=' + encodeURIComponent(saa))
+      .then(r => r.json())
+      .then(d => {
+        if (d.status !== 'success'){
+            box.innerHTML = '<div class="hakuna">' + esc(d.message || 'Imeshindikana.') + '</div>';
+            return;
+        }
+        box.innerHTML = '';
+
+        // ── vichwa: muhtasari + vitufe vya kipindi + jedwali ──
+        const vich = document.createElement('div');
+        vich.className = 'chati-vichwa';
+        const hali = document.createElement('span');
+        hali.innerHTML = '<span class="pill p-' +
+            (['up','down','degraded'].includes(d.link.hali) ? d.link.hali : 'planned') + '">' +
+            esc(d.link.hali) + '</span>';
+        vich.appendChild(hali);
+        const idadi = document.createElement('span');
+        idadi.textContent = d.idadi + ' vipimo · saa ' + d.saa;
+        idadi.style.color = 'var(--text-muted)';
+        vich.appendChild(idadi);
+
+        const muda = document.createElement('div');
+        muda.className = 'muda';
+        [[6,'6s'],[24,'24s'],[168,'7 siku']].forEach(([h,lbl]) => {
+            const b = document.createElement('button');
+            b.textContent = lbl;
+            if ((C_SAA[id]||24) === h) b.className = 'active';
+            b.onclick = () => { C_SAA[id] = h; pakuaChati(id); };
+            muda.appendChild(b);
+        });
+        const bj = document.createElement('button');
+        bj.textContent = 'Jedwali';
+        bj.onclick = () => {
+            const t = box.querySelector('.jedwali-data');
+            const ime = t.style.display === 'block';
+            t.style.display = ime ? 'none' : 'block';
+            bj.className = ime ? '' : 'active';
+        };
+        muda.appendChild(bj);
+        vich.appendChild(muda);
+        box.appendChild(vich);
+
+        if (!d.idadi){
+            const p = document.createElement('div');
+            p.className = 'hakuna';
+            p.textContent = 'Hakuna kipimo katika kipindi hiki. Poller inaendesha kila dakika 5 - '
+                          + 'kama link ni mpya, subiri mzunguko mmoja.';
+            box.appendChild(p);
+            return;
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'chati-grid';
+        box.appendChild(grid);
+
+        const m = d.mfululizo;
+        // Chati nne. Kutuma+kupokea pamoja (kipimo kimoja: Mbps).
+        chora(grid, d.muda, [sm(m.signal,'signal')],              'Signal', 'dBm');
+        chora(grid, d.muda, [sm(m.ccq,'ccq')],                    'CCQ', '%');
+        chora(grid, d.muda, [sm(m.tx,'tx'), sm(m.rx,'rx')],       'Kasi', 'Mbps');
+        chora(grid, d.muda, [sm(m.latency,'latency')],            'Latency', 'ms');
+
+        // Upotevu wa packet: thamani MOJA, siyo chati - stat tile.
+        const up = m.loss;
+        const kiasi = document.createElement('div');
+        kiasi.className = 'chati';
+        const mwisho = [...up.data].reverse().find(v => v !== null);
+        kiasi.innerHTML = '<h5>Upotevu wa packet <span>wastani ' +
+            (up.wastani === null ? '—' : up.wastani + '%') + '</span></h5>';
+        const big = document.createElement('div');
+        big.style.cssText = "font-family:'Syne',sans-serif;font-size:1.9rem;font-weight:800;"
+                          + 'padding:12px 0 18px;';
+        big.textContent = (mwisho === null || mwisho === undefined) ? '—' : mwisho + '%';
+        if (mwisho !== null && mwisho !== undefined && mwisho > 0){
+            big.style.color = mwisho >= 20 ? '#dc3c3d' : '#fbb315';   // status, siyo mfululizo
+        }
+        kiasi.appendChild(big);
+        grid.appendChild(kiasi);
+
+        // ── jedwali (ufikiaji: data bila kuhover) ──
+        const jd = document.createElement('div');
+        jd.className = 'jedwali-data';
+        const tbl = document.createElement('table');
+        const vichwa = ['Muda','Signal dBm','CCQ %','Tx Mbps','Rx Mbps','Latency ms','Upotevu %'];
+        const tr0 = document.createElement('tr');
+        vichwa.forEach(v => { const th=document.createElement('th'); th.textContent=v; tr0.appendChild(th); });
+        tbl.appendChild(tr0);
+        for (let i = d.muda.length - 1; i >= 0; i--){
+            const tr = document.createElement('tr');
+            [d.muda[i], m.signal.data[i], m.ccq.data[i], m.tx.data[i],
+             m.rx.data[i], m.latency.data[i], m.loss.data[i]].forEach(v => {
+                const td = document.createElement('td');
+                td.className = 'mono';
+                td.textContent = (v === null || v === undefined) ? '—' : v;
+                tr.appendChild(td);
+            });
+            tbl.appendChild(tr);
+        }
+        jd.appendChild(tbl);
+        box.appendChild(jd);
+      })
+      .catch(() => { box.innerHTML = '<div class="hakuna">Hitilafu ya mtandao.</div>'; });
+}
+
+const C_FUPI = { tx:'Tx', rx:'Rx', signal:'Signal', ccq:'CCQ', latency:'Latency' };
+// `fupi` ni kwa kichwa cha chati PEKEE - nafasi hapo ni finyu na
+// jina refu hujivunja mstari, likifanya kadi moja iwe ndefu kuliko
+// zingine. Legend na tooltip zinabeba jina KAMILI, hivyo hakuna
+// maana inayopotea.
+function sm(x, ufunguo){ return { jina:x.jina, fupi:(C_FUPI[ufunguo]||x.jina),
+                                  data:x.data, wastani:x.wastani, rangi:C_RANGI[ufunguo] }; }
+
+/**
+ * Chati moja ndogo. Mfululizo mmoja au zaidi, KIPIMO KIMOJA, axis MOJA.
+ */
+function chora(mzazi, muda, mfululizo, kichwa, kipimo){
+    const kadi = document.createElement('div');
+    kadi.className = 'chati';
+
+    const zote = [];
+    mfululizo.forEach(s => s.data.forEach(v => { if (v !== null && v !== undefined) zote.push(v); }));
+
+    const h5 = document.createElement('h5');
+    const mwishoYa = sr => { const v = [...sr.data].reverse().find(x => x !== null && x !== undefined);
+                             return (v === undefined) ? '—' : v; };
+    const kn = document.createElement('span');          // maandishi: text ink, SIYO rangi ya data
+    // Kipimo kinakaa kwenye KICHWA kwa mfululizo miwili - kikiwa mwishoni
+    // mwa thamani mbili mstari hujivunja na kadi hii huwa ndefu kuliko
+    // zingine kwenye grid.
+    kn.textContent = mfululizo.length > 1
+        ? mfululizo.map(s => s.fupi + ' ' + mwishoYa(s)).join(' · ')
+        : mwishoYa(mfululizo[0]) + ' ' + kipimo
+          + (mfululizo[0].wastani === null ? '' : ' · wastani ' + mfululizo[0].wastani);
+    h5.appendChild(document.createTextNode(mfululizo.length > 1 ? kichwa + ' (' + kipimo + ')' : kichwa));
+    h5.appendChild(kn);
+    kadi.appendChild(h5);
+
+    if (!zote.length){
+        const p = document.createElement('div');
+        p.className = 'hakuna';
+        p.textContent = 'hakuna kipimo';
+        kadi.appendChild(p);
+        mzazi.appendChild(kadi);
+        return;
+    }
+
+    // Mizani: tunaacha nafasi kidogo juu/chini ili mstari usigande ukingoni.
+    let lo = Math.min(...zote), hi = Math.max(...zote);
+    if (lo === hi){ lo -= 1; hi += 1; }
+    const nafasi = (hi - lo) * 0.14;
+    lo -= nafasi; hi += nafasi;
+
+    const W = 300, H = 76, PL = 4, PR = 34, PT = 8, PB = 14;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', kichwa + ' (' + kipimo + '), vipimo ' + muda.length);
+
+    const n = muda.length;
+    const X = i => PL + (n <= 1 ? 0 : (i / (n - 1)) * (W - PL - PR));
+    const Y = v => PT + (1 - (v - lo) / (hi - lo)) * (H - PT - PB);
+
+    // ── gridlines: hairline 1px, solid, recessive (juu/kati/chini) ──
+    [lo + nafasi, (lo + hi) / 2, hi - nafasi].forEach((gv, k) => {
+        const ln = document.createElementNS(NS, 'line');
+        ln.setAttribute('x1', PL); ln.setAttribute('x2', W - PR);
+        ln.setAttribute('y1', Y(gv)); ln.setAttribute('y2', Y(gv));
+        ln.setAttribute('stroke', C_GRID);
+        ln.setAttribute('stroke-width', '1');
+        svg.appendChild(ln);
+        if (k !== 1){
+            const tx = document.createElementNS(NS, 'text');
+            tx.setAttribute('x', W - PR + 4);
+            tx.setAttribute('y', Y(gv) + 3);
+            tx.setAttribute('fill', 'rgba(255,255,255,0.40)');
+            tx.setAttribute('font-size', '8');
+            tx.setAttribute('font-family', "'Space Mono', monospace");
+            tx.textContent = Math.round(gv * 10) / 10;
+            svg.appendChild(tx);
+        }
+    });
+
+    // ── mistari: 2px, round join/cap, pengo HALIUNGANISHWI ──
+    mfululizo.forEach(sr => {
+        let d = '', ndani = false, mwishoI = -1;
+        sr.data.forEach((v, i) => {
+            if (v === null || v === undefined){ ndani = false; return; }
+            d += (ndani ? ' L' : ' M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1);
+            ndani = true; mwishoI = i;
+        });
+        if (!d) return;
+        const path = document.createElementNS(NS, 'path');
+        path.setAttribute('d', d.trim());
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', sr.rangi);
+        path.setAttribute('stroke-width', '2');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(path);
+
+        // nukta ya mwisho: r=4 (8px) + ring 2px ya rangi ya surface
+        if (mwishoI >= 0){
+            const c = document.createElementNS(NS, 'circle');
+            c.setAttribute('cx', X(mwishoI)); c.setAttribute('cy', Y(sr.data[mwishoI]));
+            c.setAttribute('r', '4');
+            c.setAttribute('fill', sr.rangi);
+            c.setAttribute('stroke', C_SURFACE);
+            c.setAttribute('stroke-width', '2');
+            svg.appendChild(c);
+            // Thamani ya mwisho HAIANDIKWI ndani ya SVG. Kwa mfululizo
+            // miwili lebo mbili hugongana kwenye ukingo wa kulia, na pia
+            // hugongana na namba za axis. Badala yake inaonyeshwa kwenye
+            // kichwa cha chati, ambapo haiwezi kugongana na kitu chochote.
+        }
+    });
+
+    // ── crosshair: inashika X iliyo KARIBU, siyo mstari wa 2px ──
+    const hair = document.createElementNS(NS, 'line');
+    hair.setAttribute('y1', PT); hair.setAttribute('y2', H - PB);
+    hair.setAttribute('stroke', 'rgba(255,255,255,0.45)');
+    hair.setAttribute('stroke-width', '1');
+    hair.style.display = 'none';
+    svg.appendChild(hair);
+
+    const hit = document.createElementNS(NS, 'rect');
+    hit.setAttribute('x', 0); hit.setAttribute('y', 0);
+    hit.setAttribute('width', W); hit.setAttribute('height', H);
+    hit.setAttribute('fill', 'transparent');
+    hit.style.cursor = 'crosshair';
+    svg.appendChild(hit);
+
+    function onMove(ev){
+        const r = svg.getBoundingClientRect();
+        const px = ((ev.clientX - r.left) / r.width) * W;
+        let bora = 0, umbali = Infinity;
+        for (let i = 0; i < n; i++){
+            const dd = Math.abs(X(i) - px);
+            if (dd < umbali){ umbali = dd; bora = i; }
+        }
+        hair.setAttribute('x1', X(bora)); hair.setAttribute('x2', X(bora));
+        hair.style.display = '';
+        const t = ctip();
+        t.innerHTML = '';
+        const hd = document.createElement('div');
+        hd.innerHTML = '<i></i>';
+        hd.querySelector('i').textContent = muda[bora];
+        t.appendChild(hd);
+        // tooltip MOJA, mfululizo WOTE kwenye X hiyo
+        mfululizo.forEach(sr => {
+            const row = document.createElement('div');
+            const sw = document.createElement('span');
+            sw.className = 'cswatch';
+            sw.style.background = sr.rangi;
+            row.appendChild(sw);
+            const nm = document.createElement('span');
+            nm.textContent = sr.jina + ': ';
+            row.appendChild(nm);
+            const b = document.createElement('b');
+            const v = sr.data[bora];
+            b.textContent = (v === null || v === undefined) ? '—' : v + ' ' + kipimo;
+            row.appendChild(b);
+            t.appendChild(row);
+        });
+        t.style.display = 'block';
+        const tw = t.offsetWidth, th = t.offsetHeight;
+        let lx = ev.clientX + 14, ly = ev.clientY - th / 2;
+        if (lx + tw > window.innerWidth - 8) lx = ev.clientX - tw - 14;
+        if (ly < 8) ly = 8;
+        if (ly + th > window.innerHeight - 8) ly = window.innerHeight - th - 8;
+        t.style.left = lx + 'px';
+        t.style.top  = ly + 'px';
+    }
+    function onLeave(){ hair.style.display='none'; if (ctipEl) ctipEl.style.display='none'; }
+    svg.addEventListener('pointermove', onMove);
+    svg.addEventListener('pointerleave', onLeave);
+
+    kadi.appendChild(svg);
+
+    // Legend: INAHITAJIKA kwa mfululizo 2+; mfululizo mmoja kichwa
+    // kinautaja, hivyo hakuna box ya legend.
+    if (mfululizo.length > 1){
+        const lg = document.createElement('div');
+        lg.style.cssText = 'display:flex;gap:12px;font-size:.74rem;color:var(--text-dim);padding:2px 0 4px;';
+        mfululizo.forEach(sr => {
+            const it = document.createElement('span');
+            const sw = document.createElement('span');
+            sw.className = 'cswatch'; sw.style.background = sr.rangi;
+            it.appendChild(sw);
+            const nm = document.createElement('span');
+            nm.textContent = sr.jina;
+            it.appendChild(nm);
+            lg.appendChild(it);
+        });
+        kadi.appendChild(lg);
+    }
+    mzazi.appendChild(kadi);
+}
+
 function esc(s){
     return String(s == null ? '' : s)
         .replace(/&/g,'&amp;').replace(/</g,'&lt;')

@@ -2,7 +2,7 @@
 # tech5g.cron — sakinisha kama /etc/cron.d/tech5g
 #
 #   sudo install -m 644 -o root -g root deploy/tech5g.cron /etc/cron.d/tech5g
-#   sudo touch /var/log/tech5g-{vouchers,router-health,payouts,expiry}.log
+#   sudo touch /var/log/tech5g-{vouchers,router-health,payouts,expiry,ptp}.log
 #   sudo chown tech5g:tech5g /var/log/tech5g-*.log
 #
 # (cron hugundua mabadiliko ya /etc/cron.d yenyewe - hakuna haja ya
@@ -57,6 +57,12 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 
 # hali ya cash-out (Snippe huacha kujaribu webhook baada ya mara 5)
 */5 * * * * tech5g set -a; . /var/www/tech5g/private/secrets.env; set +a; php /var/www/tech5g/app/poll_payouts.php >> /var/log/tech5g-payouts.log 2>&1
+
+# afya ya link za PtP (Hatua ya 2) - KUSOMA PEKEE, haiandiki kwenye router.
+# Dakika 5 LAZIMA ilingane na PTP_BUCKET_DAKIKA ya poller; zikitofautiana
+# bucket zitakuwa na mapengo au kugongana.
+# Link zenye status 'planned' hazipimwi.
+*/5 * * * * tech5g set -a; . /var/www/tech5g/private/secrets.env; set +a; php /var/www/tech5g/app/ptp_link_poller.php >> /var/log/tech5g-ptp.log 2>&1
 
 # muda wa vocha ukiisha, intaneti LAZIMA ikatike (dakika 5 = ucheleweshaji
 # mbaya zaidi anaoweza kupata mteja asiyelipa)
