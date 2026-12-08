@@ -464,3 +464,560 @@ function ptpPingHost(string $ip): array
     }
     return [$lat, $loss];
 }
+
+// =====================================================================
+// HATUA YA 3 (a): IPAM - KUFUNGUA ROUTING YA SITE NYINGI
+// ---------------------------------------------------------------------
+// Tatizo lilikuwa: LAN za wateja zote `192.168.x`. Hub ikiwa lango,
+// site mbili zenye `192.168.1.0/24` zinagongana.
+//
+// Uamuzi wa §6-B: **lango SIYO VPS**. Trafiki ya wateja inatoka
+// kwenye intaneti ya hub. Kwa hiyo LAN za wateja:
+//   • HAZIHITAJI kufikiwa na VPS,
+//   • HAZIINGII kwenye WireGuard AllowedIPs,
+//   • /22 iliyokwishawekwa kwenye wg1 INABAKI ILIVYO.
+//
+// Zinahitaji kuwa za kipekee ndani ya eneo la routing la hub pekee.
+//
+// Mpango (octet = octet ya mwisho ya tunnel_ip ya hub, i = octet - 2):
+//   MIUNDOMBINU  10.64.0.0/12  ->  /22  (IPO kwenye AllowedIPs)
+//                  .B.0/24  mgmt ya node (/32 kwa kila node)
+//                  .B+1.0/24 transit (/30 kwa kila link)
+//   WATEJA       10.128.0.0/9  ->  /18  (HAIKO kwenye AllowedIPs)
+//                  /24 kwa kila site (64 kwa hub; lengo ni 50)
+//
+// Octet za wg1 ni za KIPEKEE KIDUNIA, hivyo block za hub haziwezi
+// kugongana hata kati ya reseller tofauti.
+// =====================================================================
+
+const PTP_INFRA_BASE_SECOND    = 64;   // 10.64.0.0/12
+const PTP_CUSTOMER_BASE_SECOND = 128;  // 10.128.0.0/9
+const PTP_SITE_SLOTS           = 64;   // /24 ngapi kwenye /18
+const PTP_TRANSIT_SLOTS        = 64;   // /30 ngapi kwenye /24
+const PTP_HUB_WALK_MAX         = 16;   // kinga ya mzunguko wa reached_via
+
+/**
+ * Octet ya mwisho ya tunnel_ip. Inakubali "10.60.0.7" na "10.60.0.7/32".
+ * Inarudisha null kwa kila kitu kisicho 2..254 (1 ni VPS yenyewe).
+ */
+function ptpTunnelOctet(?string $tunnel_ip): ?int
+{
+    if ($tunnel_ip === null || $tunnel_ip === '') return null;
+    $ip = explode('/', trim($tunnel_ip))[0];
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) return null;
+    $octet = (int)substr($ip, strrpos($ip, '.') + 1);
+    return ($octet >= 2 && $octet <= 254) ? $octet : null;
+}
+
+/**
+ * /22 ya miundombinu. HII NI NAKALA YA HESABU YA `nafasi_ya_chini`
+ * iliyo kwenye deploy/tech5g-provision-peer. Zikitofautiana, AllowedIPs
+ * na database zitakosana - ndiyo maana test inakagua hesabu zote mbili.
+ */
+function ptpInfraBlock(int $octet): ?string
+{
+    if ($octet < 2 || $octet > 254) return null;
+    $jumla  = ($octet - 2) * 4;
+    $second = PTP_INFRA_BASE_SECOND + intdiv($jumla, 256);
+    return sprintf('10.%d.%d.0/22', $second, $jumla % 256);
+}
+
+/** /18 ya LAN za wateja wa hub hii. */
+function ptpCustomerBlock(int $octet): ?string
+{
+    if ($octet < 2 || $octet > 254) return null;
+    $jumla  = ($octet - 2) * 64;
+    $second = PTP_CUSTOMER_BASE_SECOND + intdiv($jumla, 256);
+    return sprintf('10.%d.%d.0/18', $second, $jumla % 256);
+}
+
+/** /24 ya LAN ya site. $slot 0..63 ndani ya /18 ya hub. */
+function ptpSiteLan(int $octet, int $slot): ?string
+{
+    if ($slot < 0 || $slot >= PTP_SITE_SLOTS) return null;
+    $block = ptpCustomerBlock($octet);
+    if ($block === null) return null;
+    [$a, $b, $c] = array_map('intval', explode('.', explode('/', $block)[0]));
+    return sprintf('%d.%d.%d.0/24', $a, $b, $c + $slot);
+}
+
+/** /32 ya kusimamia node, kutoka /24 ya kwanza ya /22. $slot 1..254. */
+function ptpNodeMgmtIp(int $octet, int $slot): ?string
+{
+    if ($slot < 1 || $slot > 254) return null;
+    $block = ptpInfraBlock($octet);
+    if ($block === null) return null;
+    [$a, $b, $c] = array_map('intval', explode('.', explode('/', $block)[0]));
+    return sprintf('%d.%d.%d.%d/32', $a, $b, $c, $slot);
+}
+
+/** /30 ya transit ya link, kutoka /24 ya PILI ya /22. $slot 0..63. */
+function ptpTransitNet(int $octet, int $slot): ?string
+{
+    if ($slot < 0 || $slot >= PTP_TRANSIT_SLOTS) return null;
+    $block = ptpInfraBlock($octet);
+    if ($block === null) return null;
+    [$a, $b, $c] = array_map('intval', explode('.', explode('/', $block)[0]));
+    return sprintf('%d.%d.%d.%d/30', $a, $b, $c + 1, $slot * 4);
+}
+
+/** Anwani mbili zinazotumika ndani ya /30: .1 na .2 */
+function ptpTransitAddresses(string $cidr): array
+{
+    $net = explode('/', $cidr)[0];
+    $p   = array_map('intval', explode('.', $net));
+    return [
+        sprintf('%d.%d.%d.%d/30', $p[0], $p[1], $p[2], $p[3] + 1),
+        sprintf('%d.%d.%d.%d/30', $p[0], $p[1], $p[2], $p[3] + 2),
+    ];
+}
+
+/**
+ * Hupanda mnyororo wa reached_via_node_id mpaka node yenye wg_peer_id,
+ * kisha hurudisha octet ya tunnel yake. Hii ndiyo inayoamua block ya
+ * site: site zote za hub moja zinatoka kwenye /18 ileile.
+ */
+function ptpHubOctet($conn, int $node_id, int $user_id): ?int
+{
+    $sql = 'SELECT n.id, n.wg_peer_id, n.reached_via_node_id, w.tunnel_ip
+              FROM network_nodes n
+              LEFT JOIN wg_peers w ON w.id = n.wg_peer_id AND w.revoked_at IS NULL
+             WHERE n.id = ? AND n.user_id = ?';
+    $stmt = $conn->prepare($sql);
+    $sasa = $node_id;
+    $zilizoonwa = [];
+    for ($hatua = 0; $hatua < PTP_HUB_WALK_MAX; $hatua++) {
+        if ($sasa <= 0 || isset($zilizoonwa[$sasa])) break;   // mzunguko
+        $zilizoonwa[$sasa] = true;
+        $stmt->bind_param('ii', $sasa, $user_id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        if (!$row) break;
+        if ($row['tunnel_ip'] !== null) {
+            $octet = ptpTunnelOctet($row['tunnel_ip']);
+            if ($octet !== null) { $stmt->close(); return $octet; }
+        }
+        $sasa = (int)($row['reached_via_node_id'] ?? 0);
+    }
+    $stmt->close();
+    return null;
+}
+
+/**
+ * Hutenga cidr ya kwanza iliyo huru kati ya $watahiniwa.
+ *
+ * `uq_alloc_cidr` ni ya kipekee KIDUNIA - ndiyo hakikisho halisi la
+ * kutokugongana, siyo hesabu hapa. Safu iliyoachwa (released_at IS NOT
+ * NULL) inatumika TENA kwa UPDATE badala ya INSERT mpya, kwa sababu
+ * unique key inajumuisha safu zilizoachwa pia.
+ *
+ * Inarudisha ['cidr'=>..., 'slot'=>..., 'id'=>...] au null ikiwa zote
+ * zimetumika.
+ */
+function ptpTengaCidr($conn, array $watahiniwa, int $pool_id, int $user_id,
+                      string $assigned_type, int $assigned_id): ?array
+{
+    $tafuta = $conn->prepare('SELECT id, released_at FROM ip_allocations WHERE cidr = ?');
+    $weka   = $conn->prepare('INSERT INTO ip_allocations
+                                (pool_id, user_id, cidr, assigned_type, assigned_id)
+                              VALUES (?, ?, ?, ?, ?)');
+    $rudisha = $conn->prepare('UPDATE ip_allocations
+                                  SET released_at = NULL, pool_id = ?, user_id = ?,
+                                      assigned_type = ?, assigned_id = ?
+                                WHERE id = ? AND released_at IS NOT NULL');
+
+    foreach ($watahiniwa as $slot => $cidr) {
+        $tafuta->bind_param('s', $cidr);
+        $tafuta->execute();
+        $iliyopo = $tafuta->get_result()->fetch_assoc();
+
+        if ($iliyopo === null) {
+            try {
+                $weka->bind_param('iissi', $pool_id, $user_id, $cidr, $assigned_type, $assigned_id);
+                $weka->execute();
+                $id = $conn->insert_id;
+                $tafuta->close(); $weka->close(); $rudisha->close();
+                return ['cidr' => $cidr, 'slot' => $slot, 'id' => $id];
+            } catch (mysqli_sql_exception $e) {
+                if ($e->getCode() !== 1062) throw $e;   // 1062 = mwingine ametangulia
+                continue;
+            }
+        }
+
+        if ($iliyopo['released_at'] !== null) {
+            $aid = (int)$iliyopo['id'];
+            $rudisha->bind_param('iisii', $pool_id, $user_id, $assigned_type, $assigned_id, $aid);
+            $rudisha->execute();
+            if ($rudisha->affected_rows === 1) {
+                $tafuta->close(); $weka->close(); $rudisha->close();
+                return ['cidr' => $cidr, 'slot' => $slot, 'id' => $aid];
+            }
+        }
+        // inatumika - endelea kwa slot ifuatayo
+    }
+
+    $tafuta->close(); $weka->close(); $rudisha->close();
+    return null;
+}
+
+/** id ya pool kwa purpose. */
+function ptpPoolId($conn, string $purpose): ?int
+{
+    $stmt = $conn->prepare('SELECT id FROM ip_pools WHERE purpose = ? ORDER BY id LIMIT 1');
+    $stmt->bind_param('s', $purpose);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? (int)$row['id'] : null;
+}
+
+/**
+ * Hutenga /24 ya LAN kwa site, kutoka /18 ya hub inayoifikia.
+ * Inarudisha ['ok'=>bool, 'cidr'=>?string, 'kosa'=>?string]
+ */
+function ptpAllocateSiteLan($conn, int $user_id, int $node_id): array
+{
+    if (!ptpOwns('network_nodes', $node_id, $user_id, $conn))
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Node hii si yako.'];
+
+    $octet = ptpHubOctet($conn, $node_id, $user_id);
+    if ($octet === null)
+        return ['ok' => false, 'cidr' => null,
+                'kosa' => 'Hakuna hub yenye tunnel inayoifikia node hii. Weka hub na wg peer kwanza.'];
+
+    $pool = ptpPoolId($conn, 'customer');
+    if ($pool === null)
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Pool ya wateja haipo. Endesha migration ya IPAM.'];
+
+    $watahiniwa = [];
+    for ($s = 0; $s < PTP_SITE_SLOTS; $s++) $watahiniwa[$s] = ptpSiteLan($octet, $s);
+
+    $r = ptpTengaCidr($conn, $watahiniwa, $pool, $user_id, 'site_lan', $node_id);
+    if ($r === null)
+        return ['ok' => false, 'cidr' => null,
+                'kosa' => 'Nafasi za /24 za hub hii (64) zimeisha.'];
+
+    ptpLogEvent($conn, $user_id, 'ipam_alloc',
+        sprintf('LAN %s imetengwa kwa node #%d (slot %d, hub octet %d)',
+                $r['cidr'], $node_id, $r['slot'], $octet),
+        $node_id, null, 'info');
+    return ['ok' => true, 'cidr' => $r['cidr'], 'kosa' => null];
+}
+
+/**
+ * Hutenga /30 ya transit kwa link, na kuihifadhi kwenye transit_networks.
+ */
+function ptpAllocateTransit($conn, int $user_id, int $link_id): array
+{
+    if (!ptpOwns('ptp_links', $link_id, $user_id, $conn))
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Link hii si yako.'];
+
+    $stmt = $conn->prepare('SELECT a_node_id, b_node_id FROM ptp_links WHERE id = ?');
+    $stmt->bind_param('i', $link_id);
+    $stmt->execute();
+    $link = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$link) return ['ok' => false, 'cidr' => null, 'kosa' => 'Link haipo.'];
+
+    $octet = ptpHubOctet($conn, (int)$link['a_node_id'], $user_id)
+          ?? ptpHubOctet($conn, (int)$link['b_node_id'], $user_id);
+    if ($octet === null)
+        return ['ok' => false, 'cidr' => null,
+                'kosa' => 'Hakuna hub yenye tunnel kwenye pande zote mbili za link.'];
+
+    $pool = ptpPoolId($conn, 'transit') ?? ptpPoolId($conn, 'node_mgmt');
+    if ($pool === null)
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Pool ya transit haipo.'];
+
+    $watahiniwa = [];
+    for ($s = 0; $s < PTP_TRANSIT_SLOTS; $s++) $watahiniwa[$s] = ptpTransitNet($octet, $s);
+
+    $r = ptpTengaCidr($conn, $watahiniwa, $pool, $user_id, 'link', $link_id);
+    if ($r === null)
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Nafasi za /30 za transit (64) zimeisha.'];
+
+    [$a_addr, $b_addr] = ptpTransitAddresses($r['cidr']);
+    $t = $conn->prepare('INSERT INTO transit_networks (user_id, link_id, cidr, a_address, b_address)
+                         VALUES (?, ?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE cidr = VALUES(cidr),
+                                                 a_address = VALUES(a_address),
+                                                 b_address = VALUES(b_address)');
+    $t->bind_param('iisss', $user_id, $link_id, $r['cidr'], $a_addr, $b_addr);
+    $t->execute();
+    $t->close();
+
+    ptpLogEvent($conn, $user_id, 'ipam_alloc',
+        sprintf('Transit %s (%s <-> %s) imetengwa kwa link #%d',
+                $r['cidr'], $a_addr, $b_addr, $link_id),
+        null, $link_id, 'info');
+    return ['ok' => true, 'cidr' => $r['cidr'], 'kosa' => null];
+}
+
+/** Huachia cidr. Haifuti safu - inaiweka released_at ili itumike tena. */
+function ptpReleaseAllocation($conn, int $user_id, int $alloc_id): bool
+{
+    $stmt = $conn->prepare('SELECT cidr, assigned_type, assigned_id FROM ip_allocations
+                             WHERE id = ? AND user_id = ? AND released_at IS NULL');
+    $stmt->bind_param('ii', $alloc_id, $user_id);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$row) return false;
+
+    $upd = $conn->prepare('UPDATE ip_allocations SET released_at = NOW()
+                            WHERE id = ? AND user_id = ? AND released_at IS NULL');
+    $upd->bind_param('ii', $alloc_id, $user_id);
+    $upd->execute();
+    $imefanikiwa = $upd->affected_rows === 1;
+    $upd->close();
+
+    if ($imefanikiwa) {
+        if ($row['assigned_type'] === 'link') {
+            $d = $conn->prepare('DELETE FROM transit_networks WHERE link_id = ? AND user_id = ?');
+            $aid = (int)$row['assigned_id'];
+            $d->bind_param('ii', $aid, $user_id);
+            $d->execute();
+            $d->close();
+        }
+        $ni_link = $row['assigned_type'] === 'link';
+        ptpLogEvent($conn, $user_id, 'ipam_release',
+            sprintf('%s imeachiwa (%s #%d)', $row['cidr'],
+                    $row['assigned_type'], (int)$row['assigned_id']),
+            $ni_link ? null : (int)$row['assigned_id'],
+            $ni_link ? (int)$row['assigned_id'] : null, 'info');
+    }
+    return $imefanikiwa;
+}
+
+/** Orodha ya anwani zilizotengwa, pamoja na jina la site/link. */
+function ptpGetAllocations(int $user_id, $conn): array
+{
+    $sql = "SELECT a.id, a.cidr, a.assigned_type, a.assigned_id, a.created_at,
+                   p.jina AS pool_jina, p.purpose,
+                   CASE a.assigned_type
+                       WHEN 'site_lan'  THEN s.jina
+                       WHEN 'site_mgmt' THEN s.jina
+                       WHEN 'link'      THEN l.jina
+                       ELSE NULL
+                   END AS lengo_jina,
+                   t.a_address, t.b_address
+              FROM ip_allocations a
+              JOIN ip_pools p             ON p.id = a.pool_id
+              LEFT JOIN network_nodes n   ON n.id = a.assigned_id
+                                         AND a.assigned_type IN ('site_lan','site_mgmt')
+              LEFT JOIN sites s           ON s.id = n.site_id
+              LEFT JOIN ptp_links l       ON l.id = a.assigned_id AND a.assigned_type = 'link'
+              LEFT JOIN transit_networks t ON t.link_id = a.assigned_id AND a.assigned_type = 'link'
+             WHERE a.user_id = ? AND a.released_at IS NULL
+             ORDER BY a.assigned_type, a.cidr";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param('i', $user_id);
+    $stmt->execute();
+    $out = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $out;
+}
+
+// =====================================================================
+// HATUA YA 3 (b): BACKUP YA CONFIG - LANGO LA KUANDIKA
+// ---------------------------------------------------------------------
+// Router za PtP ziko kwenye site za mbali NYUMA ya link ya wireless.
+// Andiko baya linakata link, na kurejesha kunahitaji KWENDA KWA MIGUU.
+// Kwa hiyo sheria: HAKUNA andiko lolote kwenye router bila backup ya
+// sasa iliyohifadhiwa kwanza.
+//
+// Kwa nini `/export` na SIYO `/system/backup/save`:
+//   • `/export`            inarudisha config kama MAANDISHI. HAITENGENEZI
+//                          faili kwenye router - ni kusoma pekee.
+//   • `/system/backup/save` INATENGENEZA faili kwenye disk ya router.
+//                          Hilo ni ANDIKO, na linaweza kujaza disk ya
+//                          hAP/RB ndogo. HAITUMIKI hapa.
+//
+// `/export` ya RouterOS HAIONYESHI siri (password, key) bila
+// `show-sensitive`. HATUIPITISHI, na haipaswi kuongezwa - backup hizi
+// zinakaa kwenye database ya tovuti.
+//
+// ⚠️ HAIJATHIBITISHWA KWENYE ROUTER HALISI: router zote hazifikiki
+// kwa sasa (angalia kumbukumbu ya 2026-09). Muundo wa jibu la
+// `/export` kupitia API unatofautiana kati ya RouterOS 6 na 7, hivyo
+// ptpExportConfig() inashughulikia maumbo yote matatu yanayojulikana.
+// LAZIMA ijaribiwe kwenye router moja halisi kabla andiko lolote la
+// Hatua ya 3 kuruhusiwa.
+// =====================================================================
+
+const PTP_BACKUP_MIN_MISTARI = 5;   // chini ya hii = jibu si config
+
+/**
+ * Huchukua config kama maandishi kwa `/export`.
+ *
+ * RouterOS inarudisha jibu kwa maumbo yanayotofautiana:
+ *   1. safu moja yenye kipengele kimoja ('ret' au 'section')
+ *   2. safu ya mistari, kila moja ni !re
+ *   3. maandishi matupu
+ * Zote tatu zinashughulikiwa; kisichoeleweka kinarudisha null badala
+ * ya kuhifadhi takataka kama "backup".
+ */
+function ptpExportConfig($API): ?string
+{
+    if (!$API || !$API->connected) return null;
+
+    $jibu = $API->comm('/export');
+    if (is_string($jibu)) {
+        $txt = $jibu;
+    } elseif (is_array($jibu)) {
+        $vipande = [];
+        foreach ($jibu as $sehemu) {
+            if (is_string($sehemu)) { $vipande[] = $sehemu; continue; }
+            if (!is_array($sehemu)) continue;
+            // 'ret' na 'section' ni majina yanayotumika; chukua chochote
+            // kinachoonekana kama maandishi ya config
+            foreach (['ret', 'section', 'message'] as $k) {
+                if (isset($sehemu[$k]) && is_string($sehemu[$k])) {
+                    $vipande[] = $sehemu[$k];
+                    continue 2;
+                }
+            }
+            foreach ($sehemu as $v) if (is_string($v)) $vipande[] = $v;
+        }
+        $txt = implode("\n", $vipande);
+    } else {
+        return null;
+    }
+
+    $txt = trim($txt);
+    if ($txt === '') return null;
+    if (substr_count($txt, "\n") + 1 < PTP_BACKUP_MIN_MISTARI) return null;
+    return $txt;
+}
+
+/**
+ * Huchukua na kuhifadhi backup ya endpoint.
+ *
+ * Inarudisha ['ok'=>bool, 'id'=>?int, 'mistari'=>int, 'mpya'=>bool, 'kosa'=>?string]
+ * 'mpya' = false ikiwa config haijabadilika kutoka backup ya mwisho
+ * (sha256 ileile) - bado inahesabiwa kama mafanikio.
+ */
+function ptpTakeBackup($conn, int $user_id, int $endpoint_id,
+                       string $chanzo = 'manual'): array
+{
+    if (!in_array($chanzo, ['manual', 'pre_change', 'scheduled'], true))
+        return ['ok' => false, 'id' => null, 'mistari' => 0, 'mpya' => false,
+                'kosa' => 'Chanzo cha backup si sahihi.'];
+
+    $API = ptpEndpointConnection($endpoint_id, $user_id, $conn);
+    if ($API === null)
+        return ['ok' => false, 'id' => null, 'mistari' => 0, 'mpya' => false,
+                'kosa' => 'Haiwezi kuunganisha na router. Angalia mgmt IP, port na credentials.'];
+
+    $config = ptpExportConfig($API);
+
+    // Chukua identity na version kwa kutambua backup baadaye
+    $identity = null; $toleo = null;
+    $r = ptpRouterRead($API, '/system/identity/print');
+    if (!empty($r[0]['name'])) $identity = substr((string)$r[0]['name'], 0, 120);
+    $r = ptpRouterRead($API, '/system/resource/print');
+    if (!empty($r[0]['version'])) $toleo = substr((string)$r[0]['version'], 0, 32);
+
+    $API->disconnect();
+
+    if ($config === null) {
+        ptpLogEvent($conn, $user_id, 'backup_fail',
+            sprintf('Backup ya endpoint #%d imeshindikana: /export hairudishi config',
+                    $endpoint_id), null, null, 'warning');
+        return ['ok' => false, 'id' => null, 'mistari' => 0, 'mpya' => false,
+                'kosa' => '/export hairudishi config inayoeleweka. HAKUNA andiko '
+                        . 'litakaloruhusiwa kwenye router hii mpaka hili lirekebishwe.'];
+    }
+
+    $sha     = hash('sha256', $config);
+    $mistari = substr_count($config, "\n") + 1;
+
+    // Je imebadilika? sha ileile = config haijabadilika
+    $q = $conn->prepare('SELECT id FROM config_backups
+                          WHERE endpoint_id = ? AND sha256 = ?
+                          ORDER BY id DESC LIMIT 1');
+    $q->bind_param('is', $endpoint_id, $sha);
+    $q->execute();
+    $ileile = $q->get_result()->fetch_assoc();
+    $q->close();
+
+    $ins = $conn->prepare('INSERT INTO config_backups
+            (user_id, endpoint_id, taken_at, chanzo, ros_version, identity,
+             mistari, sha256, config_text)
+            VALUES (?, ?, NOW(), ?, ?, ?, ?, ?, ?)');
+    $ins->bind_param('iisssiss', $user_id, $endpoint_id, $chanzo, $toleo,
+                     $identity, $mistari, $sha, $config);
+    $ins->execute();
+    $id = $conn->insert_id;
+    $ins->close();
+
+    ptpLogEvent($conn, $user_id, 'backup_ok',
+        sprintf('Backup #%d ya endpoint #%d (%s, mistari %d, %s)',
+                $id, $endpoint_id, $chanzo, $mistari,
+                $ileile ? 'config HAIJABADILIKA' : 'config IMEBADILIKA'),
+        null, null, 'info');
+
+    return ['ok' => true, 'id' => $id, 'mistari' => $mistari,
+            'mpya' => $ileile === null, 'kosa' => null];
+}
+
+/**
+ * LANGO LA KUANDIKA. Kila njia ya kuandika kwenye router LAZIMA ipite
+ * hapa kwanza na iache kazi kama inarudisha false.
+ *
+ * Hatua ya 3 bado HAIRUHUSU kuandika. Function hii ipo ili lango liwe
+ * tayari na lijaribiwe kabla andiko la kwanza kuandikwa - siyo kuongezwa
+ * haraka siku andiko linapohitajika.
+ */
+function ptpWriteAllowed($conn, int $user_id, int $endpoint_id, ?string &$kosa = null): bool
+{
+    $stmt = $conn->prepare('SELECT id, taken_at FROM config_backups
+                             WHERE endpoint_id = ? AND user_id = ?
+                             ORDER BY id DESC LIMIT 1');
+    $stmt->bind_param('ii', $endpoint_id, $user_id);
+    $stmt->execute();
+    $bk = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$bk) {
+        $kosa = 'Hakuna backup ya router hii. Chukua backup kwanza.';
+        return false;
+    }
+    $kosa = null;
+    return true;
+}
+
+/** Backup za endpoint, mpya kwanza. HAIRUDISHI config_text (ni kubwa). */
+function ptpGetBackups(int $user_id, $conn, ?int $endpoint_id = null, int $kikomo = 20): array
+{
+    $sql = 'SELECT b.id, b.endpoint_id, b.taken_at, b.chanzo, b.ros_version,
+                   b.identity, b.mistari, b.sha256, e.jina AS endpoint_jina
+              FROM config_backups b
+              JOIN router_endpoints e ON e.id = b.endpoint_id
+             WHERE b.user_id = ?';
+    if ($endpoint_id !== null) $sql .= ' AND b.endpoint_id = ?';
+    $sql .= ' ORDER BY b.id DESC LIMIT ?';
+
+    $stmt = $conn->prepare($sql);
+    if ($endpoint_id !== null) $stmt->bind_param('iii', $user_id, $endpoint_id, $kikomo);
+    else                       $stmt->bind_param('ii', $user_id, $kikomo);
+    $stmt->execute();
+    $out = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $out;
+}
+
+/** Maandishi ya backup moja, kwa kuonyesha au kupakua. */
+function ptpGetBackupText(int $user_id, $conn, int $backup_id): ?array
+{
+    $stmt = $conn->prepare('SELECT b.id, b.taken_at, b.identity, b.ros_version,
+                                   b.config_text, e.jina AS endpoint_jina
+                              FROM config_backups b
+                              JOIN router_endpoints e ON e.id = b.endpoint_id
+                             WHERE b.id = ? AND b.user_id = ?');
+    $stmt->bind_param('ii', $backup_id, $user_id);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ?: null;
+}

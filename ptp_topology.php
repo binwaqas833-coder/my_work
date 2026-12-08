@@ -313,6 +313,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        /* ── IPAM: kutenga na kuachia anwani ──
+         * Hakuna anwani inayowekwa kwa mkono. Mtumiaji anabonyeza
+         * "tenga", hesabu inachagua /24 ya kwanza iliyo huru kwenye
+         * /18 ya hub yake. Hivyo site mbili HAZIWEZI kupata subnet moja -
+         * ndilo tatizo lililokuwa linazuia routing ya site nyingi.
+         */
+        elseif ($kitendo === 'ipam_lan') {
+            $node_id = (int) ($_POST['node_id'] ?? 0);
+            $r = ptpAllocateSiteLan($conn, $user_id, $node_id);
+            $toast = $r['ok']
+                ? ['type' => 'success', 'msg' => 'LAN ' . $r['cidr'] . ' imetengwa. 🌐']
+                : ['type' => 'error',   'msg' => $r['kosa']];
+        }
+
+        elseif ($kitendo === 'ipam_transit') {
+            $link_id = (int) ($_POST['link_id'] ?? 0);
+            $r = ptpAllocateTransit($conn, $user_id, $link_id);
+            $toast = $r['ok']
+                ? ['type' => 'success', 'msg' => 'Transit ' . $r['cidr'] . ' imetengwa. 🔗']
+                : ['type' => 'error',   'msg' => $r['kosa']];
+        }
+
+        elseif ($kitendo === 'ipam_release') {
+            $alloc_id = (int) ($_POST['alloc_id'] ?? 0);
+            $toast = ptpReleaseAllocation($conn, $user_id, $alloc_id)
+                ? ['type' => 'success', 'msg' => 'Anwani imeachiwa. Inaweza kutumika tena. ♻️']
+                : ['type' => 'error',   'msg' => 'Anwani hiyo haipo, si yako, au imekwisha achiwa. 🚫'];
+        }
+
+        /* ── Backup ya config: LANGO la kuandika kwenye router ──
+         * Hii ni KUSOMA (`/export`), haitengenezi faili kwenye router.
+         * Hatua ya 3 bado hairuhusu andiko lolote - backup inachukuliwa
+         * sasa ili lango liwe limejaribiwa kabla andiko la kwanza.
+         */
+        elseif ($kitendo === 'backup_take') {
+            $ep_id = (int) ($_POST['endpoint_id'] ?? 0);
+            $r = ptpTakeBackup($conn, $user_id, $ep_id, 'manual');
+            if ($r['ok']) {
+                $toast = ['type' => 'success', 'msg' => sprintf(
+                    'Backup imechukuliwa: mistari %d%s. 💾', $r['mistari'],
+                    $r['mpya'] ? '' : ' (config haijabadilika)')];
+            } else {
+                $toast = ['type' => 'error', 'msg' => $r['kosa']];
+            }
+        }
+
         } catch (mysqli_sql_exception $e) {
             $toast = ['type' => 'error', 'msg' => ptpDbErrorMsg($e)];
             if (function_exists('logSystemError')) {
@@ -333,6 +379,48 @@ $links     = ptpGetLinks($user_id, $conn);
 $peers     = ptpGetAvailablePeers($user_id, 0, $conn);
 $matukio   = ptpRecentEvents($user_id, $conn, 12);
 $idadi_mi  = ptpCountInfrastructure($user_id, $conn);
+$anwani    = ptpGetAllocations($user_id, $conn);
+$backups   = ptpGetBackups($user_id, $conn, null, 10);
+
+/* Ramani ya anwani kwa lengo, ili jedwali lijue kipi kimetengwa.
+ * Ufunguo ni "aina:id" kwa sababu id za node na link zinajirudia. */
+$anwani_kwa_lengo = [];
+foreach ($anwani as $a) {
+    $anwani_kwa_lengo[$a['assigned_type'] . ':' . $a['assigned_id']] = $a;
+}
+
+/* Block za kila hub - huonyeshwa ili reseller aone nafasi yake halisi,
+ * siyo kubahatisha. ptpHubOctet() inapanda mnyororo wa reached_via. */
+$block_za_hub = [];
+foreach ($nodes as $n) {
+    $o = ptpHubOctet($conn, (int)$n['id'], $user_id);
+    if ($o === null) continue;
+    if (!isset($block_za_hub[$o])) {
+        $block_za_hub[$o] = [
+            'octet'    => $o,
+            'infra'    => ptpInfraBlock($o),
+            'wateja'   => ptpCustomerBlock($o),
+            'majina'   => [],
+        ];
+    }
+    if (($n['node_role'] ?? '') === 'hub') $block_za_hub[$o]['majina'][] = $n['site_jina'];
+}
+ksort($block_za_hub);
+
+/* Nafasi zilizotumika kwa kila hub. Lengo la mradi ni site 50 kwa hub,
+ * na /18 inatoa 64 - hivyo reseller anahitaji KUONA amefikia wapi,
+ * siyo kugundua nafasi zimeisha siku ya kufunga site. */
+foreach ($block_za_hub as $o => $b) {
+    $mwanzo = ip2long(explode('/', $b['wateja'])[0]);
+    $mwisho = $mwanzo + (1 << (32 - 18));
+    $idadi  = 0;
+    foreach ($anwani as $a) {
+        if ($a['assigned_type'] !== 'site_lan') continue;
+        $n = ip2long(explode('/', $a['cidr'])[0]);
+        if ($n >= $mwanzo && $n < $mwisho) $idadi++;
+    }
+    $block_za_hub[$o]['zimetumika'] = $idadi;
+}
 $hubs      = array_values(array_filter($nodes, fn($n) => $n['node_role'] === 'hub'));
 
 function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
@@ -937,6 +1025,182 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
         </td></tr>
         <?php endforeach; ?>
       </table></div>
+    <?php endif; ?>
+  </div>
+
+  <!-- ══════════ ANWANI / IPAM (Hatua ya 3) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-sitemap"></i> Anwani za mtandao</h2>
+
+    <p class="empty" style="margin-bottom:14px;">
+      Hapa ndipo tatizo la <strong>site mbili zenye <span class="mono">192.168.1.0/24</span></strong>
+      linaishia. Hesabu inachagua subnet - haiwekwi kwa mkono, hivyo haiwezi kujirudia.
+      LAN za wateja <strong>hazipitii VPS</strong> (lango ni intaneti ya hub yako),
+      kwa hiyo hazihitaji WireGuard na WireGuard haibadilishwi.
+    </p>
+
+    <?php if ($block_za_hub): ?>
+    <div class="tscroll"><table>
+      <tr><th>Hub</th><th>Miundombinu (mgmt + transit)</th><th>LAN za wateja</th><th>Site zilizotumika</th></tr>
+      <?php foreach ($block_za_hub as $b): ?>
+      <tr>
+        <td><strong><?= h($b['majina'] ? implode(', ', $b['majina']) : 'tunnel .' . $b['octet']) ?></strong></td>
+        <td class="mono"><?= h($b['infra']) ?></td>
+        <td class="mono"><?= h($b['wateja']) ?></td>
+        <td class="mono">
+          <?= (int)$b['zimetumika'] ?> / <?= PTP_SITE_SLOTS ?>
+          <?php if ($b['zimetumika'] >= PTP_SITE_SLOTS): ?>
+            <span class="pill p-down">imejaa</span>
+          <?php elseif ($b['zimetumika'] >= PTP_SITE_SLOTS - 8): ?>
+            <span class="pill p-degraded">karibu kujaa</span>
+          <?php endif; ?>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php else: ?>
+      <p class="empty">Hakuna hub yenye tunnel bado. Nafasi ya anwani inatokana na tunnel ya hub.</p>
+    <?php endif; ?>
+
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">LAN za site</h3>
+    <?php if (!$nodes): ?>
+      <p class="empty">Hakuna node bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Site</th><th>Nafasi</th><th>LAN iliyotengwa</th><th></th></tr>
+      <?php foreach ($nodes as $n):
+            $a = $anwani_kwa_lengo['site_lan:' . $n['id']] ?? null; ?>
+      <tr>
+        <td><strong><?= h($n['site_jina']) ?></strong></td>
+        <td><span class="pill p-<?= $n['node_role']==='hub'?'up':'planned' ?>"><?= h($n['node_role']) ?></span></td>
+        <td class="mono"><?= $a ? h($a['cidr']) : '—' ?></td>
+        <td style="text-align:right;">
+          <?php if ($a): ?>
+            <form method="POST" style="display:inline;"
+                  onsubmit="return confirm('Achia <?= h($a['cidr']) ?>? Site hii itabaki bila LAN mpaka utenge nyingine.');">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="ipam_release">
+              <input type="hidden" name="alloc_id" value="<?= (int)$a['id'] ?>">
+              <button class="btn btn-sm btn-ghost" type="submit">Achia</button>
+            </form>
+          <?php else: ?>
+            <form method="POST" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="ipam_lan">
+              <input type="hidden" name="node_id" value="<?= (int)$n['id'] ?>">
+              <button class="btn btn-sm" type="submit">Tenga /24</button>
+            </form>
+          <?php endif; ?>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">Transit ya link</h3>
+    <?php if (!$links): ?>
+      <p class="empty">Hakuna link bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Link</th><th>/30</th><th>Upande A</th><th>Upande B</th><th></th></tr>
+      <?php foreach ($links as $l):
+            $a = $anwani_kwa_lengo['link:' . $l['id']] ?? null; ?>
+      <tr>
+        <td><strong><?= h($l['jina']) ?></strong></td>
+        <td class="mono"><?= $a ? h($a['cidr']) : '—' ?></td>
+        <td class="mono"><?= $a && $a['a_address'] ? h($a['a_address']) : '—' ?></td>
+        <td class="mono"><?= $a && $a['b_address'] ? h($a['b_address']) : '—' ?></td>
+        <td style="text-align:right;">
+          <?php if ($a): ?>
+            <form method="POST" style="display:inline;"
+                  onsubmit="return confirm('Achia <?= h($a['cidr']) ?>?');">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="ipam_release">
+              <input type="hidden" name="alloc_id" value="<?= (int)$a['id'] ?>">
+              <button class="btn btn-sm btn-ghost" type="submit">Achia</button>
+            </form>
+          <?php else: ?>
+            <form method="POST" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="ipam_transit">
+              <input type="hidden" name="link_id" value="<?= (int)$l['id'] ?>">
+              <button class="btn btn-sm" type="submit">Tenga /30</button>
+            </form>
+          <?php endif; ?>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <div class="warn" style="margin-top:14px;">
+      Anwani hizi zimehifadhiwa kwenye database PEKEE. <strong>Hazijawekwa kwenye
+      router yoyote</strong> - hilo ni andiko, na andiko bado halijaruhusiwa.
+      Zitumie kama mpango wako wakati wa kuweka kwa mkono kwenye Winbox.
+    </div>
+  </div>
+
+  <!-- ══════════ BACKUP ZA CONFIG (lango la Hatua ya 3) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-floppy-disk"></i> Backup za config</h2>
+
+    <p class="empty" style="margin-bottom:14px;">
+      Router za PtP ziko kwenye site za mbali nyuma ya link ya wireless. Andiko baya
+      linakata link, na kurejesha kunahitaji <strong>safari ya kwenda huko</strong>.
+      Kwa hiyo backup inakuja KWANZA, kabla andiko lolote kuruhusiwa.
+      Backup inachukuliwa kwa <span class="mono">/export</span>, ambayo ni
+      <strong>kusoma</strong> - hairuhusu faili kutengenezwa kwenye router.
+    </p>
+
+    <?php if (!$endpoints): ?>
+      <p class="empty">Hakuna router endpoint bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Endpoint</th><th>Mgmt IP</th><th>Backup ya mwisho</th><th></th></tr>
+      <?php foreach ($endpoints as $e):
+            $ya_mwisho = null;
+            foreach ($backups as $b) {
+                if ((int)$b['endpoint_id'] === (int)$e['id']) { $ya_mwisho = $b; break; }
+            } ?>
+      <tr>
+        <td><strong><?= h($e['jina']) ?></strong></td>
+        <td class="mono"><?= h($e['mgmt_ip'] ?: '—') ?></td>
+        <td>
+          <?php if ($ya_mwisho): ?>
+            <span class="mono"><?= h($ya_mwisho['taken_at']) ?></span>
+            <span style="color:var(--text-dim);">· mistari <?= (int)$ya_mwisho['mistari'] ?></span>
+          <?php else: ?>
+            <span class="pill p-down">hakuna</span>
+          <?php endif; ?>
+        </td>
+        <td style="text-align:right;">
+          <form method="POST" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+            <input type="hidden" name="kitendo" value="backup_take">
+            <input type="hidden" name="endpoint_id" value="<?= (int)$e['id'] ?>">
+            <button class="btn btn-sm" type="submit">Chukua backup</button>
+          </form>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <?php if ($backups): ?>
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">Backup 10 za karibuni</h3>
+    <div class="tscroll"><table>
+      <tr><th>Muda</th><th>Endpoint</th><th>Identity</th><th>RouterOS</th><th>Mistari</th><th>Alama</th></tr>
+      <?php foreach ($backups as $b): ?>
+      <tr>
+        <td class="mono"><?= h($b['taken_at']) ?></td>
+        <td><?= h($b['endpoint_jina']) ?></td>
+        <td><?= h($b['identity'] ?: '—') ?></td>
+        <td class="mono"><?= h($b['ros_version'] ?: '—') ?></td>
+        <td class="mono"><?= (int)$b['mistari'] ?></td>
+        <td class="mono" style="color:var(--text-dim);"><?= h(substr($b['sha256'], 0, 12)) ?></td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
     <?php endif; ?>
   </div>
 
