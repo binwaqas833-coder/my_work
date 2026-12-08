@@ -66,9 +66,10 @@ if (!empty($voucher['mikrotik_synced'])) {
 $d = $conn->prepare("DELETE FROM vouchers WHERE id = ? AND user_id = ?");
 $d->bind_param("ii", $vid, $my_id);
 $d->execute();
+$ziliondolewa = $d->affected_rows;   // lazima kabla ya close()
 $d->close();
 
-if ($d->affected_rows > 0) {
+if ($ziliondolewa > 0) {
     if ($mikrotik_removed === false) {
         echo json_encode(['status' => 'success', 'message' => 'Vocha imefutwa kwenye database, lakini imeshindikana kuiondoa kwenye MikroTik (router haipatikani). Iondoe huko wewe mwenyewe.']);
     } else {

@@ -66,8 +66,15 @@ while ($row = mysqli_fetch_assoc($res)) {
 
     // Vuta mipangilio ya MikroTik iliyopo (kama ipo) - kwa ajili ya kuonyesha/edit
     // Hatuvuti api_pass hapa - siri haipaswi kurudishwa kwenye ukurasa/fomu.
-    $mt_row = mysqli_query($conn, "SELECT mikrotik_ip, api_user FROM mikrotik_configs WHERE user_id=$uid LIMIT 1");
-    $row['mikrotik'] = ($mt_row && mysqli_num_rows($mt_row) > 0) ? mysqli_fetch_assoc($mt_row) : null;
+    //
+    // MULTI-ROUTER: reseller mmoja anaweza kuwa na router NYINGI. Awali hapa
+    // kulikuwa "LIMIT 1" bila ORDER BY, hivyo admin aliona router MOJA tu
+    // (yoyote) na fomu ilituma user_id peke yake - kila "Sasisha" ikaunda
+    // router mpya badala ya kusasisha. Sasa tunavuta ZOTE, na kila fomu
+    // inatuma router_id yake.
+    $mt_row = mysqli_query($conn, "SELECT router_id, router_label, mikrotik_ip, api_user FROM mikrotik_configs WHERE user_id=$uid ORDER BY router_id ASC");
+    $row['mikrotiks'] = [];
+    while ($m = mysqli_fetch_assoc($mt_row)) $row['mikrotiks'][] = $m;
 
     $wateja[] = $row;
 }
@@ -347,18 +354,39 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     <!-- MikroTik Form -->
                     <td>
+                        <?php /* Fomu MOJA kwa kila router aliyonayo - kila moja inatuma router_id yake */ ?>
+                        <?php foreach ($row['mikrotiks'] as $mt): ?>
+                        <form action="save_mikrotik.php" method="POST" class="mini-form" style="margin-bottom:8px;">
+                            <input type="hidden" name="user_id"    value="<?php echo $row['id']; ?>">
+                            <input type="hidden" name="router_id"  value="<?php echo (int)$mt['router_id']; ?>">
+                            <input type="hidden" name="mteja_name" value="<?php echo htmlspecialchars($row['username']); ?>">
+                            <div style="font-size:11px;color:var(--accent2);margin-bottom:2px;">
+                                #<?php echo (int)$mt['router_id']; ?> &middot; <?php echo htmlspecialchars($mt['router_label']); ?>
+                            </div>
+                            <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router"
+                                   value="<?php echo htmlspecialchars($mt['mikrotik_ip']); ?>" required>
+                            <input type="text"     name="api_user"    class="mini-input" placeholder="API User"
+                                   value="<?php echo htmlspecialchars($mt['api_user']); ?>" required>
+                            <input type="password" name="api_pass"    class="mini-input"
+                                   placeholder="API Pass (acha wazi kubaki ile ile)"
+                                   autocomplete="new-password">
+                            <button type="submit" class="btn btn-green btn-sm">
+                                <i class="fa-solid fa-floppy-disk"></i> Sasisha
+                            </button>
+                        </form>
+                        <?php endforeach; ?>
+
+                        <?php /* Fomu ya kuongeza router MPYA (haina router_id) */ ?>
                         <form action="save_mikrotik.php" method="POST" class="mini-form">
                             <input type="hidden" name="user_id"    value="<?php echo $row['id']; ?>">
                             <input type="hidden" name="mteja_name" value="<?php echo htmlspecialchars($row['username']); ?>">
-                            <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router"
-                                   value="<?php echo htmlspecialchars($row['mikrotik']['mikrotik_ip'] ?? ''); ?>" required>
-                            <input type="text"     name="api_user"    class="mini-input" placeholder="API User"
-                                   value="<?php echo htmlspecialchars($row['mikrotik']['api_user'] ?? ''); ?>" required>
-                            <input type="password" name="api_pass"    class="mini-input"
-                                   placeholder="<?php echo $row['mikrotik'] ? 'API Pass (acha wazi kubaki ile ile)' : 'API Pass'; ?>"
-                                   autocomplete="new-password" <?php echo $row['mikrotik'] ? '' : 'required'; ?>>
-                            <button type="submit" class="btn btn-green btn-sm">
-                                <i class="fa-solid fa-floppy-disk"></i> <?php echo $row['mikrotik'] ? 'Sasisha' : 'Hifadhi'; ?>
+                            <div style="font-size:11px;color:var(--accent2);margin-bottom:2px;">+ Router mpya</div>
+                            <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router" required>
+                            <input type="text"     name="api_user"    class="mini-input" placeholder="API User" required>
+                            <input type="password" name="api_pass"    class="mini-input" placeholder="API Pass"
+                                   autocomplete="new-password" required>
+                            <button type="submit" class="btn btn-blue btn-sm">
+                                <i class="fa-solid fa-plus"></i> Ongeza
                             </button>
                         </form>
                     </td>

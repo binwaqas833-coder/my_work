@@ -35,6 +35,14 @@ USE login_signup;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS transaction_disputes;
+DROP TABLE IF EXISTS recovery_receipts;
+DROP TABLE IF EXISTS recovery_waivers;
+DROP TABLE IF EXISTS recovery_claims;
+DROP TABLE IF EXISTS manual_payment_recoveries;
+DROP TABLE IF EXISTS gateway_payment_claims;
+DROP TABLE IF EXISTS wg_peers;
+DROP TABLE IF EXISTS router_health;
 DROP TABLE IF EXISTS error_logs;
 DROP TABLE IF EXISTS voucher_attempts;
 DROP TABLE IF EXISTS payout_requests;
@@ -352,3 +360,154 @@ ALTER TABLE payment_transactions
 ALTER TABLE payout_requests
     ADD CONSTRAINT fk_payout_user   FOREIGN KEY (user_id)   REFERENCES users(id) ON DELETE CASCADE, -- NDIO ZIADA
     ADD CONSTRAINT fk_payout_router FOREIGN KEY (router_id) REFERENCES mikrotik_configs(router_id) ON DELETE SET NULL;
+
+-- ════════════════════════════════════════════════════════════════════
+-- JEDWALI ZA NYONGEZA (zilikuwa kwenye production lakini hazikuwa hapa)
+--  wg_peers                  -> my_mikrotiks.php (tunnel ya reseller)
+--  gateway_payment_claims    -> madai ya malipo ya gateway
+--  manual_payment_recoveries -> urejeshaji wa mkono
+--  recovery_claims/_receipts/_waivers -> mtiririko wa kurejesha pesa
+--  transaction_disputes      -> mabishano ya miamala
+-- Bila hizi, my_mikrotiks.php na kurasa za malipo zinatoa
+-- "Table doesn't exist" (PHP Fatal) katikati ya ukurasa.
+-- ════════════════════════════════════════════════════════════════════
+
+CREATE TABLE `wg_peers` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `tunnel_ip` varchar(45) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `public_key` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `revoked_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tunnel_ip` (`tunnel_ip`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_active` (`user_id`,`revoked_at`)
+) ENGINE=InnoDB AUTO_INCREMENT=27 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `gateway_payment_claims` (
+  `gateway_reference` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `transaction_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `claimed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`gateway_reference`),
+  KEY `idx_claim_txn` (`transaction_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `manual_payment_recoveries` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `transaction_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `operator_user_id` int NOT NULL DEFAULT '0' COMMENT 'nani alibonyeza (0 = mchakato wa mfumo)',
+  `owner_user_id` int NOT NULL DEFAULT '0' COMMENT 'mmiliki wa muamala - anayepata salio',
+  `router_id` int DEFAULT NULL,
+  `amount` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `status_before` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `gateway_reference` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `outcome` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'completed|imekataliwa|haijulikani|...',
+  `evidence` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'gateway ilisema nini',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_txn` (`transaction_id`),
+  KEY `idx_operator` (`operator_user_id`,`created_at`),
+  KEY `idx_owner` (`owner_user_id`,`created_at`),
+  KEY `idx_outcome` (`outcome`,`created_at`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `recovery_claims` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `claim_ref` varchar(48) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'RCL-YYYYMMDD-<uid>-NN',
+  `user_id` int NOT NULL COMMENT 'reseller tunayemdai',
+  `currency` char(3) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'TZS',
+  `claim_amount` decimal(14,2) NOT NULL COMMENT 'HAIBADILIKI - kiasi cha awali',
+  `basis` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'netted|per_router',
+  `netting_assumed` tinyint(1) NOT NULL DEFAULT '0' COMMENT '1 = kiasi kinadhania netting inaruhusiwa',
+  `evidence_ref` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'folda ya ushahidi iliyokokotoa kiasi',
+  `status` enum('open','part_paid','paid','settled','written_off','void') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'open',
+  `opened_by` int NOT NULL COMMENT 'users.id wa staff aliyefungua',
+  `opened_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `settled_at` datetime DEFAULT NULL COMMENT 'wakati ilifikia paid',
+  `notes` text COLLATE utf8mb4_unicode_ci,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_claim_ref` (`claim_ref`),
+  KEY `idx_user_status` (`user_id`,`status`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `recovery_receipts` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `receipt_ref` varchar(48) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'RCP-YYYYMMDD-NNNN',
+  `claim_id` bigint unsigned NOT NULL,
+  `user_id` int NOT NULL,
+  `method` enum('snippe','bank','cash','other') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `external_reference` varchar(96) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'rejea ya gateway/benki - LAZIMA iwe halisi',
+  `instrument_reference` varchar(96) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'mfano: Tigo Pesa 26306570011083',
+  `currency` char(3) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'TZS',
+  `gross_amount` decimal(14,2) NOT NULL COMMENT 'alicholipa reseller',
+  `fee_amount` decimal(14,2) NOT NULL DEFAULT '0.00' COMMENT 'ada ya gateway',
+  `net_amount` decimal(14,2) NOT NULL COMMENT 'tulichopokea kwenye float',
+  `applied_amount` decimal(14,2) NOT NULL COMMENT 'kinachopunguza deni',
+  `fee_borne_by` enum('reseller','platform','unset') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'unset',
+  `value_date` date NOT NULL COMMENT 'siku pesa ilitoka kwake',
+  `gateway_verified` tinyint(1) NOT NULL DEFAULT '0' COMMENT '1 = tuliuliza gateway na ikathibitisha',
+  `gateway_status` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `payer_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `payer_phone` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `confirmed_by` int NOT NULL COMMENT 'staff aliyerekodi',
+  `confirmed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `idempotency_key` char(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'SHA-256(method|external_reference)',
+  `evidence` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON ya jibu la gateway',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_receipt_ref` (`receipt_ref`),
+  UNIQUE KEY `uq_idempotency` (`idempotency_key`),
+  UNIQUE KEY `uq_external_ref` (`method`,`external_reference`),
+  KEY `idx_claim` (`claim_id`,`confirmed_at`),
+  KEY `idx_user` (`user_id`,`confirmed_at`),
+  CONSTRAINT `fk_receipt_claim` FOREIGN KEY (`claim_id`) REFERENCES `recovery_claims` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `recovery_waivers` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `waiver_ref` varchar(48) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'WVR-YYYYMMDD-NNNN',
+  `claim_id` bigint unsigned NOT NULL,
+  `user_id` int NOT NULL COMMENT 'reseller aliyeachiwa (= claims.user_id)',
+  `currency` char(3) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'TZS',
+  `waived_amount` decimal(14,2) NOT NULL COMMENT 'kiasi kilichoachiwa - HAKIBADILIKI',
+  `reason` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'kwa nini - HAINA default',
+  `approval_ref` varchar(96) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'rejea ya idhini ya menejimenti - HAINA default',
+  `approved_by` int NOT NULL COMMENT 'users.id wa staff aliyeidhinisha',
+  `approved_role` varchar(24) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `approved_at` datetime NOT NULL COMMENT 'wakati menejimenti iliidhinisha (siyo wakati wa kurekodi)',
+  `recorded_by` int NOT NULL COMMENT 'users.id wa aliyeingiza rekodi',
+  `recorded_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `idempotency_key` char(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'sha256(claim_id|approval_ref)',
+  `evidence` text COLLATE utf8mb4_unicode_ci COMMENT 'JSON - ushahidi wa idhini',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_waiver_ref` (`waiver_ref`),
+  UNIQUE KEY `uq_waiver_approval` (`claim_id`,`approval_ref`),
+  UNIQUE KEY `uq_waiver_idem` (`idempotency_key`),
+  KEY `idx_claim` (`claim_id`),
+  KEY `idx_user` (`user_id`),
+  CONSTRAINT `fk_waiver_claim` FOREIGN KEY (`claim_id`) REFERENCES `recovery_claims` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+DELIMITER ;;
+/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_recovery_waiver_no_update` BEFORE UPDATE ON `recovery_waivers` FOR EACH ROW SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'recovery_waivers ni ongeza-pekee: UPDATE imekataliwa. Tumia dai la kurekebisha.' */;;
+DELIMITER ;
+DELIMITER ;;
+/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_recovery_waiver_no_delete` BEFORE DELETE ON `recovery_waivers` FOR EACH ROW SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'recovery_waivers ni ongeza-pekee: DELETE imekataliwa.' */;;
+DELIMITER ;
+CREATE TABLE `transaction_disputes` (
+  `transaction_id` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'payment_transactions.transaction_id',
+  `user_id` int DEFAULT NULL,
+  `router_id` int DEFAULT NULL,
+  `net_amount` decimal(10,2) NOT NULL DEFAULT '0.00' COMMENT 'mkopo ulio mashakani',
+  `anomaly_class` varchar(48) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `internal_status` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `gateway_status` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'Snippe ilisema nini',
+  `confidence` enum('confirmed','probable','unresolved') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'unresolved',
+  `evidence` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `batch_ref` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'run ya reconcile iliyoigundua',
+  `detected_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime DEFAULT NULL,
+  `resolved_at` datetime DEFAULT NULL,
+  `resolution` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `resolved_by` int DEFAULT NULL,
+  PRIMARY KEY (`transaction_id`),
+  KEY `idx_live` (`resolved_at`,`confidence`),
+  KEY `idx_router` (`router_id`,`resolved_at`),
+  KEY `idx_user` (`user_id`,`resolved_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
