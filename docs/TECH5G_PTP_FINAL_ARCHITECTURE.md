@@ -30,7 +30,7 @@ assumed.
 | Schema source | `schema.sql` + 18 hand-ordered files in `migrations/` |
 | API architecture | **No REST API in this repository.** Browser-facing endpoints return JSON to `fetch()` (`delete_voucher.php`, `generate_vouchers.php`, `check_payment_status.php`) but there is no versioned API, no router, no token auth |
 | Auth | PHP file sessions + `users.role`; bcrypt (`process_engine.php:18`) |
-| Deployment | nginx → PHP-FPM unix socket `/run/php/php8.3-fpm-tech5g.sock`; docroot `/var/www/tech5g` |
+| Deployment | nginx → PHP-FPM unix socket `/run/php/php8.3-fpm-tech5g.sock`; docroot **`/var/www/tech5g/app`** (`nginx root`, verified 2026-12-08 — the repository root maps to `app/`, not to `/var/www/tech5g` itself) |
 | Background work | **Plain cron only** — 4 jobs in `/etc/cron.d/tech5g`. No Redis, no queue, no worker daemon |
 | Tests | `tests/run.php` + 8 PHP test scripts |
 
@@ -182,18 +182,27 @@ tested range is **[UNKNOWN]** and should be established before provisioning writ
 
 ## 4. Existing WireGuard architecture
 
-**[VERIFIED] from the live host, read-only. No production WireGuard configuration
-was changed.**
+**[VERIFIED] from the live host.** This section was first written from a read-only
+inspection; it has since been re-verified against the live host on 2026-12-08 after
+the approved `AllowedIPs` change was applied (§11).
+
+> **Correction (2026-12-08).** An earlier revision of this document, and the
+> companion audit, stated that `wg0` was `10.50.0.0/24` with no peers. That was
+> **wrong on both counts**: `wg0` is `10.100.0.1/24` with **5 peers**. The
+> conclusion is unaffected — `wg0` still belongs to another product, and
+> `10.100.0.0/24` still does not collide with the `10.64.0.0/12` downstream space
+> — but the figures were wrong and are corrected here.
 
 | Property | Value |
 |---|---|
-| Interface | `wg1` (note: `wg0` is `10.50.0.0/24`, a different product — not Tech5G) |
+| Interface | `wg1` (note: `wg0` is `10.100.0.1/24`, port 51820, 5 peers — a different product on this shared VPS, not Tech5G) |
 | Subnet | `10.60.0.0/24` |
 | Listen port | 51821 |
 | VPS endpoint | `66.29.143.116` |
 | Peers in `wg1.conf` | 26 |
 | Active rows in `wg_peers` | 26, octets `.2`–`.27` contiguous |
-| `wg1.conf` last modified | 2026-11-27 — **unchanged by this work** |
+| `wg1.conf` last modified | 2026-12-08 08:02:45 — **changed by this work, with your approval; see §11** |
+| `[Interface] Table` | **`off`** — so `AllowedIPs` creates **no** kernel routes on this host |
 
 **Peer allocation mechanism — [VERIFIED]** `deploy/tech5g-provision-peer`
 (192 lines, bash), reachable from PHP through one narrow sudoers entry
@@ -202,6 +211,13 @@ can trigger, and it is well built: every argument regex-validated; it re-verifie
 independently in the database that the user exists, is approved and is within
 `max_routers`; PHP chooses neither octet nor keys; `flock` prevents two requests
 taking the same address; the private key is shown once and never stored.
+
+**`Table = off` — [VERIFIED], and decisive.** Because the interface suppresses
+automatic route creation, adding a subnet to `AllowedIPs` makes the kernel *accept*
+traffic from it but gives the VPS **no route back**. Any downstream space therefore
+needs an explicit `ip route`. This single setting is the difference between PtP
+routing working and failing silently, and it is why the applied change (§11) adds
+both a route and a `PostUp`/`PostDown` pair rather than only widening `AllowedIPs`.
 
 **CGNAT — [VERIFIED] already solved.** Routers dial *out* to the VPS, so no public
 IP is needed at any site. This is the single most valuable asset for PtP.
@@ -438,15 +454,41 @@ The pattern now matches the `/32` token precisely, with literal dots. Verified:
 | Used octets detected in new `x/32, y/22` format | pass |
 | Free octets correctly reported free | pass |
 | Octet `5` does not match `50` | pass |
-| **Legacy `/32`-only lines still detected** | **pass** — critical, all 26 live peers are in the old format |
+| **Legacy `/32`-only lines still detected** | **pass** — critical at rollout time, when all 26 live peers were still in the old format |
+| Used octets detected against the **live converted** config | **pass** — all of `.2`–`.27`, next free correctly `.28` |
 
-**Not done, and needing your approval:** production `/etc/wireguard/wg1.conf` is
-**untouched** (last modified 2026-11-27; 26 peers, 0 lines with the new format),
-and the installed `/usr/local/sbin/tech5g-provision-peer` does **not** contain the
-change. Existing peers keep `/32`-only until either `--regenerate` is run for them
-(which rotates keys and requires the reseller to re-paste their router config) or
-their `AllowedIPs` line is appended to in place (no key rotation). **[ASSUMPTION]**
-the in-place append is preferable for the 26 live peers.
+### Applied to production — 2026-12-08, on your explicit approval
+
+The in-place option was taken ("apply it in place, don't rotate keys"), so no
+reseller had to re-paste a router configuration. Rollout script:
+`deploy/tech5g-wg-add-downstream` (`--dry-run` by default, `--apply` to execute).
+It refuses to run unless it is root and `wg1` exists, aborts if any interface or
+other `.conf` already uses `10.64`–`10.79`, backs the config up, rewrites only the
+`AllowedIPs` lines, and applies with `wg syncconf` so the interface never drops.
+
+**[VERIFIED] after the change:**
+
+| Check | Result |
+|---|---|
+| Peers before / after | 26 / 26 |
+| `AllowedIPs` lines converted | 26 of 26; **0** `/32`-only remaining |
+| Keys changed | **0** — diff of every `PublicKey`/`PrivateKey`/`PresharedKey` is empty |
+| Handshakes | 15 before, 15 after |
+| `[Interface]` otherwise | unchanged |
+| `ip route get 10.64.0.1` / `10.79.255.254` | both `dev wg1` |
+| Reboot persistence | `PostUp`/`PostDown` present |
+
+Backup: `/etc/wireguard/wg1.conf.bak-20261208-080245`. Rollback is
+`cp -a <backup> /etc/wireguard/wg1.conf && wg syncconf wg1 <(wg-quick strip wg1)`
+plus `ip route del 10.64.0.0/12 dev wg1`.
+
+The provisioner was deployed in the same window, to
+`/usr/local/sbin/tech5g-provision-peer` (750 `root:root`) and the reference copy at
+`/var/www/tech5g/private/deploy/` (644 `tech5g:tech5g`). Both were byte-identical to
+the repository baseline beforehand, so no production drift was overwritten. Without
+this second step existing peers would have been correct while every **new** tunnel
+reverted to `/32`-only. Verified afterwards through the real `sudo -u tech5g` path:
+invalid input is still rejected with clean JSON, and `wg1` was left untouched.
 
 **Provisioning sequence for a PtP link — [ASSUMPTION], not implemented:**
 backup both endpoints → render from template → `dry_run` and present the diff →
@@ -655,9 +697,23 @@ topology/link CRUD, topology view. *No router writes.*
 | `deploy/tech5g-provision-peer` | `AllowedIPs` widened + allocator pattern hardened (§11) |
 | `migrations/2026-12-08_ptp_network_foundation.sql` | Phase 1 schema (new) |
 
-**Not changed:** production `/etc/wireguard/wg1.conf`; the installed
-`/usr/local/sbin/tech5g-provision-peer`; any production service (none restarted);
-any router configuration; any billing or payment logic; the Python application.
+**[VERIFIED]** Applied to production afterwards, on explicit approval
+(commit `d820920`):
 
-Production access during this exercise was read-only except where noted, and the
-`AllowedIPs` work exists only in this repository.
+| Target | Change |
+|---|---|
+| `/etc/wireguard/wg1.conf` | 26 `AllowedIPs` lines widened in place; route + `PostUp`/`PostDown` added. No keys rotated, no handshake lost (§11) |
+| `/usr/local/sbin/tech5g-provision-peer` | updated so new tunnels get the `/32, /22` format |
+| `/var/www/tech5g/app/delete_voucher.php` | `affected_rows` read before `close()` — removes the only 5xx on the platform |
+| `/var/www/tech5g/app/save_mikrotik.php` | `UPDATE … WHERE router_id AND user_id`, ending router duplication and credential mixing |
+| `/var/www/tech5g/app/dashboard_chaguo.php` | renders every router instead of an arbitrary `LIMIT 1`; affects 3 live multi-router resellers |
+
+**Still not changed:** any router configuration; any billing, pricing or payment
+logic; the Python application; the PtP migration (applied locally only, **never to
+production**). No production service was restarted — the PHP fixes needed no reload
+because the pool runs with `opcache.validate_timestamps=1`.
+
+**Caveat on the `delete_voucher.php` fatal.** It is proven by local A/B test and by
+the code being unambiguously wrong under PHP 8, **not** by a production log entry:
+the tech5g pool's configured error log did not exist, so PHP-level errors were being
+discarded. That file has since been created, and logging verified end to end.

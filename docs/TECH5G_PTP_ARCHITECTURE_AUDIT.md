@@ -394,7 +394,7 @@ reusable asset for PtP provisioning and also the clearest gap.
 
 **[VERIFIED] WireGuard specifics, confirmed on the live host:**
 
-- `wg0` — 10.50.0.0/24, a _different_ product (jassnet). Not Tech5G.
+- `wg0` — ~~10.50.0.0/24~~ **10.100.0.1/24, port 51820, 5 peers** (corrected 2026-12-08; the earlier figures were wrong). A _different_ product on this shared VPS. Not Tech5G, and does not collide with `10.64.0.0/12`.
 - `wg1` — Tech5G, subnet `10.60.0.0/24`, listen port 51821, VPS endpoint
   `66.29.143.116`. 26 active peers in `wg_peers`.
 - Routers dial out to the VPS, so **no public IP is required at the site**. This
