@@ -58,6 +58,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (str_starts_with($k, 'ruhusa_')) return null;   // admin pekee
             return 'ptp_edit';
         };
+        /* Majina ya interface huingia kwenye amri za RouterOS, hivyo
+         * yanachujwa HAPA kwa kila kitendo kinachoyatumia. RouterOS
+         * yenyewe inakubali herufi, namba, nukta, mstari na kistari-chini
+         * pekee.
+         *
+         * ⚠️ AINA YA KURUDISHA SI `?string`. Ilikuwa, na hilo lilifanya
+         * ukaguzi usifanye kazi KABISA: PHP kwenye hali dhaifu hubadilisha
+         * `false` kuwa `""` ikiwa aina ni `?string`, hivyo `=== false`
+         * haikuwa kweli hata mara moja na jina lenye kosa lilihifadhiwa
+         * kama tungo tupu kimyakimya - amri ya `interface=` bila thamani.
+         */
+        $chuja_if = static fn ($v) => ptpChujaIface($v);
+
         $inahitaji = $ruhusa_ya_kitendo($kitendo);
 
         if ($kitendo !== '' && $inahitaji !== null
@@ -290,11 +303,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              * Kwa hiyo yanachujwa HAPA, siyo kukwepwa baadaye:
              * RouterOS yenyewe inakubali herufi, namba, nukta, mstari
              * na kistari-chini pekee. */
-            $chuja_if = function ($v): ?string {
-                $v = trim((string) $v);
-                if ($v === '') return null;
-                return preg_match('/^[A-Za-z0-9._-]{1,64}$/', $v) ? $v : false;
-            };
             $a_if = $chuja_if($_POST['a_interface'] ?? '');
             $b_if = $chuja_if($_POST['b_interface'] ?? '');
 
@@ -448,6 +456,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : ['type' => 'error',   'msg' => 'Hakuna queue iliyofutwa. ❌'];
         }
 
+        /* ── OSPF (Hatua ya 6) ── */
+        elseif ($kitendo === 'ospf_set') {
+            $nid   = (int) ($_POST['node_id'] ?? 0);
+            $washa = isset($_POST['imewashwa']);
+            $area  = trim((string) ($_POST['area'] ?? '')) ?: '0.0.0.0';
+            $r = ptpSetOspf($conn, $user_id, $nid, $washa, $area);
+            $toast = $r['ok']
+                ? ['type' => 'success', 'msg' => $washa
+                    ? 'OSPF imewashwa kwenye node hii. 🔀'
+                    : 'OSPF imezimwa kwenye node hii. ⏹️']
+                : ['type' => 'error', 'msg' => $r['kosa']];
+        }
+
+        /* ── Intaneti mbadala ya site (Hatua ya 6) ── */
+        elseif ($kitendo === 'internet_set') {
+            $nid   = (int) ($_POST['node_id'] ?? 0);
+            $gw    = trim((string) ($_POST['gateway'] ?? ''));
+            $ifc   = $chuja_if($_POST['interface'] ?? '');
+            $dist  = (int) ($_POST['distance'] ?? PTP_BACKUP_DISTANCE);
+            $uch   = trim((string) ($_POST['uchunguzi'] ?? ''));
+            $washa = isset($_POST['imewashwa']);
+            if ($ifc === false) {
+                $toast = ['type' => 'error', 'msg' =>
+                    'Jina la interface linakubali herufi, namba, . _ na - pekee. ⚠️'];
+            } else {
+                $r = ptpSetSiteInternet($conn, $user_id, $nid, $gw, $ifc,
+                                        $dist, $uch, $washa);
+                $toast = $r['ok']
+                    ? ['type' => 'success', 'msg' => 'Intaneti mbadala imehifadhiwa. 🛟']
+                    : ['type' => 'error',   'msg' => $r['kosa']];
+            }
+        }
+
+        elseif ($kitendo === 'internet_delete') {
+            $nid = (int) ($_POST['node_id'] ?? 0);
+            $toast = ptpDeleteSiteInternet($conn, $user_id, $nid)
+                ? ['type' => 'success', 'msg' => 'Intaneti mbadala imefutwa. 🗑️']
+                : ['type' => 'error',   'msg' => 'Hakuna kilichofutwa. ❌'];
+        }
+
         /* ── Ruhusa: ADMIN PEKEE ──
          * ptpWekaRuhusa() HAIKAGUI role kwa makusudi - ukaguzi uko
          * hapa, mahali pamoja, ili usipotee kwenye helper.
@@ -499,6 +547,10 @@ $mpango_rt = ptpRoutePlan($user_id, $conn);
 $queues    = ptpGetQueues($user_id, $conn);
 $kuzidisha = ptpOversubscription($user_id, $conn);
 $ruhusa_za_user = ptpRuhusaZote($conn, $user_id);
+$ospf      = ptpGetOspf($user_id, $conn);          // Hatua ya 6
+$mbadala   = ptpGetSiteInternet($user_id, $conn);
+$failover  = ptpFailoverPlan($user_id, $conn);
+$graph6    = $mpango_rt['graph'];   // ptpRoutePlan() imeijenga - tusiijenge mara mbili
 $queue_kwa_node = [];
 foreach ($queues as $q) $queue_kwa_node[(int) $q['node_id']] = $q;
 
@@ -1661,6 +1713,285 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
              border:1px solid var(--border2);border-radius:8px;padding:10px;
              font-size:.8rem;resize:vertical;"
       onclick="this.select()"><?= h(implode("\n", $rudisha_q)) ?></textarea>
+    <?php endif; ?>
+  </div>
+
+  <!-- ══════════ NJIA ZA ZIADA NA INTANETI MBADALA (Hatua ya 6) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-shuffle"></i> Njia za ziada na intaneti mbadala</h2>
+
+    <p class="empty" style="margin-bottom:14px;">
+      Hatua hii inajibu swali moja: <strong>link ya hub ikifa, site inakufa
+      au inaendelea?</strong> Majibu ni mawili — njia ya pili ya redio
+      (OSPF inaichagua yenyewe) au ISP wa hapo kama mbadala. Bila mojawapo,
+      site inakufa, na jedwali hili linasema hivyo wazi.
+    </p>
+
+    <div class="note" style="margin-bottom:16px;">
+      <strong>Mzunguko wa redio uliobridge ni hatari; uliorouted ni failover.</strong>
+      Hatua ya 4 ilikataa mzunguko <em>wowote</em> kwa sababu bridge mbili
+      zinazozunguka hutengeneza broadcast storm inayoua mtandao. Lakini link
+      zenye transit /30 na OSPF pande ZOTE MBILI hazibridge — zinarouted, na
+      hapo mzunguko ni njia ya pili halali. Kwa hiyo ukaguzi wa juu sasa
+      unauita <em>habari</em>, siyo kosa — <strong>lakini</strong> masharti
+      yote mawili yanahitajika: transit pekee, au OSPF upande mmoja pekee,
+      bado ni kosa kubwa.
+    </div>
+
+    <!-- ── Mpango wa failover ── -->
+    <h3 style="margin:0 0 8px;font-size:.95rem;color:var(--text-dim);">
+      Nini kinatokea link ya hub ikifa</h3>
+    <?php if (!$failover['ok']): ?>
+      <p class="empty"><?= h($failover['kosa']) ?></p>
+    <?php elseif (!$failover['safu']): ?>
+      <p class="empty">Hakuna node yenye njia bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Site</th><th>Jukumu</th><th>Lango la kawaida</th>
+          <th>Mbadala</th><th>Distance</th><th>Uchunguzi</th><th>Hali</th></tr>
+      <?php foreach ($failover['safu'] as $f): ?>
+      <tr>
+        <td><strong><?= h($f['node']['jina']) ?></strong></td>
+        <td><span class="pill p-<?= $f['node']['role'] === 'hub' ? 'up' : 'planned' ?>">
+          <?= h($f['node']['role']) ?></span></td>
+        <td class="mono"><?= h($f['hub_gw'] ?? '—') ?></td>
+        <td class="mono"><?= h($f['mbadala'] ?? '—') ?></td>
+        <td class="mono"><?= $f['distance'] !== null ? (int)$f['distance'] : '—' ?></td>
+        <td class="mono"><?= h($f['uchunguzi'] ?? '—') ?></td>
+        <td><span class="pill p-<?= $f['hatari'] ? 'down' : 'up' ?>">
+          <?= h($f['hali']) ?></span></td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <!-- ── OSPF kwa kila node ── -->
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">
+      OSPF kwa kila node</h3>
+    <p class="empty" style="margin-bottom:10px;">
+      Mtandao wenye mti mmoja <strong>hauhitaji OSPF</strong> — route tulivu
+      za Hatua ya 4 zinatosha na ni rahisi kuzifuatilia. Washa OSPF pale tu
+      kuna njia ya pili ya kweli. Kuiwasha hutenga mgmt /32 kama
+      <span class="mono">router-id</span>, kwa sababu OSPF haianzi bila hiyo.
+    </p>
+    <?php if (!$nodes): ?>
+      <p class="empty">Hakuna node bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Site</th><th>OSPF</th><th>Area</th><th>router-id</th>
+          <th>RouterOS</th><th></th></tr>
+      <?php foreach ($nodes as $n):
+            $nid = (int)$n['id'];
+            $o   = $ospf[$nid]   ?? null;
+            $gn  = $graph6['nodes'][$nid] ?? null; ?>
+      <tr>
+        <td><strong><?= h($n['site_jina']) ?></strong></td>
+        <td><?php if (!$o): ?><span class="pill p-planned">hakuna</span>
+            <?php elseif ((int)$o['imewashwa'] === 1): ?><span class="pill p-up">hai</span>
+            <?php else: ?><span class="pill p-degraded">imezimwa</span><?php endif; ?></td>
+        <td class="mono"><?= h($o['area'] ?? '—') ?></td>
+        <td class="mono"><?= h($gn['router_id'] ?? '—') ?></td>
+        <td class="mono"><?= h($gn['ros'] ?? 'haijulikani') ?></td>
+        <td style="text-align:right;">
+          <details style="display:inline-block;margin:0;">
+            <summary style="padding:0;"><?= $o ? 'Hariri' : 'Weka' ?></summary>
+            <form method="POST" style="margin-top:9px;text-align:left;min-width:260px;">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="ospf_set">
+              <input type="hidden" name="node_id" value="<?= $nid ?>">
+              <div class="grid">
+                <div><label>Area (mtindo wa IP)</label>
+                  <input name="area" class="mono" maxlength="15" required
+                         value="<?= h($o['area'] ?? '0.0.0.0') ?>"></div>
+                <div><label style="display:flex;align-items:center;gap:8px;margin-top:22px;">
+                  <input type="checkbox" name="imewashwa" style="width:auto;"
+                         <?= ($o && (int)$o['imewashwa'] === 1) ? 'checked' : '' ?>>
+                  Imewashwa</label></div>
+              </div>
+              <button class="btn btn-sm" type="submit">Hifadhi</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <!-- ── Intaneti mbadala ── -->
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">
+      Intaneti mbadala ya kila site</h3>
+    <p class="empty" style="margin-bottom:10px;">
+      <strong>Distance LAZIMA iwe kubwa kuliko <?= PTP_HUB_DISTANCE ?></strong>
+      (ya njia ya hub). Ikiwa ndogo au sawa, site ingeacha kutumia hub
+      <em>kabisa</em> — trafiki ya wateja ingetoka kwa ISP wa hapo kimyakimya
+      na bili ya hub ingebaki ikilipwa bure.
+      IP ya uchunguzi ni muhimu: bila yake <span class="mono">check-gateway=ping</span>
+      inapima lango la ISP pekee, hivyo ISP akiwa hai lakini intaneti imekufa,
+      failover <em>haitatokea</em>.
+    </p>
+    <?php if (!$nodes): ?>
+      <p class="empty">Hakuna node bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Site</th><th>Lango la ISP</th><th>Interface</th>
+          <th>Distance</th><th>Uchunguzi</th><th>Hali</th><th></th></tr>
+      <?php foreach ($nodes as $n):
+            $nid = (int)$n['id']; $mb = $mbadala[$nid] ?? null; ?>
+      <tr>
+        <td><strong><?= h($n['site_jina']) ?></strong></td>
+        <td class="mono"><?= h($mb['gateway'] ?? '—') ?></td>
+        <td class="mono"><?= h($mb['interface'] ?? '—') ?></td>
+        <td class="mono"><?= $mb ? (int)$mb['distance'] : '—' ?></td>
+        <td class="mono"><?= h($mb['uchunguzi'] ?? '—') ?></td>
+        <td><?php if (!$mb): ?><span class="pill p-planned">hakuna</span>
+            <?php elseif ((int)$mb['imewashwa'] === 1): ?><span class="pill p-up">hai</span>
+            <?php else: ?><span class="pill p-degraded">imezimwa</span><?php endif; ?></td>
+        <td style="text-align:right;">
+          <details style="display:inline-block;margin:0;">
+            <summary style="padding:0;"><?= $mb ? 'Hariri' : 'Weka' ?></summary>
+            <form method="POST" style="margin-top:9px;text-align:left;min-width:300px;">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="internet_set">
+              <input type="hidden" name="node_id" value="<?= $nid ?>">
+              <div class="grid">
+                <div><label>Lango la ISP (IPv4)</label>
+                  <input name="gateway" class="mono" required maxlength="45"
+                         placeholder="192.168.88.1"
+                         value="<?= h($mb['gateway'] ?? '') ?>"></div>
+                <div><label>Interface (si lazima)</label>
+                  <input name="interface" class="mono" maxlength="64"
+                         placeholder="ether2"
+                         value="<?= h($mb['interface'] ?? '') ?>"></div>
+                <div><label>Distance (&gt; <?= PTP_HUB_DISTANCE ?>)</label>
+                  <input name="distance" type="number" class="mono"
+                         min="<?= PTP_HUB_DISTANCE + 1 ?>" max="255" required
+                         value="<?= $mb ? (int)$mb['distance'] : PTP_BACKUP_DISTANCE ?>"></div>
+                <div><label>IP ya uchunguzi</label>
+                  <input name="uchunguzi" class="mono" maxlength="45"
+                         placeholder="8.8.8.8"
+                         value="<?= h($mb['uchunguzi'] ?? '') ?>"></div>
+                <div><label style="display:flex;align-items:center;gap:8px;margin-top:22px;">
+                  <input type="checkbox" name="imewashwa" style="width:auto;"
+                         <?= (!$mb || (int)$mb['imewashwa'] === 1) ? 'checked' : '' ?>>
+                  Imewashwa</label></div>
+              </div>
+              <button class="btn btn-sm" type="submit">Hifadhi</button>
+            </form>
+            <?php if ($mb): ?>
+            <form method="POST" style="margin-top:7px;text-align:left;"
+                  onsubmit="return confirm('Futa intaneti mbadala ya <?= h($n['site_jina']) ?>?');">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="internet_delete">
+              <input type="hidden" name="node_id" value="<?= $nid ?>">
+              <button class="btn btn-sm btn-red" type="submit">Futa</button>
+            </form>
+            <?php endif; ?>
+          </details>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <!-- ── Amri zilizotengenezwa, KWA KILA NODE ── -->
+    <?php
+    /* ⚠️ KWA KILA NODE PEKEE, siyo zote kwenye kisanduku kimoja.
+     * Amri za OSPF zina `router-id` ya node ile PEKEE. Zikiwa pamoja,
+     * mtu akikopi kisanduku kizima na kukipeleka kwenye router MOJA
+     * angeweka router-id tatu tofauti kwenye router hiyo moja, na OSPF
+     * ingechafuka. Hatua ya 4 ilifanya hivi vizuri; hapa tunafuata.
+     *
+     * Gharama = bandwidth ya marejeo / Mbps ya link, hivyo link ya 100
+     * ni 1 na ya 20 ni 5 - OSPF inachagua redio pana yenyewe. */
+    $sehemu_6 = [];      // node_id => ['jina','amri','rudisha','onyo']
+
+    foreach ($graph6['nodes'] as $nid6 => $gn) {
+        if (empty($gn['ospf'])) continue;
+        $link_zake = [];
+        foreach ($graph6['adj'][$nid6] ?? [] as $hatua) {
+            $l = $graph6['links'][$hatua['link']] ?? null;
+            if ($l === null) continue;
+            $link_zake[] = [
+                'jina'      => $l['jina'],
+                'cidr'      => $l['cidr'],
+                'interface' => ptpLinkIface($l, $nid6),
+                'cost'      => ptpOspfCost($l['expected_mbps'], $l['ospf_cost']),
+            ];
+        }
+        $c = ptpGenerateOspfConfig($gn, $link_zake, $gn['ros']);
+        $sehemu_6[$nid6] = ['jina' => $gn['jina'], 'amri' => $c['amri'],
+                            'rudisha' => $c['rudisha'], 'onyo' => $c['onyo']];
+    }
+
+    /* Intaneti mbadala: lango la hub linatoka kwenye mpango wa route,
+     * siyo kubahatisha - bila hilo route ya kawaida haitengenezwi na
+     * "mbadala" ingekuwa njia PEKEE. */
+    foreach ($mbadala as $nid6 => $mb) {
+        $hub_gw = null;
+        foreach ($mpango_rt['mipango'][$nid6]['routes'] ?? [] as $r)
+            if ($r['dst'] === '0.0.0.0/0') { $hub_gw = $r['gw']; break; }
+        $c = ptpGenerateBackupInternet($mb, $hub_gw);
+        if (!isset($sehemu_6[$nid6]))
+            $sehemu_6[$nid6] = ['jina' => $graph6['nodes'][$nid6]['jina']
+                                          ?? ('node #' . (int)$nid6),
+                                'amri' => [], 'rudisha' => [], 'onyo' => []];
+        $sehemu_6[$nid6]['amri']    = array_merge($sehemu_6[$nid6]['amri'], $c['amri']);
+        $sehemu_6[$nid6]['rudisha'] = array_merge($sehemu_6[$nid6]['rudisha'], $c['rudisha']);
+        $sehemu_6[$nid6]['onyo']    = array_merge($sehemu_6[$nid6]['onyo'], $c['onyo']);
+    }
+    ?>
+
+    <?php if ($sehemu_6): ?>
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">
+      Amri za RouterOS kwa kila node</h3>
+    <div class="note" style="margin-bottom:12px;">
+      Kisanduku kimoja = <strong>router MMOJA</strong>. Amri za OSPF zina
+      <span class="mono">router-id</span> ya node ile pekee, hivyo kukopi
+      sehemu mbili kwenye router moja kunaweka router-id mbili na kuchafua
+      OSPF. Mfumo <strong>hauziandiki</strong> - zinakopiwa kwa mkono kwenye
+      Winbox.
+    </div>
+    <?php foreach ($sehemu_6 as $nid6 => $sh): ?>
+    <details>
+      <summary>
+        <?= h($sh['jina']) ?>
+        <span style="color:var(--text-dim);font-weight:400;">
+          · amri <?= count($sh['amri']) ?>
+          <?php if ($sh['onyo']): ?>
+            <span class="pill p-degraded">onyo <?= count($sh['onyo']) ?></span>
+          <?php endif; ?>
+        </span>
+      </summary>
+
+      <?php foreach ($sh['onyo'] as $o): ?>
+        <div class="warn" style="margin-top:10px;"><?= h($o) ?></div>
+      <?php endforeach; ?>
+
+      <?php if ($sh['amri']): ?>
+      <p style="margin:14px 0 6px;font-size:.85rem;color:var(--text-dim);">
+        Amri za router hii:
+      </p>
+      <textarea readonly class="mono" rows="<?= min(12, count($sh['amri'])) ?>"
+        style="width:100%;background:rgba(0,0,0,.35);color:var(--text);
+               border:1px solid var(--border2);border-radius:8px;padding:10px;
+               font-size:.8rem;resize:vertical;"
+        onclick="this.select()"><?= h(implode("\n", $sh['amri'])) ?></textarea>
+
+      <p style="margin:12px 0 6px;font-size:.85rem;color:var(--text-dim);">
+        Amri za <strong>kurudisha</strong> (zinatafuta kwa comment
+        <span class="mono"><?= h(PTP_CONFIG_TAG) ?></span>, hivyo haziwezi kufuta
+        kazi uliyoiweka kwa mkono):
+      </p>
+      <textarea readonly class="mono" rows="<?= min(12, count($sh['rudisha'])) ?>"
+        style="width:100%;background:rgba(0,0,0,.35);color:var(--text-dim);
+               border:1px solid var(--border2);border-radius:8px;padding:10px;
+               font-size:.8rem;resize:vertical;"
+        onclick="this.select()"><?= h(implode("\n", $sh['rudisha'])) ?></textarea>
+      <?php else: ?>
+        <p class="empty" style="margin-top:10px;">Hakuna amri kwa node hii.</p>
+      <?php endif; ?>
+    </details>
+    <?php endforeach; ?>
     <?php endif; ?>
   </div>
 

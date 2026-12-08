@@ -82,6 +82,16 @@ foreach ([
                     link_id INT NOT NULL, cidr VARCHAR(45) NOT NULL,
                     a_address VARCHAR(45) NOT NULL, b_address VARCHAR(45) NOT NULL,
                     UNIQUE KEY uq_transit_link (link_id), UNIQUE KEY uq_transit_cidr (cidr))",
+ "ptp_ospf (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, node_id INT NOT NULL,
+            imewashwa TINYINT(1) NOT NULL DEFAULT 0, area VARCHAR(15) NOT NULL DEFAULT '0.0.0.0',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_ospf_node (node_id))",
+ "site_internet (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, node_id INT NOT NULL,
+                 gateway VARCHAR(45) NOT NULL, interface VARCHAR(64) NULL,
+                 distance TINYINT NOT NULL DEFAULT 20, uchunguzi VARCHAR(45) NULL,
+                 imewashwa TINYINT(1) NOT NULL DEFAULT 1,
+                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                 UNIQUE KEY uq_internet_node (node_id))",
  "network_events (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
                   link_id INT NULL, node_id INT NULL, severity VARCHAR(10) NOT NULL,
                   kind VARCHAR(40) NOT NULL, detail TEXT NOT NULL,
@@ -96,9 +106,15 @@ foreach (['a_interface' => 'a_node_id', 'b_interface' => 'b_node_id'] as $col =>
 }
 
 foreach (['ip_allocations','transit_networks','network_events','ptp_links',
-          'network_nodes','router_endpoints','wg_peers','sites','users','ip_pools'] as $t) {
+          'network_nodes','router_endpoints','wg_peers','sites','users','ip_pools',
+          'ptp_ospf','site_internet'] as $t) {
     $conn->query("DELETE FROM `$t`");
 }
+$r = $conn->query("SHOW COLUMNS FROM router_endpoints LIKE 'routeros_version'");
+if ($r->num_rows === 0)
+    $conn->query("ALTER TABLE router_endpoints ADD COLUMN routeros_version VARCHAR(32) NULL");
+$r = $conn->query("SHOW COLUMNS FROM ptp_links LIKE 'ospf_cost'");
+if ($r->num_rows === 0) $conn->query("ALTER TABLE ptp_links ADD COLUMN ospf_cost INT NULL");
 
 $conn->query("INSERT INTO users (id,username) VALUES (3,'mtandao')");
 $conn->query("INSERT INTO wg_peers (id,user_id,tunnel_ip) VALUES (1,3,'10.60.0.5')");
@@ -226,5 +242,150 @@ thibitisha(!$ina_b, 'HUB haina tena route ya LAN ya B (imeondolewa)');
 $bado = false;
 foreach ($p3['mipango'][3]['routes'] as $r) if ($r['dst'] === '0.0.0.0/0') $bado = true;
 thibitisha($bado, 'B bado ina default route (bado inafikika)');
+
+
+
+/* =====================================================================
+ * HATUA YA 6: USTAHIMILIVU
+ * ===================================================================*/
+
+kikundi('Ustahimilivu DB: router-id kutoka mgmt /32');
+
+$m1 = ptpAllocateNodeMgmt($conn, 3, 1);
+thibitisha($m1['ok'] === true, 'mgmt /32 imetengwa kwa HUB');
+thibitisha(str_ends_with($m1['cidr'], '/32'), 'ni /32, siyo subnet');
+$m2 = ptpAllocateNodeMgmt($conn, 3, 2);
+thibitisha($m2['cidr'] !== $m1['cidr'], 'node ya pili inapata anwani TOFAUTI');
+
+// router-id mbili zinazofanana huvunja OSPF KIMYAKIMYA - majirani
+// hawaunganiki na hakuna kosa linaloeleweka. uq_alloc_cidr ndiyo kinga.
+$m1b = ptpAllocateNodeMgmt($conn, 3, 1);
+thibitisha($m1b['cidr'] === $m1['cidr'], 'kutenga tena kunarudisha ileile (haivuji)');
+$rid = ptpRouterId($conn, 3, 1);
+thibitisha($rid === explode('/', $m1['cidr'])[0], 'router-id ni anwani bila /32');
+thibitisha(ptpRouterId($conn, 3, 4) === null, 'node isiyo na mgmt haina router-id');
+
+$zote = $conn->query("SELECT cidr FROM ip_allocations WHERE assigned_type='site_mgmt'
+                        AND released_at IS NULL")->fetch_all(MYSQLI_ASSOC);
+thibitisha(count($zote) === count(array_unique(array_column($zote, 'cidr'))),
+    'router-id ZOTE ni za kipekee');
+
+kikundi('Ustahimilivu DB: ptpSetOspf()');
+
+thibitisha(ptpSetOspf($conn, 3, 3, true, '0.0.0.0')['ok'] === true,
+    'OSPF imewashwa kwenye node isiyo na mgmt bado');
+thibitisha(ptpRouterId($conn, 3, 3) !== null,
+    'kuwasha OSPF kulitenga router-id kiotomatiki (OSPF haiwezi kuanza bila)');
+thibitisha(ptpSetOspf($conn, 3, 1, true, 'siyo-ip')['ok'] === false,
+    'area isiyo ya mtindo wa IP inakataliwa');
+thibitisha(ptpSetOspf($conn, 999, 1, true, '0.0.0.0')['ok'] === false,
+    'reseller mwingine hawezi kuwasha OSPF kwenye node yako');
+
+$o = ptpGetOspf(3, $conn);
+thibitisha(isset($o[3]) && (int)$o[3]['imewashwa'] === 1, 'hali imehifadhiwa');
+thibitisha(ptpSetOspf($conn, 3, 3, false, '0.0.0.0')['ok'], 'inaweza kuzimwa');
+$o = ptpGetOspf(3, $conn);
+thibitisha((int)$o[3]['imewashwa'] === 0, 'kuzima kumehifadhiwa');
+
+$g = ptpBuildGraph(3, $conn);
+thibitisha($g['nodes'][1]['router_id'] !== null, 'grafu inabeba router-id');
+thibitisha($g['nodes'][3]['ospf'] === false, 'grafu inabeba hali ya OSPF');
+
+kikundi('Ustahimilivu DB: intaneti mbadala - distance');
+
+// Distance ndogo au sawa na ya hub ingefanya site IACHE kutumia hub
+// kabisa: trafiki ingetoka kwa ISP wa hapo kimyakimya na bili ya hub
+// ingebaki ikilipwa bure.
+thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 1, '8.8.8.8', true)['ok'] === false,
+    'distance 1 (sawa na hub) inakataliwa');
+thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 0, null, true)['ok'] === false,
+    'distance 0 inakataliwa');
+thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 256, null, true)['ok'] === false,
+    'distance 256 inakataliwa');
+thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 20, '8.8.8.8', true)['ok'] === true,
+    'distance 20 inakubaliwa');
+
+thibitisha(ptpSetSiteInternet($conn, 3, 3, 'siyo-ip', null, 20, null, true)['ok'] === false,
+    'lango lisilo IP linakataliwa');
+thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', null, 20, 'siyo-ip', true)['ok'] === false,
+    'IP ya uchunguzi isiyo halali inakataliwa');
+thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'eth;reset', 20, null, true)['ok'] === false,
+    'interface yenye herufi hatari inakataliwa');
+thibitisha(ptpSetSiteInternet($conn, 999, 3, '192.168.50.1', null, 20, null, true)['ok'] === false,
+    'reseller mwingine hawezi kuweka ISP kwenye node yako');
+
+$si = ptpGetSiteInternet(3, $conn);
+thibitisha(isset($si[3]) && $si[3]['gateway'] === '192.168.50.1', 'imehifadhiwa');
+thibitisha(count(ptpGetSiteInternet(999, $conn)) === 0, 'haionekani kwa mwingine');
+
+kikundi('Ustahimilivu DB: mpango wa failover');
+
+$f = ptpFailoverPlan(3, $conn);
+thibitisha($f['ok'] === true, 'mpango wa failover umefanikiwa');
+$kwa_node = [];
+foreach ($f['safu'] as $x) $kwa_node[$x['node']['id']] = $x;
+
+thibitisha($kwa_node[1]['hali'] === 'Hub - lango lenyewe', 'HUB imetambuliwa');
+thibitisha($kwa_node[1]['hatari'] === false, 'HUB si hatari');
+
+thibitisha($kwa_node[3]['mbadala'] === '192.168.50.1', 'B ina ISP mbadala');
+thibitisha($kwa_node[3]['hali'] === 'Inahamia ISP wa hapo', 'B itahamia');
+thibitisha($kwa_node[3]['hatari'] === false, 'B si hatari tena');
+thibitisha($kwa_node[3]['hub_gw'] !== null, 'B bado ina njia ya hub');
+
+// Hili ndilo jibu muhimu: site zisizo na mbadala wala OSPF ZINAKUFA
+thibitisha($kwa_node[2]['hatari'] === true, 'A haina mbadala -> HATARI');
+thibitisha($kwa_node[2]['hali'] === 'HAKUNA mbadala - site inakufa',
+    'hali inaeleza kwa uwazi');
+thibitisha($kwa_node[4]['hatari'] === true, 'C haina mbadala -> HATARI');
+
+$hatarini = array_filter($f['safu'], fn($x) => $x['hatari']);
+thibitisha(count($hatarini) === 2, 'site 2 ziko hatarini');
+
+/* OSPF PEKEE HAITOSHI.
+ *
+ * Node 2 ina njia MOJA tu kwenda hub (link 1). Link ile ikifa, site
+ * inakufa - OSPF haina njia nyingine ya kuchagua. Ripoti ya kwanza
+ * ilisema "siyo hatari" hapa kwa sababu iliangalia tu kama OSPF
+ * imewashwa, na hilo lilikuwa linamdanganya reseller: ungeona kijani
+ * kwenye site ambayo kwa kweli inakufa link ikikatika. */
+ptpSetOspf($conn, 3, 2, true, '0.0.0.0');
+$f2 = ptpFailoverPlan(3, $conn);
+$kwa2 = []; foreach ($f2['safu'] as $x) $kwa2[$x['node']['id']] = $x;
+thibitisha($kwa2[2]['njia_ya_pili'] === false, 'hakuna njia ya pili kweli');
+thibitisha($kwa2[2]['hatari'] === true, 'OSPF bila njia ya pili BADO ni hatari');
+thibitisha(str_contains($kwa2[2]['hali'], 'hakuna njia ya pili'),
+    'hali inasema wazi kwamba OSPF pekee haitoshi');
+
+/* Sasa njia ya pili HALISI: hub <-> B, ikiunganishwa na B <-> A
+ * iliyokuwepo. Link ya hub->A ikifa, A bado inafikika kupitia B. */
+$conn->query("INSERT INTO ptp_links (id,user_id,jina,a_node_id,a_interface,b_node_id,b_interface)
+              VALUES (5,3,'HUB-B',1,'wlan3',3,'wlan3')");
+$conn->query("INSERT INTO transit_networks (user_id,link_id,cidr,a_address,b_address)
+              VALUES (3,5,'10.64.1.12/30','10.64.1.13/30','10.64.1.14/30')");
+ptpSetOspf($conn, 3, 1, true, '0.0.0.0');
+ptpSetOspf($conn, 3, 3, true, '0.0.0.0');
+$f3 = ptpFailoverPlan(3, $conn);
+$kwa3 = []; foreach ($f3['safu'] as $x) $kwa3[$x['node']['id']] = $x;
+thibitisha($f3['ok'] === true, 'mzunguko uliorutiwa HAUZUII mpango');
+thibitisha($kwa3[2]['njia_ya_pili'] === true, 'sasa kuna njia ya pili halisi');
+thibitisha($kwa3[2]['hatari'] === false, 'njia ya pili + OSPF = salama');
+thibitisha($kwa3[2]['hali'] === 'OSPF itahamia njia ya pili',
+    'hali haisemi tena "ikiwepo" - inajua');
+
+/* Kuzima OSPF kwenye node ya katikati: njia ipo KIMWILI lakini hakuna
+ * kinachoitumia, na mzunguko unarudi kuwa loop ya bridge - kosa kubwa.
+ * Hivyo mpango wenyewe unakataa, hausemi "salama". */
+ptpSetOspf($conn, 3, 3, false, '0.0.0.0');
+$f4 = ptpFailoverPlan(3, $conn);
+thibitisha($f4['ok'] === false,
+    'mzunguko bila OSPF pande zote ni kosa kubwa, mpango unakataa');
+thibitisha($f4['safu'] === [], 'na haurudishi safu za kudanganya');
+
+// Rudisha topolojia kwa majaribio yanayofuata
+$conn->query("DELETE FROM transit_networks WHERE link_id=5");
+$conn->query("DELETE FROM ptp_links WHERE id=5");
+ptpSetOspf($conn, 3, 3, true, '0.0.0.0');
+thibitisha(str_contains($kwa2[2]['hali'], 'OSPF'), 'hali inataja OSPF');
 
 $conn->close();

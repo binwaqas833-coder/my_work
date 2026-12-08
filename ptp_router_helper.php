@@ -183,6 +183,7 @@ function ptpGetNodes(int $user_id, $conn): array
                 s.jina  AS site_jina,
                 e.jina  AS endpoint_jina,
                 e.mgmt_ip,
+                e.routeros_version,
                 w.tunnel_ip,
                 via_s.jina AS via_jina
            FROM network_nodes n
@@ -1335,11 +1336,39 @@ function ptpBuildGraph(int $user_id, $conn): array
             'role'        => $n['node_role'],
             'endpoint_id' => $n['endpoint_id'] !== null ? (int) $n['endpoint_id'] : null,
             'mgmt_ip'     => $n['mgmt_ip'],
+            'ros'         => $n['routeros_version'] ?? null,
             'tunnel_ip'   => $n['tunnel_ip'],
             'lan'         => null,
             'vlan'        => null,
+            'ospf'        => false,      // Hatua ya 6
+            'area'        => null,
+            'router_id'   => null,
         ];
     }
+
+    // OSPF kwa kila node (Hatua ya 6) - inahitajika na ukaguzi wa mzunguko
+    $q = $conn->prepare('SELECT node_id, imewashwa, area FROM ptp_ospf WHERE user_id = ?');
+    $q->bind_param('i', $user_id);
+    $q->execute();
+    foreach ($q->get_result()->fetch_all(MYSQLI_ASSOC) as $o) {
+        $id = (int) $o['node_id'];
+        if (!isset($nodes[$id])) continue;
+        $nodes[$id]['ospf'] = ((int) $o['imewashwa']) === 1;
+        $nodes[$id]['area'] = $o['area'];
+    }
+    $q->close();
+
+    // router-id = anwani ya mgmt /32 iliyotengwa
+    $q = $conn->prepare("SELECT assigned_id, cidr FROM ip_allocations
+                          WHERE user_id = ? AND assigned_type = 'site_mgmt'
+                            AND released_at IS NULL");
+    $q->bind_param('i', $user_id);
+    $q->execute();
+    foreach ($q->get_result()->fetch_all(MYSQLI_ASSOC) as $a) {
+        $id = (int) $a['assigned_id'];
+        if (isset($nodes[$id])) $nodes[$id]['router_id'] = explode('/', $a['cidr'])[0];
+    }
+    $q->close();
 
     // LAN za site kutoka IPAM
     $q = $conn->prepare("SELECT assigned_id, cidr FROM ip_allocations
@@ -1384,6 +1413,8 @@ function ptpBuildGraph(int $user_id, $conn): array
             'status'  => $l['status'],
             // Uwezo wa link - unahitajika na ukaguzi wa kuzidisha (Hatua ya 5).
             'expected_mbps' => $l['expected_mbps'] !== null ? (int) $l['expected_mbps'] : null,
+            'ospf_cost'     => isset($l['ospf_cost']) && $l['ospf_cost'] !== null
+                               ? (int) $l['ospf_cost'] : null,
             'cidr'    => $t['cidr']      ?? null,
             'a_addr'  => $t['a_address'] ?? null,
             'b_addr'  => $t['b_address'] ?? null,
@@ -1472,12 +1503,34 @@ function ptpValidateTopology(array $g): array
         if (!isset($mzazi[$l['a']]) || !isset($mzazi[$l['b']])) continue;
         $ra = $tafuta($l['a']); $rb = $tafuta($l['b']);
         if ($ra === $rb) {
-            $ongeza('critical', 'mzunguko', sprintf(
-                'MZUNGUKO: link "%s" inafunga njia iliyokwishakuwepo kati ya "%s" na "%s". '
-              . 'Kwenye mtandao wa wireless uliobridge huu ni broadcast storm - '
-              . 'mtandao MZIMA unakufa, siyo link hii pekee.',
-                $l['jina'], $g['nodes'][$l['a']]['jina'] ?? '?',
-                $g['nodes'][$l['b']]['jina'] ?? '?'));
+            /* Njia ya ziada SIYO lazima iwe janga (Hatua ya 6).
+             * Mzunguko wa L2 (bridge) ni broadcast storm. Lakini link
+             * zenye /30 zao ni L3 - hakuna flooding - na OSPF ndiyo
+             * inayochagua njia. Hiyo ndiyo failover. Kwa hiyo tunakagua
+             * SHARTI MBILI kabla ya kupiga kelele. */
+            $ina_transit = $l['cidr'] !== null;
+            $ospf_a = !empty($g['nodes'][$l['a']]['ospf']);
+            $ospf_b = !empty($g['nodes'][$l['b']]['ospf']);
+
+            if ($ina_transit && $ospf_a && $ospf_b) {
+                $ongeza('info', 'njia_ya_ziada', sprintf(
+                    'Njia ya ziada: link "%s" inatengeneza njia nyingine kati ya "%s" '
+                  . 'na "%s". Hii SIYO loop ya bridge - link ina /30 yake na pande '
+                  . 'zote mbili zina OSPF, hivyo ni failover.',
+                    $l['jina'], $g['nodes'][$l['a']]['jina'] ?? '?',
+                    $g['nodes'][$l['b']]['jina'] ?? '?'));
+            } else {
+                $sababu = [];
+                if (!$ina_transit) $sababu[] = 'haina transit /30';
+                if (!$ospf_a || !$ospf_b) $sababu[] = 'OSPF haijawashwa pande zote';
+                $ongeza('critical', 'mzunguko', sprintf(
+                    'MZUNGUKO: link "%s" inafunga njia iliyokwishakuwepo kati ya "%s" na "%s" '
+                  . '(%s). Kwenye mtandao wa wireless uliobridge huu ni broadcast storm - '
+                  . 'mtandao MZIMA unakufa, siyo link hii pekee. Ili iwe failover badala ya '
+                  . 'janga: tenga /30 na washa OSPF pande zote mbili.',
+                    $l['jina'], $g['nodes'][$l['a']]['jina'] ?? '?',
+                    $g['nodes'][$l['b']]['jina'] ?? '?', implode(', ', $sababu)));
+            }
         } else {
             $mzazi[$ra] = $rb;
         }
@@ -1631,6 +1684,10 @@ function ptpRoutePlan(int $user_id, $conn): array
             'node'   => $g['nodes'][$id],
             'routes' => $route,
             'anwani' => ptpNodeAddresses($g, $id, $mzazi, $mzaziLink, $watoto),
+            // Link inayoelekea hub. Hatua ya 6 inaiua kwenye jaribio ili
+            // kujua kama kweli kuna njia ya pili, badala ya kudhani.
+            'mzazi'      => $mzazi[$id]     ?? null,
+            'mzazi_link' => $mzaziLink[$id] ?? null,
         ];
     }
 
@@ -1966,4 +2023,448 @@ function ptpGenerateQueueConfig(array $queue, ?string $lan_cidr): array
                         PTP_CONFIG_TAG, $jina)];
 
     return ['amri' => $amri, 'rudisha' => $rudisha, 'onyo' => []];
+}
+
+// =====================================================================
+// HATUA YA 6: USTAHIMILIVU (OSPF, failover, intaneti mbadala)
+// ---------------------------------------------------------------------
+// §6-B: "local backup second, since it needs route preference and
+// health-triggered failover; OSPF only if the topology stops being a
+// tree."
+//
+// Kwa hiyo OSPF SIYO kitu cha kuwasha kila mahali. Kwenye MTI haina
+// manufaa: hakuna njia mbadala ya kuhamia, na static routes za Hatua
+// ya 4 zinatosha na ni rahisi kufuatilia. OSPF inakuwa na maana PALE
+// TU kuna njia ya ziada.
+//
+// NJIA YA ZIADA ILIYO-ROUTED SIYO "LOOP".
+// Hatua ya 4 inakataa kila mzunguko kwa sababu mzunguko wa L2
+// (bridge) ni broadcast storm. Lakini link zenye /30 zao ni L3:
+// hakuna flooding, na OSPF ndiyo inayochagua njia. Ndiyo failover
+// yenyewe. Sheria sasa:
+//   mzunguko + link zote zina /30 + pande zote zina OSPF  -> SAWA
+//   vinginevyo                                            -> CRITICAL
+// =====================================================================
+
+const PTP_OSPF_REF_MBPS   = 100;   // RouterOS reference bandwidth
+const PTP_HUB_DISTANCE    = 1;     // njia ya kawaida (kupitia hub)
+const PTP_BACKUP_DISTANCE = 20;    // intaneti ya hapo - ya dharura pekee
+
+/**
+ * Hutenga /32 ya kusimamia node, kutoka /24 ya kwanza ya /22 ya hub.
+ *
+ * Hii ndiyo router-id ya OSPF. Router-id HAIHIFADHIWI kwenye jedwali
+ * lake: inatoka hapa pekee. Kuihifadhi mara mbili kungeruhusu
+ * zikatofautiana, na router-id mbili zinazofanana huvunja OSPF
+ * kimyakimya - majirani hawaunganiki na hakuna kosa linaloeleweka.
+ * uq_alloc_cidr ndiyo inayohakikisha ukipekee.
+ */
+function ptpAllocateNodeMgmt($conn, int $user_id, int $node_id): array
+{
+    if (!ptpOwns('network_nodes', $node_id, $user_id, $conn))
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Node hii si yako.'];
+
+    $ipo = ptpAnwaniIliyopo($conn, $user_id, 'site_mgmt', $node_id);
+    if ($ipo !== null)
+        return ['ok' => true, 'cidr' => $ipo['cidr'], 'kosa' => null, 'ilikuwepo' => true];
+
+    $octet = ptpHubOctet($conn, $node_id, $user_id);
+    if ($octet === null)
+        return ['ok' => false, 'cidr' => null,
+                'kosa' => 'Hakuna hub yenye tunnel inayoifikia node hii.'];
+
+    $pool = ptpPoolId($conn, 'node_mgmt');
+    if ($pool === null)
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Pool ya mgmt haipo.'];
+
+    $watahiniwa = [];
+    for ($i = 1; $i <= 254; $i++) $watahiniwa[$i] = ptpNodeMgmtIp($octet, $i);
+
+    $r = ptpTengaCidr($conn, $watahiniwa, $pool, $user_id, 'site_mgmt', $node_id);
+    if ($r === null)
+        return ['ok' => false, 'cidr' => null, 'kosa' => 'Nafasi za mgmt (254) zimeisha.'];
+
+    ptpLogEvent($conn, $user_id, 'ipam_alloc', sprintf(
+        'Mgmt %s imetengwa kwa node #%d (router-id ya OSPF)', $r['cidr'], $node_id),
+        $node_id, null, 'info');
+    return ['ok' => true, 'cidr' => $r['cidr'], 'kosa' => null];
+}
+
+/** router-id = anwani ya mgmt bila /32. null kama haijatengwa. */
+function ptpRouterId($conn, int $user_id, int $node_id): ?string
+{
+    $a = ptpAnwaniIliyopo($conn, $user_id, 'site_mgmt', $node_id);
+    return $a ? explode('/', $a['cidr'])[0] : null;
+}
+
+/**
+ * Gharama ya OSPF kutoka kasi ya link, kama RouterOS: ref / bandwidth.
+ * Link ya haraka inapata gharama NDOGO, hivyo OSPF inaichagua.
+ */
+/**
+ * Huchuja jina la interface ya RouterOS.
+ *
+ * Majina haya huingia kwenye amri za RouterOS, hivyo hayawezi kuwa
+ * kitu chochote. RouterOS yenyewe inakubali herufi, namba, nukta,
+ * mstari na kistari-chini pekee.
+ *
+ * ⚠️ AINA YA KURUDISHA SI `?string` KWA MAKUSUDI. Ukaguzi huu uliishi
+ * kwenye ptp_topology.php na ulikuwa `?string`, na hiyo ilifanya
+ * usifanye kazi KABISA: PHP kwenye hali dhaifu hubadilisha `false`
+ * kuwa `""` ikiwa aina ni `?string`, hivyo tawi la `=== false`
+ * halikufikiwa hata mara moja na jina lenye kosa lilihifadhiwa kama
+ * tungo tupu kimyakimya — kisha amri ya `interface=` ilitoka bila
+ * thamani. Jaribio liko kwenye tests/test_ptp_resilience.php.
+ *
+ * null = hakuna jina (ni halali); false = jina lenye kosa.
+ */
+function ptpChujaIface($v): string|false|null
+{
+    $v = trim((string) $v);
+    if ($v === '') return null;
+    return preg_match('/^[A-Za-z0-9._-]{1,64}$/', $v) ? $v : false;
+}
+
+function ptpOspfCost(?int $mbps, ?int $iliyowekwa = null): int
+{
+    if ($iliyowekwa !== null && $iliyowekwa >= 1) return $iliyowekwa;
+    if ($mbps === null || $mbps < 1) return 10;        // haijulikani - wastani
+    return max(1, (int) round(PTP_OSPF_REF_MBPS / $mbps));
+}
+
+/** Mipangilio ya OSPF ya node zote za reseller. */
+function ptpGetOspf(int $user_id, $conn): array
+{
+    $stmt = $conn->prepare('SELECT node_id, imewashwa, area FROM ptp_ospf WHERE user_id = ?');
+    $stmt->bind_param('i', $user_id);
+    $stmt->execute();
+    $out = [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r)
+        $out[(int) $r['node_id']] = $r;
+    $stmt->close();
+    return $out;
+}
+
+/** Huwasha au kuzima OSPF kwenye node. */
+function ptpSetOspf($conn, int $user_id, int $node_id, bool $washa, string $area): array
+{
+    if (!ptpOwns('network_nodes', $node_id, $user_id, $conn))
+        return ['ok' => false, 'kosa' => 'Node hii si yako.'];
+    if (!filter_var($area, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))
+        return ['ok' => false, 'kosa' => 'Area ya OSPF ni namba ya mtindo wa IP, mfano 0.0.0.0.'];
+
+    // OSPF bila router-id haiwezi kuanza - tenga mgmt /32 sasa.
+    if ($washa && ptpRouterId($conn, $user_id, $node_id) === null) {
+        $m = ptpAllocateNodeMgmt($conn, $user_id, $node_id);
+        if (!$m['ok'])
+            return ['ok' => false, 'kosa' => 'router-id haiwezi kutengwa: ' . $m['kosa']];
+    }
+
+    $w = $washa ? 1 : 0;
+    $stmt = $conn->prepare('INSERT INTO ptp_ospf (user_id, node_id, imewashwa, area)
+                            VALUES (?, ?, ?, ?)
+                            ON DUPLICATE KEY UPDATE imewashwa = VALUES(imewashwa),
+                                                    area = VALUES(area)');
+    $stmt->bind_param('iiis', $user_id, $node_id, $w, $area);
+    $stmt->execute();
+    $stmt->close();
+
+    ptpLogEvent($conn, $user_id, 'ospf', sprintf('OSPF %s kwenye node #%d (area %s)',
+        $washa ? 'imewashwa' : 'imezimwa', $node_id, $area), $node_id, null, 'info');
+    return ['ok' => true, 'kosa' => null];
+}
+
+/** Intaneti mbadala ya site zote. */
+function ptpGetSiteInternet(int $user_id, $conn): array
+{
+    $stmt = $conn->prepare('SELECT * FROM site_internet WHERE user_id = ?');
+    $stmt->bind_param('i', $user_id);
+    $stmt->execute();
+    $out = [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r)
+        $out[(int) $r['node_id']] = $r;
+    $stmt->close();
+    return $out;
+}
+
+/**
+ * Huhifadhi intaneti mbadala ya site.
+ *
+ * distance LAZIMA iwe kubwa kuliko ya njia ya hub. Ikiwa ndogo au
+ * sawa, site ingeacha kutumia hub KABISA - trafiki ya wateja
+ * ingetoka kwenye ISP wa hapo kimyakimya, na bili ya hub ingebaki
+ * ikilipwa bure.
+ */
+function ptpSetSiteInternet($conn, int $user_id, int $node_id, string $gw,
+                            ?string $iface, int $distance, ?string $uchunguzi,
+                            bool $washa): array
+{
+    if (!ptpOwns('network_nodes', $node_id, $user_id, $conn))
+        return ['ok' => false, 'kosa' => 'Node hii si yako.'];
+    if (!filter_var($gw, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))
+        return ['ok' => false, 'kosa' => 'Lango la ISP si anwani halali ya IPv4.'];
+    if ($uchunguzi !== null && $uchunguzi !== ''
+        && !filter_var($uchunguzi, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))
+        return ['ok' => false, 'kosa' => 'IP ya uchunguzi si halali.'];
+    if ($distance <= PTP_HUB_DISTANCE || $distance > 255)
+        return ['ok' => false, 'kosa' => sprintf(
+            'Distance lazima iwe kubwa kuliko %d (njia ya hub) na isizidi 255. '
+          . 'Ikiwa ndogo, site ingeacha kutumia hub kabisa.', PTP_HUB_DISTANCE)];
+    $iface = ptpChujaIface($iface);
+    if ($iface === false)
+        return ['ok' => false, 'kosa' => 'Jina la interface halikubaliki.'];
+
+    $uchunguzi = ($uchunguzi === '') ? null : $uchunguzi;
+    $w = $washa ? 1 : 0;
+    $stmt = $conn->prepare('INSERT INTO site_internet
+            (user_id, node_id, gateway, interface, distance, uchunguzi, imewashwa)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE gateway = VALUES(gateway), interface = VALUES(interface),
+                                    distance = VALUES(distance), uchunguzi = VALUES(uchunguzi),
+                                    imewashwa = VALUES(imewashwa)');
+    $stmt->bind_param('iissisi', $user_id, $node_id, $gw, $iface, $distance, $uchunguzi, $w);
+    $stmt->execute();
+    $stmt->close();
+
+    ptpLogEvent($conn, $user_id, 'intaneti_mbadala', sprintf(
+        'Intaneti mbadala ya node #%d: %s distance %d, %s',
+        $node_id, $gw, $distance, $washa ? 'imewashwa' : 'imezimwa'),
+        $node_id, null, 'info');
+    return ['ok' => true, 'kosa' => null];
+}
+
+/** Hufuta intaneti mbadala. */
+function ptpDeleteSiteInternet($conn, int $user_id, int $node_id): bool
+{
+    $stmt = $conn->prepare('DELETE FROM site_internet WHERE node_id = ? AND user_id = ?');
+    $stmt->bind_param('ii', $node_id, $user_id);
+    $stmt->execute();
+    $n = $stmt->affected_rows;
+    $stmt->close();
+    return $n > 0;
+}
+
+/**
+ * Amri za OSPF kwa node moja.
+ *
+ * ⚠️ SINTAKSIA INATOFAUTIANA KATI YA RouterOS 6 NA 7, na siyo kidogo:
+ * v7 iliandika upya `/routing ospf` nzima. Amri za v6 zinakataliwa na
+ * v7 na kinyume chake. Hatari ya "RouterOS version drift" iko kwenye
+ * jedwali la hatari la ripoti, na matoleo yaliyopo kwenye router 15 za
+ * production HAYAJULIKANI (swali la wazi #3).
+ *
+ * Kwa hiyo: toleo likijulikana, tunatoa sintaksia yake. Lisipojulikana,
+ * tunatoa ya v7 NA ONYO LA WAZI - siyo kukisia kimyakimya.
+ *
+ * $toleo: tungo ya `/system/resource` version, mf. "7.14.3" au "6.49.7"
+ */
+function ptpGenerateOspfConfig(array $node, array $link_zake, ?string $toleo): array
+{
+    $amri = []; $rudisha = []; $onyo = [];
+
+    if (empty($node['ospf']))
+        return ['amri' => [], 'rudisha' => [], 'onyo' => ['OSPF haijawashwa kwenye node hii.']];
+    if (empty($node['router_id']))
+        return ['amri' => [], 'rudisha' => [], 'onyo' => [
+            'Hakuna router-id (mgmt /32 haijatengwa). OSPF haiwezi kuanza bila router-id.']];
+
+    $kuu = null;
+    if ($toleo !== null && preg_match('/^(\d+)\./', $toleo, $m)) $kuu = (int) $m[1];
+    if ($kuu === null) {
+        $onyo[] = 'Toleo la RouterOS halijulikani (router haijasomwa bado). '
+                . 'Amri zilizo hapa chini ni za RouterOS 7. Kwenye RouterOS 6 '
+                . 'ZITAKATALIWA - thibitisha toleo kabla ya kuziendesha.';
+        $kuu = 7;
+    } elseif ($kuu < 6) {
+        $onyo[] = 'RouterOS ' . $toleo . ' ni ya zamani mno kuliko inavyoungwa mkono hapa.';
+        $kuu = 6;
+    }
+
+    $rid  = $node['router_id'];
+    $area = $node['area'] ?: '0.0.0.0';
+    $tag  = PTP_CONFIG_TAG;
+
+    if ($kuu >= 7) {
+        // RouterOS 7: instance + area + interface-template
+        $amri[] = sprintf('/routing/ospf/instance/add name=%s router-id=%s comment="%s"',
+                          $tag, $rid, $tag);
+        $amri[] = sprintf('/routing/ospf/area/add name=%s-area area-id=%s instance=%s comment="%s"',
+                          $tag, $area, $tag, $tag);
+        foreach ($link_zake as $lz) {
+            if ($lz['cidr'] === null) {
+                $onyo[] = sprintf('Link "%s" haina transit /30, hivyo haiwezi kuingia OSPF.',
+                                  $lz['jina']);
+                continue;
+            }
+            $amri[] = sprintf(
+                '/routing/ospf/interface-template/add network=%s area=%s-area cost=%d comment="%s"',
+                $lz['cidr'], $tag, $lz['cost'], $tag);
+        }
+        $rudisha[] = sprintf('/routing/ospf/interface-template/remove [find comment="%s"]', $tag);
+        $rudisha[] = sprintf('/routing/ospf/area/remove [find comment="%s"]', $tag);
+        $rudisha[] = sprintf('/routing/ospf/instance/remove [find comment="%s"]', $tag);
+    } else {
+        // RouterOS 6: instance + network + interface
+        $amri[] = sprintf('/routing ospf instance set [find name=default] router-id=%s', $rid);
+        $foreach_done = false;
+        foreach ($link_zake as $lz) {
+            if ($lz['cidr'] === null) {
+                $onyo[] = sprintf('Link "%s" haina transit /30, hivyo haiwezi kuingia OSPF.',
+                                  $lz['jina']);
+                continue;
+            }
+            $amri[] = sprintf('/routing ospf network add network=%s area=backbone comment="%s"',
+                              $lz['cidr'], $tag);
+            if ($lz['interface'] !== null)
+                $amri[] = sprintf('/routing ospf interface add interface=%s cost=%d comment="%s"',
+                                  $lz['interface'], $lz['cost'], $tag);
+            else
+                $onyo[] = sprintf('Link "%s" haina interface, hivyo gharama ya OSPF '
+                                . 'haiwezi kuwekwa kwenye RouterOS 6.', $lz['jina']);
+            $foreach_done = true;
+        }
+        if (!$foreach_done) $onyo[] = 'Hakuna link iliyo tayari kwa OSPF kwenye node hii.';
+        $rudisha[] = sprintf('/routing ospf interface remove [find comment="%s"]', $tag);
+        $rudisha[] = sprintf('/routing ospf network remove [find comment="%s"]', $tag);
+    }
+
+    return ['amri' => $amri, 'rudisha' => $rudisha, 'onyo' => $onyo, 'toleo' => $kuu];
+}
+
+/**
+ * Amri za intaneti mbadala ya site.
+ *
+ * Route mbili zenye distance tofauti ndizo failover yenyewe: RouterOS
+ * inatumia distance ndogo, na ikishindikana inahamia kubwa. `check-gateway=ping`
+ * ndiyo inayofanya ihamie HARAKA badala ya kusubiri route iondolewe.
+ */
+function ptpGenerateBackupInternet(array $mtandao, ?string $gw_ya_hub): array
+{
+    $amri = []; $rudisha = []; $onyo = [];
+    $tag = PTP_CONFIG_TAG;
+
+    if ((int) $mtandao['imewashwa'] !== 1)
+        return ['amri' => [], 'rudisha' => [], 'onyo' => ['Intaneti mbadala imezimwa.']];
+
+    $distance = (int) $mtandao['distance'];
+    if ($gw_ya_hub !== null) {
+        $amri[] = sprintf(
+            '/ip route add dst-address=0.0.0.0/0 gateway=%s distance=%d check-gateway=ping comment="%s"',
+            $gw_ya_hub, PTP_HUB_DISTANCE, $tag);
+    } else {
+        $onyo[] = 'Hakuna njia ya hub kwa site hii, hivyo route ya kawaida haikutengenezwa. '
+                . 'Intaneti mbadala ingekuwa njia PEKEE - siyo mbadala.';
+    }
+
+    $amri[] = sprintf(
+        '/ip route add dst-address=0.0.0.0/0 gateway=%s distance=%d check-gateway=ping comment="%s"',
+        $mtandao['gateway'], $distance, $tag);
+
+    if (!empty($mtandao['uchunguzi'])) {
+        $amri[] = sprintf(
+            '/ip route add dst-address=%s/32 gateway=%s scope=10 comment="%s"',
+            $mtandao['uchunguzi'], $mtandao['gateway'], $tag);
+        $rudisha[] = sprintf('/ip route remove [find comment="%s" and dst-address=%s/32]',
+                             $tag, $mtandao['uchunguzi']);
+    } else {
+        $onyo[] = 'Hakuna IP ya uchunguzi. check-gateway=ping itapima lango la ISP pekee, '
+                . 'hivyo ISP akiwa hai lakini intaneti imekufa, failover haitatokea.';
+    }
+
+    $rudisha[] = sprintf('/ip route remove [find comment="%s" and dst-address=0.0.0.0/0]', $tag);
+    return ['amri' => $amri, 'rudisha' => array_reverse($rudisha), 'onyo' => $onyo];
+}
+
+/**
+ * Je, node hii ingefikika kutoka hub ikiwa link yake ya juu imekufa?
+ *
+ * SIYO swali la "OSPF imewashwa?". OSPF iliyowashwa kwenye node
+ * isiyo na njia ya pili haitoi chochote - site bado inakufa. Hapa
+ * tunauondoa link wa juu kwenye grafu na kuangalia kama bado kuna
+ * njia kutoka hub yoyote.
+ *
+ * Masharti ya link kutumika ni YALE YALE ya ptpValidateTopology():
+ * transit /30 ipo NA OSPF pande zote mbili. Hivyo ripoti hii na
+ * ukaguzi wa topology haviwezi kupingana.
+ */
+function ptpInaNjiaYaPili(array $g, int $node_id, ?int $link_uliokufa): bool
+{
+    if ($link_uliokufa === null) return false;
+
+    $hubs = array_keys(array_filter($g['nodes'], fn($n) => $n['role'] === 'hub'));
+    if (!$hubs) return false;
+
+    $zimeonwa = []; $foleni = [];
+    foreach ($hubs as $hb) { $zimeonwa[$hb] = true; $foleni[] = $hb; }
+
+    while ($foleni) {
+        $sasa = array_shift($foleni);
+        if ($sasa === $node_id) return true;
+        foreach ($g['adj'][$sasa] ?? [] as $hatua) {
+            if ($hatua['link'] === $link_uliokufa) continue;   // imekufa
+            $l = $g['links'][$hatua['link']] ?? null;
+            if ($l === null || $l['cidr'] === null) continue;  // haina transit
+            if (empty($g['nodes'][$l['a']]['ospf'])
+                || empty($g['nodes'][$l['b']]['ospf'])) continue;
+            $j = $hatua['jirani'];
+            if (isset($zimeonwa[$j])) continue;
+            $zimeonwa[$j] = true;
+            $foleni[] = $j;
+        }
+    }
+    return false;
+}
+
+/**
+ * Mpango wa failover kwa kila node: njia ya kawaida, mbadala, na
+ * kinachotokea link ya hub ikifa.
+ */
+function ptpFailoverPlan(int $user_id, $conn): array
+{
+    $p = ptpRoutePlan($user_id, $conn);
+    if (!$p['ok']) return ['ok' => false, 'kosa' => $p['kosa'], 'safu' => []];
+
+    $mtandao = ptpGetSiteInternet($user_id, $conn);
+    $safu = [];
+
+    foreach ($p['mipango'] as $nid => $mp) {
+        $hub_gw = null;
+        foreach ($mp['routes'] as $r)
+            if ($r['dst'] === '0.0.0.0/0') { $hub_gw = $r['gw']; break; }
+
+        $mb = $mtandao[$nid] ?? null;
+        $ina_mbadala = $mb !== null && (int) $mb['imewashwa'] === 1;
+
+        $njia_ya_pili = !empty($mp['node']['ospf'])
+                     && ptpInaNjiaYaPili($p['graph'], (int) $nid, $mp['mzazi_link']);
+        $hatari = false;
+
+        if ($mp['node']['role'] === 'hub') {
+            $hali = 'Hub - lango lenyewe';
+        } elseif ($ina_mbadala) {
+            $hali = 'Inahamia ISP wa hapo';
+        } elseif ($njia_ya_pili) {
+            $hali = 'OSPF itahamia njia ya pili';
+        } elseif (!empty($mp['node']['ospf'])) {
+            // Hapa ndipo ripoti ya zamani ilidanganya: OSPF imewashwa,
+            // hivyo ilionekana salama, lakini hakuna njia ya pili KABISA.
+            $hali   = 'OSPF imewashwa LAKINI hakuna njia ya pili - site inakufa';
+            $hatari = true;
+        } else {
+            $hali   = 'HAKUNA mbadala - site inakufa';
+            $hatari = true;
+        }
+
+        $safu[] = [
+            'node'        => $mp['node'],
+            'hub_gw'      => $hub_gw,
+            'mbadala'     => $ina_mbadala ? $mb['gateway'] : null,
+            'distance'    => $ina_mbadala ? (int) $mb['distance'] : null,
+            'uchunguzi'   => $ina_mbadala ? ($mb['uchunguzi'] ?: null) : null,
+            'hali'         => $hali,
+            'njia_ya_pili' => $njia_ya_pili,
+            'hatari'       => $hatari,
+        ];
+    }
+    return ['ok' => true, 'kosa' => null, 'safu' => $safu];
 }

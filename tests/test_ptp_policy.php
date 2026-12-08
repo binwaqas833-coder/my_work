@@ -90,6 +90,9 @@ foreach ([
                UNIQUE KEY uq_queue_node (node_id))",
 ] as $ddl) { $conn->query("CREATE TABLE IF NOT EXISTS $ddl ENGINE=InnoDB"); }
 
+$r = $conn->query("SHOW COLUMNS FROM router_endpoints LIKE 'routeros_version'");
+if ($r->num_rows === 0)
+    $conn->query("ALTER TABLE router_endpoints ADD COLUMN routeros_version VARCHAR(32) NULL");
 $r = $conn->query("SHOW COLUMNS FROM ptp_links LIKE 'expected_mbps'");
 if ($r->num_rows === 0) $conn->query("ALTER TABLE ptp_links ADD COLUMN expected_mbps INT NULL");
 

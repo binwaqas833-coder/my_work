@@ -60,7 +60,7 @@ foreach (['test_payment_proof.php', 'test_no_unproofed_credit.php',
           'test_payout_hold_db.php', 'test_opening_baseline_db.php',
           'test_ptp_metrics.php', 'test_ptp_ipam.php',
           'test_ptp_backup.php', 'test_ptp_rollback.php',
-          'test_ptp_routing.php',
+          'test_ptp_routing.php', 'test_ptp_resilience.php',
           'test_ptp_ipam_db.php', 'test_ptp_routing_db.php',
           'test_ptp_policy.php'] as $f) {
     require $dir . '/' . $f;
