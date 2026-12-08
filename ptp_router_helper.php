@@ -1382,6 +1382,8 @@ function ptpBuildGraph(int $user_id, $conn): array
             'a_if'    => $l['a_interface'] ?? null,
             'b_if'    => $l['b_interface'] ?? null,
             'status'  => $l['status'],
+            // Uwezo wa link - unahitajika na ukaguzi wa kuzidisha (Hatua ya 5).
+            'expected_mbps' => $l['expected_mbps'] !== null ? (int) $l['expected_mbps'] : null,
             'cidr'    => $t['cidr']      ?? null,
             'a_addr'  => $t['a_address'] ?? null,
             'b_addr'  => $t['b_address'] ?? null,
@@ -1700,4 +1702,268 @@ function ptpGenerateConfig(array $mpango): array
     $rudisha = array_reverse($rudisha);
 
     return ['amri' => $amri, 'rudisha' => $rudisha, 'onyo' => $onyo];
+}
+
+// =====================================================================
+// HATUA YA 5: SERA (ruhusa za mtandao + bandwidth queues)
+// ---------------------------------------------------------------------
+// §13.4: mfumo wa role una thamani MBILI pekee (admin/user), hivyo
+// "anaweza kusimamia PtP" hauwezi kuelezwa. Hii inazuia reseller
+// kujihudumia mwenyewe.
+//
+// CHAGUO-MSINGI LINALINDA TABIA ILIYOPO. Leo kila mtumiaji aliyeingia
+// ana uwezo kamili wa PtP kwenye data YAKE. Kubadilisha hilo kuwa
+// "kataa kwa chaguo-msingi" kungefunga resellers 12 nje ya kazi yao
+// bila onyo. Kwa hiyo chaguo-msingi hapa ni RUHUSU - isipokuwa moja.
+//
+// `ptp_write` INAKATALIWA kwa chaguo-msingi kwa KILA MTU, admin
+// akiwemo. Ndiyo lango linalohitajika kabla ya kujihudumia, na ndiyo
+// sababu halisi ya hatua hii.
+// =====================================================================
+
+const PTP_RUHUSA_CHAGUO = [
+    'ptp_view'   => true,    // kuona topology
+    'ptp_edit'   => true,    // kuhariri site, node, link
+    'ptp_ipam'   => true,    // kutenga anwani
+    'ptp_backup' => true,    // kuchukua backup (kusoma router)
+    'ptp_write'  => false,   // KUANDIKA kwenye router - KAMWE kwa chaguo-msingi
+];
+
+/**
+ * Je mtumiaji ana ruhusa hii?
+ *
+ * Safu ya wazi kwenye ptp_permissions inashinda chaguo-msingi.
+ * Ruhusa isiyojulikana INAKATALIWA - kosa la kuandika jina la ruhusa
+ * halipaswi kufungua mlango.
+ */
+function ptpAnaRuhusa($conn, int $user_id, string $ruhusa): bool
+{
+    if (!array_key_exists($ruhusa, PTP_RUHUSA_CHAGUO)) return false;
+
+    $stmt = $conn->prepare('SELECT imeruhusiwa FROM ptp_permissions
+                             WHERE user_id = ? AND ruhusa = ? LIMIT 1');
+    $stmt->bind_param('is', $user_id, $ruhusa);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($row !== null) return ((int) $row['imeruhusiwa']) === 1;
+    return PTP_RUHUSA_CHAGUO[$ruhusa];
+}
+
+/** Ruhusa zote za mtumiaji, pamoja na zinazotokana na chaguo-msingi. */
+function ptpRuhusaZote($conn, int $user_id): array
+{
+    $out = [];
+    foreach (PTP_RUHUSA_CHAGUO as $r => $chaguo)
+        $out[$r] = ['hali' => $chaguo, 'chanzo' => 'chaguo-msingi', 'maelezo' => null];
+
+    $stmt = $conn->prepare('SELECT ruhusa, imeruhusiwa, maelezo, imetolewa_lini
+                              FROM ptp_permissions WHERE user_id = ?');
+    $stmt->bind_param('i', $user_id);
+    $stmt->execute();
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+        if (!isset($out[$r['ruhusa']])) continue;
+        $out[$r['ruhusa']] = [
+            'hali'    => ((int) $r['imeruhusiwa']) === 1,
+            'chanzo'  => 'imewekwa ' . $r['imetolewa_lini'],
+            'maelezo' => $r['maelezo'],
+        ];
+    }
+    $stmt->close();
+    return $out;
+}
+
+/**
+ * Huweka ruhusa. ADMIN PEKEE - mwitaji LAZIMA athibitishe hilo kwanza;
+ * function hii inachukua $admin_id kwa kumbukumbu, HAIKAGUI role.
+ */
+function ptpWekaRuhusa($conn, int $admin_id, int $user_id, string $ruhusa,
+                       bool $ruhusu, ?string $maelezo = null): bool
+{
+    if (!array_key_exists($ruhusa, PTP_RUHUSA_CHAGUO)) return false;
+
+    $thamani = $ruhusu ? 1 : 0;
+    $stmt = $conn->prepare('INSERT INTO ptp_permissions
+            (user_id, ruhusa, imeruhusiwa, imetolewa_na, imetolewa_lini, maelezo)
+            VALUES (?, ?, ?, ?, NOW(), ?)
+            ON DUPLICATE KEY UPDATE imeruhusiwa = VALUES(imeruhusiwa),
+                                    imetolewa_na = VALUES(imetolewa_na),
+                                    imetolewa_lini = NOW(),
+                                    maelezo = VALUES(maelezo)');
+    $stmt->bind_param('isiis', $user_id, $ruhusa, $thamani, $admin_id, $maelezo);
+    $stmt->execute();
+    $stmt->close();
+
+    // Ruhusa ni uamuzi wa usalama - kumbukumbu si hiari.
+    ptpLogEvent($conn, $user_id, 'ruhusa', sprintf(
+        '%s %s kwa mtumiaji #%d na admin #%d%s',
+        $ruhusa, $ruhusu ? 'IMETOLEWA' : 'IMEKATALIWA', $user_id, $admin_id,
+        $maelezo ? ' (' . $maelezo . ')' : ''),
+        null, null, $ruhusa === 'ptp_write' ? 'warning' : 'info');
+    return true;
+}
+
+// ── Bandwidth queues ─────────────────────────────────────────────────
+
+/** Queue za site zote za reseller. */
+function ptpGetQueues(int $user_id, $conn): array
+{
+    $sql = 'SELECT q.*, s.jina AS site_jina, n.node_role
+              FROM site_queues q
+              JOIN network_nodes n ON n.id = q.node_id
+              JOIN sites s         ON s.id = n.site_id
+             WHERE q.user_id = ?
+             ORDER BY s.jina';
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param('i', $user_id);
+    $stmt->execute();
+    $out = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $out;
+}
+
+/** Huhifadhi queue ya site. Inarudisha ['ok'=>bool,'kosa'=>?string] */
+function ptpSetQueue($conn, int $user_id, int $node_id, int $down, int $up,
+                     int $priority, bool $washwa): array
+{
+    if (!ptpOwns('network_nodes', $node_id, $user_id, $conn))
+        return ['ok' => false, 'kosa' => 'Node hii si yako.'];
+    if ($down < 1 || $down > 100000 || $up < 1 || $up > 100000)
+        return ['ok' => false, 'kosa' => 'Kasi lazima iwe kati ya 1 na 100000 Mbps.'];
+    if ($priority < 1 || $priority > 8)
+        return ['ok' => false, 'kosa' => 'Priority ya RouterOS ni 1 (juu) hadi 8 (chini).'];
+
+    $w = $washwa ? 1 : 0;
+    $stmt = $conn->prepare('INSERT INTO site_queues
+            (user_id, node_id, download_mbps, upload_mbps, priority, imewashwa)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE download_mbps = VALUES(download_mbps),
+                                    upload_mbps   = VALUES(upload_mbps),
+                                    priority      = VALUES(priority),
+                                    imewashwa     = VALUES(imewashwa)');
+    $stmt->bind_param('iiiiii', $user_id, $node_id, $down, $up, $priority, $w);
+    $stmt->execute();
+    $stmt->close();
+
+    ptpLogEvent($conn, $user_id, 'queue_saved', sprintf(
+        'Queue ya node #%d: %d/%d Mbps, priority %d, %s',
+        $node_id, $down, $up, $priority, $washwa ? 'imewashwa' : 'imezimwa'),
+        $node_id, null, 'info');
+    return ['ok' => true, 'kosa' => null];
+}
+
+/** Hufuta queue ya site. */
+function ptpDeleteQueue($conn, int $user_id, int $node_id): bool
+{
+    $stmt = $conn->prepare('DELETE FROM site_queues WHERE node_id = ? AND user_id = ?');
+    $stmt->bind_param('ii', $node_id, $user_id);
+    $stmt->execute();
+    $n = $stmt->affected_rows;
+    $stmt->close();
+    if ($n > 0) ptpLogEvent($conn, $user_id, 'queue_deleted',
+        sprintf('Queue ya node #%d imefutwa.', $node_id), $node_id, null, 'info');
+    return $n > 0;
+}
+
+/**
+ * UKAGUZI WA KUZIDISHA (oversubscription).
+ *
+ * Hili ndilo swali ambalo queue peke yake HAIWEZI kujibu: ukiahidi
+ * 50 Mbps kwa kila site 10 zilizo nyuma ya link ya 100 Mbps, umeuza
+ * 500 Mbps kwenye bomba la 100. Queue zitatekeleza kikomo cha kila
+ * site kikamilifu na link bado itajaa - na malalamiko yatakuwa
+ * "intaneti ni polepole", siyo "queue imekosea".
+ *
+ * Kwa kila link, inajumlisha download ya site ZOTE zilizo nyuma yake
+ * na kulinganisha na expected_mbps ya link.
+ *
+ * Inarudisha [['link','uwezo','imeuzwa','uwiano','site'] ...]
+ */
+function ptpOversubscription(int $user_id, $conn): array
+{
+    $p = ptpRoutePlan($user_id, $conn);
+    if (!$p['ok']) return [];
+    $g = $p['graph'];
+
+    $queues = [];
+    foreach (ptpGetQueues($user_id, $conn) as $q)
+        if ((int) $q['imewashwa'] === 1) $queues[(int) $q['node_id']] = $q;
+
+    // Jenga mti tena (BFS kutoka hub) ili tujue nani yuko nyuma ya nani
+    $mzazi = []; $mzaziLink = []; $watoto = []; $mpangilio = [];
+    $hubs = array_keys(array_filter($g['nodes'], fn($n) => $n['role'] === 'hub'));
+    $zimeonwa = [];
+    foreach ($hubs as $h) { $zimeonwa[$h] = true; $mpangilio[] = $h; }
+    $foleni = $hubs;
+    while ($foleni) {
+        $sasa = array_shift($foleni);
+        foreach ($g['adj'][$sasa] as $hatua) {
+            $j = $hatua['jirani'];
+            if (isset($zimeonwa[$j])) continue;
+            $zimeonwa[$j] = true;
+            $mzazi[$j] = $sasa; $mzaziLink[$j] = $hatua['link'];
+            $watoto[$sasa][] = $j; $mpangilio[] = $j; $foleni[] = $j;
+        }
+    }
+
+    // Jumla ya download nyuma ya kila node
+    $jumla = []; $idadi = [];
+    foreach (array_reverse($mpangilio) as $id) {
+        $j = isset($queues[$id]) ? (int) $queues[$id]['download_mbps'] : 0;
+        $k = isset($queues[$id]) ? 1 : 0;
+        foreach ($watoto[$id] ?? [] as $m) { $j += $jumla[$m]; $k += $idadi[$m]; }
+        $jumla[$id] = $j; $idadi[$id] = $k;
+    }
+
+    $ripoti = [];
+    foreach ($mzaziLink as $node => $lid) {
+        $l = $g['links'][$lid];
+        $uwezo = (int) ($l['expected_mbps'] ?? 0);
+        if ($uwezo <= 0) continue;              // hakuna uwezo uliojulikana
+        if ($jumla[$node] <= 0) continue;        // hakuna queue nyuma yake
+        $ripoti[] = [
+            'link'    => $l['jina'],
+            'uwezo'   => $uwezo,
+            'imeuzwa' => $jumla[$node],
+            'uwiano'  => round($jumla[$node] / $uwezo, 2),
+            'site'    => $idadi[$node],
+        ];
+    }
+    usort($ripoti, fn($a, $b) => $b['uwiano'] <=> $a['uwiano']);
+    return $ripoti;
+}
+
+/**
+ * Amri za RouterOS za queue ya site, pamoja na za kurudisha.
+ * Kama Hatua ya 4: kila kitu kinapata comment ya tech5g, na kurudisha
+ * kunatafuta KWA COMMENT ili kisifute queue ya mtu.
+ */
+function ptpGenerateQueueConfig(array $queue, ?string $lan_cidr): array
+{
+    if (!$lan_cidr)
+        return ['amri' => [], 'rudisha' => [], 'onyo' => [
+            'Site hii haina LAN iliyotengwa, hivyo queue haina target.']];
+    if ((int) $queue['imewashwa'] !== 1)
+        return ['amri' => [], 'rudisha' => [], 'onyo' => ['Queue imezimwa.']];
+
+    // Jina LAZIMA liwe la kipekee. Kuliteremsha kutoka jina la site
+    // PEKEE kungegongana: "Site A!" na "Site A?" zote zinakuwa
+    // "site-a", na amri ya kurudisha ya moja ingefuta queue ya
+    // NYINGINE - hitilafu ileile tuliyoizuia kwenye Hatua ya 4.
+    // node_id mwishoni inahakikisha ukipekee.
+    $slug = preg_replace('/[^A-Za-z0-9]+/', '-', strtolower($queue['site_jina'] ?? 'site'));
+    $slug = trim(substr($slug, 0, 32), '-');
+    $jina = 'tech5g-' . ($slug !== '' ? $slug . '-' : '') . (int) $queue['node_id'];
+
+    // RouterOS: max-limit ni upload/download kwa mtazamo wa router
+    $amri = [sprintf(
+        '/queue simple add name="%s" target=%s max-limit=%dM/%dM priority=%d/%d comment="%s"',
+        $jina, $lan_cidr, (int) $queue['upload_mbps'], (int) $queue['download_mbps'],
+        (int) $queue['priority'], (int) $queue['priority'], PTP_CONFIG_TAG)];
+
+    $rudisha = [sprintf('/queue simple remove [find comment="%s" and name="%s"]',
+                        PTP_CONFIG_TAG, $jina)];
+
+    return ['amri' => $amri, 'rudisha' => $rudisha, 'onyo' => []];
 }

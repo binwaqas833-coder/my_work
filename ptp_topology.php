@@ -46,6 +46,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $kitendo = $_POST['kitendo'] ?? '';
 
+        /* ── RUHUSA (Hatua ya 5) ──
+         * Kila kitendo kinahitaji ruhusa. Chaguo-msingi ni RUHUSU kwa
+         * zote isipokuwa kuandika kwenye router, hivyo tabia ya leo
+         * haibadiliki - lakini sasa admin ANAWEZA kukataa kwa mtu
+         * mmoja, jambo ambalo mfumo wa role wa thamani mbili hauwezi
+         * kueleza (§13.4). */
+        $ruhusa_ya_kitendo = static function (string $k): ?string {
+            if (str_starts_with($k, 'ipam_'))   return 'ptp_ipam';
+            if (str_starts_with($k, 'backup_')) return 'ptp_backup';
+            if (str_starts_with($k, 'ruhusa_')) return null;   // admin pekee
+            return 'ptp_edit';
+        };
+        $inahitaji = $ruhusa_ya_kitendo($kitendo);
+
+        if ($kitendo !== '' && $inahitaji !== null
+            && !ptpAnaRuhusa($conn, $user_id, $inahitaji)) {
+            ptpLogEvent($conn, $user_id, 'ruhusa_imekataa', sprintf(
+                'Kitendo "%s" kimezuiwa: hakuna ruhusa %s.', $kitendo, $inahitaji),
+                null, null, 'warning');
+            $toast = ['type' => 'error', 'msg' =>
+                'Huna ruhusa ya kufanya hili. Wasiliana na msimamizi. 🚫'];
+            $kitendo = '';          // hakuna kitakachoendeshwa chini
+        }
+
         // MUHIMU: mradi huu unaendesha mysqli kwa MYSQLI_REPORT_STRICT
         // (default ya PHP 8.1+), hivyo execute() HUTUPA mysqli_sql_exception
         // badala ya kurudisha false. Bila try/catch hii, kuvunja constraint
@@ -404,6 +428,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        /* ── Queue za bandwidth (Hatua ya 5) ── */
+        elseif ($kitendo === 'queue_set') {
+            $nid   = (int) ($_POST['node_id'] ?? 0);
+            $down  = (int) ($_POST['download_mbps'] ?? 0);
+            $up    = (int) ($_POST['upload_mbps'] ?? 0);
+            $prio  = (int) ($_POST['priority'] ?? 8);
+            $washa = isset($_POST['imewashwa']);
+            $r = ptpSetQueue($conn, $user_id, $nid, $down, $up, $prio, $washa);
+            $toast = $r['ok']
+                ? ['type' => 'success', 'msg' => 'Queue imehifadhiwa. 🚦']
+                : ['type' => 'error',   'msg' => $r['kosa']];
+        }
+
+        elseif ($kitendo === 'queue_delete') {
+            $nid = (int) ($_POST['node_id'] ?? 0);
+            $toast = ptpDeleteQueue($conn, $user_id, $nid)
+                ? ['type' => 'success', 'msg' => 'Queue imefutwa. 🗑️']
+                : ['type' => 'error',   'msg' => 'Hakuna queue iliyofutwa. ❌'];
+        }
+
+        /* ── Ruhusa: ADMIN PEKEE ──
+         * ptpWekaRuhusa() HAIKAGUI role kwa makusudi - ukaguzi uko
+         * hapa, mahali pamoja, ili usipotee kwenye helper.
+         */
+        elseif ($kitendo === 'ruhusa_set') {
+            if (!$is_admin) {
+                ptpLogEvent($conn, $user_id, 'ruhusa_imekataa',
+                    'Jaribio la kubadilisha ruhusa bila kuwa admin.', null, null, 'critical');
+                $toast = ['type' => 'error', 'msg' => 'Msimamizi pekee. 🚫'];
+            } else {
+                $lengo  = (int) ($_POST['lengo_user_id'] ?? 0);
+                $ruhusa = (string) ($_POST['ruhusa'] ?? '');
+                $hali   = ($_POST['hali'] ?? '') === 'ruhusu';
+                $sababu = trim((string) ($_POST['maelezo'] ?? '')) ?: null;
+                if ($lengo <= 0) {
+                    $toast = ['type' => 'error', 'msg' => 'Chagua mtumiaji. ⚠️'];
+                } elseif (!ptpWekaRuhusa($conn, $user_id, $lengo, $ruhusa, $hali, $sababu)) {
+                    $toast = ['type' => 'error', 'msg' => 'Ruhusa hiyo haijulikani. ⚠️'];
+                } else {
+                    $toast = ['type' => 'success', 'msg' =>
+                        'Ruhusa imehifadhiwa: ' . h($ruhusa) . ' = '
+                        . ($hali ? 'ruhusu' : 'kataa') . '. 🔐'];
+                }
+            }
+        }
+
         } catch (mysqli_sql_exception $e) {
             $toast = ['type' => 'error', 'msg' => ptpDbErrorMsg($e)];
             if (function_exists('logSystemError')) {
@@ -426,6 +496,19 @@ $matukio   = ptpRecentEvents($user_id, $conn, 12);
 $idadi_mi  = ptpCountInfrastructure($user_id, $conn);
 $anwani    = ptpGetAllocations($user_id, $conn);
 $mpango_rt = ptpRoutePlan($user_id, $conn);
+$queues    = ptpGetQueues($user_id, $conn);
+$kuzidisha = ptpOversubscription($user_id, $conn);
+$ruhusa_za_user = ptpRuhusaZote($conn, $user_id);
+$queue_kwa_node = [];
+foreach ($queues as $q) $queue_kwa_node[(int) $q['node_id']] = $q;
+
+/* Orodha ya watumiaji - kwa paneli ya ruhusa ya admin pekee. */
+$watumiaji = [];
+if ($is_admin) {
+    $rs = $conn->query("SELECT id, username, role FROM users
+                         WHERE status='approved' ORDER BY username LIMIT 200");
+    if ($rs) $watumiaji = $rs->fetch_all(MYSQLI_ASSOC);
+}
 $backups   = ptpGetBackups($user_id, $conn, null, 10);
 
 /* Ramani ya anwani kwa lengo, ili jedwali lijue kipi kimetengwa.
@@ -1453,6 +1536,187 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
       baada ya dakika chache ikiwa hutaifuta. Ukikata link, inafyatuka na link
       inarudi; ukibaki unaifikia router, unaifuta na mabadiliko yanabaki.
     </div>
+    <?php endif; ?>
+  </div>
+
+  <!-- ══════════ QUEUE ZA BANDWIDTH (Hatua ya 5) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-gauge-high"></i> Bandwidth kwa kila site</h2>
+
+    <p class="empty" style="margin-bottom:14px;">
+      Hiki ni kikomo cha <strong>site NZIMA</strong>, siyo cha mteja mmoja.
+      Queue za wateja binafsi ziko kwenye hotspot ya router.
+    </p>
+
+    <?php if ($kuzidisha): ?>
+    <h3 style="margin:0 0 8px;font-size:.95rem;color:var(--text-dim);">
+      Ukaguzi wa kuzidisha</h3>
+    <p class="empty" style="margin-bottom:10px;">
+      Ukiahidi 50 Mbps kwa kila site 10 zilizo nyuma ya link ya 100 Mbps, umeuza
+      500 kwenye bomba la 100. Queue zitatekeleza kikomo cha kila site
+      <em>kikamilifu</em> na link bado itajaa - na malalamiko yatakuwa
+      "intaneti ni polepole", siyo "queue imekosea".
+    </p>
+    <div class="tscroll"><table>
+      <tr><th>Link</th><th>Uwezo</th><th>Imeuzwa</th><th>Site</th><th>Uwiano</th></tr>
+      <?php foreach ($kuzidisha as $k): ?>
+      <tr>
+        <td><strong><?= h($k['link']) ?></strong></td>
+        <td class="mono"><?= (int)$k['uwezo'] ?> Mbps</td>
+        <td class="mono"><?= (int)$k['imeuzwa'] ?> Mbps</td>
+        <td class="mono"><?= (int)$k['site'] ?></td>
+        <td>
+          <span class="pill p-<?= $k['uwiano'] > 2 ? 'down'
+                                : ($k['uwiano'] > 1 ? 'degraded' : 'up') ?>">
+            <?= h(number_format($k['uwiano'], 2)) ?>×
+          </span>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">
+      Queue kwa kila site</h3>
+    <?php if (!$nodes): ?>
+      <p class="empty">Hakuna node bado.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th>Site</th><th>Download</th><th>Upload</th><th>Priority</th><th>Hali</th><th></th></tr>
+      <?php foreach ($nodes as $n):
+            $nid = (int)$n['id']; $q = $queue_kwa_node[$nid] ?? null; ?>
+      <tr>
+        <td><strong><?= h($n['site_jina']) ?></strong></td>
+        <td class="mono"><?= $q ? (int)$q['download_mbps'].' Mbps' : '—' ?></td>
+        <td class="mono"><?= $q ? (int)$q['upload_mbps'].' Mbps' : '—' ?></td>
+        <td class="mono"><?= $q ? (int)$q['priority'] : '—' ?></td>
+        <td><?php if (!$q): ?><span class="pill p-planned">hakuna</span>
+            <?php elseif ((int)$q['imewashwa'] === 1): ?><span class="pill p-up">hai</span>
+            <?php else: ?><span class="pill p-degraded">imezimwa</span><?php endif; ?></td>
+        <td style="text-align:right;">
+          <details style="display:inline-block;margin:0;">
+            <summary style="padding:0;"><?= $q ? 'Hariri' : 'Weka' ?></summary>
+            <form method="POST" style="margin-top:9px;text-align:left;min-width:300px;">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="queue_set">
+              <input type="hidden" name="node_id" value="<?= $nid ?>">
+              <div class="grid">
+                <div><label>Download (Mbps)</label>
+                  <input name="download_mbps" type="number" min="1" max="100000" required
+                         class="mono" value="<?= $q ? (int)$q['download_mbps'] : '' ?>"></div>
+                <div><label>Upload (Mbps)</label>
+                  <input name="upload_mbps" type="number" min="1" max="100000" required
+                         class="mono" value="<?= $q ? (int)$q['upload_mbps'] : '' ?>"></div>
+                <div><label>Priority (1 juu – 8 chini)</label>
+                  <input name="priority" type="number" min="1" max="8" class="mono"
+                         value="<?= $q ? (int)$q['priority'] : 8 ?>"></div>
+                <div><label style="display:flex;align-items:center;gap:8px;margin-top:22px;">
+                  <input type="checkbox" name="imewashwa" style="width:auto;"
+                         <?= (!$q || (int)$q['imewashwa'] === 1) ? 'checked' : '' ?>>
+                  Imewashwa</label></div>
+              </div>
+              <button class="btn btn-sm" type="submit">Hifadhi</button>
+            </form>
+            <?php if ($q): ?>
+            <form method="POST" style="margin-top:7px;text-align:left;"
+                  onsubmit="return confirm('Futa queue ya <?= h($n['site_jina']) ?>?');">
+              <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+              <input type="hidden" name="kitendo" value="queue_delete">
+              <input type="hidden" name="node_id" value="<?= $nid ?>">
+              <button class="btn btn-sm btn-red" type="submit">Futa</button>
+            </form>
+            <?php endif; ?>
+          </details>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <?php
+    $amri_q = []; $rudisha_q = [];
+    foreach ($queues as $q) {
+        $lan = null;
+        foreach ($anwani as $a)
+            if ($a['assigned_type'] === 'site_lan'
+                && (int)$a['assigned_id'] === (int)$q['node_id']) $lan = $a['cidr'];
+        $cq = ptpGenerateQueueConfig($q, $lan);
+        $amri_q    = array_merge($amri_q, $cq['amri']);
+        $rudisha_q = array_merge($rudisha_q, $cq['rudisha']);
+    }
+    if ($amri_q): ?>
+    <p style="margin:16px 0 6px;font-size:.85rem;color:var(--text-dim);">
+      Amri za RouterOS kwa queue (mfumo <strong>hauziandiki</strong>):
+    </p>
+    <textarea readonly class="mono" rows="<?= min(10, count($amri_q)) ?>"
+      style="width:100%;background:rgba(0,0,0,.35);color:var(--text);
+             border:1px solid var(--border2);border-radius:8px;padding:10px;
+             font-size:.8rem;resize:vertical;"
+      onclick="this.select()"><?= h(implode("\n", $amri_q)) ?></textarea>
+    <p style="margin:12px 0 6px;font-size:.85rem;color:var(--text-dim);">
+      Za kurudisha:
+    </p>
+    <textarea readonly class="mono" rows="<?= min(10, count($rudisha_q)) ?>"
+      style="width:100%;background:rgba(0,0,0,.35);color:var(--text-dim);
+             border:1px solid var(--border2);border-radius:8px;padding:10px;
+             font-size:.8rem;resize:vertical;"
+      onclick="this.select()"><?= h(implode("\n", $rudisha_q)) ?></textarea>
+    <?php endif; ?>
+  </div>
+
+  <!-- ══════════ RUHUSA (Hatua ya 5) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-user-shield"></i> Ruhusa zako za PtP</h2>
+
+    <div class="tscroll"><table>
+      <tr><th>Ruhusa</th><th>Hali</th><th>Chanzo</th><th>Maelezo</th></tr>
+      <?php foreach ($ruhusa_za_user as $jina_r => $r): ?>
+      <tr>
+        <td class="mono"><?= h($jina_r) ?></td>
+        <td><span class="pill p-<?= $r['hali'] ? 'up' : 'down' ?>">
+          <?= $r['hali'] ? 'ruhusa' : 'imekataliwa' ?></span></td>
+        <td style="color:var(--text-dim);"><?= h($r['chanzo']) ?></td>
+        <td style="color:var(--text-dim);"><?= h($r['maelezo'] ?: '—') ?></td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+
+    <div class="note" style="margin-top:14px;">
+      <strong>ptp_write imekataliwa kwa kila mtu kwa chaguo-msingi</strong>, admin
+      akiwemo. Hilo ni kusudi: ndilo lango linalohitajika kabla reseller
+      kujihudumia mwenyewe (§13.4). Hata ikitolewa, andiko bado linapita kwenye
+      ukaguzi wa backup - ni malango MAWILI tofauti, siyo moja.
+    </div>
+
+    <?php if ($is_admin): ?>
+    <details>
+      <summary>Badilisha ruhusa ya mtumiaji (msimamizi)</summary>
+      <form method="POST" style="margin-top:10px;">
+        <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+        <input type="hidden" name="kitendo" value="ruhusa_set">
+        <div class="grid">
+          <div><label>Mtumiaji</label><select name="lengo_user_id" required>
+            <option value="">— chagua —</option>
+            <?php foreach ($watumiaji as $w): ?>
+              <option value="<?= (int)$w['id'] ?>"><?= h($w['username']) ?>
+                (<?= h($w['role']) ?>)</option>
+            <?php endforeach; ?>
+          </select></div>
+          <div><label>Ruhusa</label><select name="ruhusa">
+            <?php foreach (array_keys(PTP_RUHUSA_CHAGUO) as $r): ?>
+              <option value="<?= h($r) ?>"><?= h($r) ?></option>
+            <?php endforeach; ?>
+          </select></div>
+          <div><label>Hali</label><select name="hali">
+            <option value="ruhusu">ruhusu</option>
+            <option value="kataa">kataa</option>
+          </select></div>
+          <div><label>Sababu (inahifadhiwa)</label>
+            <input name="maelezo" maxlength="255" placeholder="mfano: pilot ya Kinyasini"></div>
+        </div>
+        <button class="btn btn-sm" type="submit">Hifadhi ruhusa</button>
+      </form>
+    </details>
     <?php endif; ?>
   </div>
 
