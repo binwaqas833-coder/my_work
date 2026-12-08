@@ -526,6 +526,9 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
         <li>
             <a href="my_mikrotiks.php"><div class="nav-icon"><i class="fa-solid fa-server"></i></div>My Mikrotiks</a>
         </li>
+        <li>
+            <a href="ptp_topology.php"><div class="nav-icon"><i class="fa-solid fa-tower-broadcast"></i></div>Mtandao wa PtP</a>
+        </li>
         <li id="nav-mipangilio">
             <a onclick="onyeshaSection('mipangilio')"><div class="nav-icon"><i class="fa-solid fa-sliders"></i></div>Mipangilio</a>
         </li>
