@@ -672,6 +672,27 @@ function ptpPoolId($conn, string $purpose): ?int
 }
 
 /**
+ * Anwani INAYOTUMIKA SASA ya lengo fulani, kama ipo.
+ *
+ * Bila ukaguzi huu, kubonyeza "Tenga" mara mbili (au POST iliyorudiwa)
+ * kunatenga /30 au /24 NYINGINE kwa lengo lilelile. Ya kwanza
+ * inabaki imehifadhiwa milele bila kitu kinachoirejelea - uvujaji
+ * ambao hauonekani mpaka nafasi 64 za hub zimeisha.
+ */
+function ptpAnwaniIliyopo($conn, int $user_id, string $aina, int $lengo_id): ?array
+{
+    $stmt = $conn->prepare('SELECT id, cidr FROM ip_allocations
+                             WHERE user_id = ? AND assigned_type = ?
+                               AND assigned_id = ? AND released_at IS NULL
+                             ORDER BY id LIMIT 1');
+    $stmt->bind_param('isi', $user_id, $aina, $lengo_id);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ?: null;
+}
+
+/**
  * Hutenga /24 ya LAN kwa site, kutoka /18 ya hub inayoifikia.
  * Inarudisha ['ok'=>bool, 'cidr'=>?string, 'kosa'=>?string]
  */
@@ -679,6 +700,11 @@ function ptpAllocateSiteLan($conn, int $user_id, int $node_id): array
 {
     if (!ptpOwns('network_nodes', $node_id, $user_id, $conn))
         return ['ok' => false, 'cidr' => null, 'kosa' => 'Node hii si yako.'];
+
+    // Tayari ina LAN? Rudisha ileile badala ya kutenga nyingine.
+    $ipo = ptpAnwaniIliyopo($conn, $user_id, 'site_lan', $node_id);
+    if ($ipo !== null)
+        return ['ok' => true, 'cidr' => $ipo['cidr'], 'kosa' => null, 'ilikuwepo' => true];
 
     $octet = ptpHubOctet($conn, $node_id, $user_id);
     if ($octet === null)
@@ -711,6 +737,12 @@ function ptpAllocateTransit($conn, int $user_id, int $link_id): array
 {
     if (!ptpOwns('ptp_links', $link_id, $user_id, $conn))
         return ['ok' => false, 'cidr' => null, 'kosa' => 'Link hii si yako.'];
+
+    // Tayari ina transit? Rudisha ileile - vinginevyo /30 ya kwanza
+    // inavuja na transit_networks inaelekeza kwenye mpya.
+    $ipo = ptpAnwaniIliyopo($conn, $user_id, 'link', $link_id);
+    if ($ipo !== null)
+        return ['ok' => true, 'cidr' => $ipo['cidr'], 'kosa' => null, 'ilikuwepo' => true];
 
     $stmt = $conn->prepare('SELECT a_node_id, b_node_id FROM ptp_links WHERE id = ?');
     $stmt->bind_param('i', $link_id);
@@ -1268,4 +1300,404 @@ function ptpGetBackupText(int $user_id, $conn, int $backup_id): ?array
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     return $row ?: null;
+}
+
+// =====================================================================
+// HATUA YA 4: ROUTING (transit, static routes, VLAN, mzunguko)
+// ---------------------------------------------------------------------
+// Mtandao wa PtP ULIO SAHIHI ni MTI: kila site inafikiwa kwa njia MOJA
+// kutoka hub. Mzunguko (loop) kwenye mtandao wa wireless uliobridge ni
+// JANGA - broadcast storm inazima mtandao MZIMA, siyo link moja, na
+// inajirudia yenyewe hadi mtu akate umeme.
+//
+// Kwa hiyo ukaguzi wa topology UNATANGULIA mpango wa route. Mpango
+// hauhesabiwi kabisa kwenye topology yenye mzunguko: route za static
+// kwenye grafu yenye mzunguko hazina jibu moja sahihi.
+//
+// HAKUNA ANDIKO KWENYE ROUTER. Function hizi zinatengeneza MAANDISHI
+// ya amri ambayo mtu anayasoma na kuyaendesha mwenyewe kwenye Winbox.
+// Lango la ptpWriteAllowed() bado halijafunguliwa.
+// =====================================================================
+
+const PTP_VLAN_BASE = 100;      // VLAN ya site = 100 + slot (100..163)
+
+/**
+ * Hujenga grafu ya topology: node, link, anwani za transit na LAN.
+ * Query MOJA kwa kila jedwali - siyo query ndani ya kitanzi.
+ */
+function ptpBuildGraph(int $user_id, $conn): array
+{
+    $nodes = [];
+    foreach (ptpGetNodes($user_id, $conn) as $n) {
+        $nodes[(int) $n['id']] = [
+            'id'          => (int) $n['id'],
+            'jina'        => $n['site_jina'],
+            'role'        => $n['node_role'],
+            'endpoint_id' => $n['endpoint_id'] !== null ? (int) $n['endpoint_id'] : null,
+            'mgmt_ip'     => $n['mgmt_ip'],
+            'tunnel_ip'   => $n['tunnel_ip'],
+            'lan'         => null,
+            'vlan'        => null,
+        ];
+    }
+
+    // LAN za site kutoka IPAM
+    $q = $conn->prepare("SELECT assigned_id, cidr FROM ip_allocations
+                          WHERE user_id = ? AND assigned_type = 'site_lan'
+                            AND released_at IS NULL");
+    $q->bind_param('i', $user_id);
+    $q->execute();
+    foreach ($q->get_result()->fetch_all(MYSQLI_ASSOC) as $a) {
+        $id = (int) $a['assigned_id'];
+        if (isset($nodes[$id])) {
+            $nodes[$id]['lan']  = $a['cidr'];
+            $nodes[$id]['vlan'] = ptpLanVlan($a['cidr']);
+        }
+    }
+    $q->close();
+
+    // Transit kwa kila link
+    $transit = [];
+    $q = $conn->prepare('SELECT link_id, cidr, a_address, b_address
+                           FROM transit_networks WHERE user_id = ?');
+    $q->bind_param('i', $user_id);
+    $q->execute();
+    foreach ($q->get_result()->fetch_all(MYSQLI_ASSOC) as $t) {
+        $transit[(int) $t['link_id']] = $t;
+    }
+    $q->close();
+
+    $links = []; $adj = [];
+    foreach ($nodes as $id => $_) $adj[$id] = [];
+    foreach (ptpGetLinks($user_id, $conn) as $l) {
+        $id = (int) $l['id'];
+        $a  = (int) $l['a_node_id'];
+        $b  = (int) $l['b_node_id'];
+        $t  = $transit[$id] ?? null;
+        $links[$id] = [
+            'id'      => $id,
+            'jina'    => $l['jina'],
+            'a'       => $a,
+            'b'       => $b,
+            'a_if'    => $l['a_interface'] ?? null,
+            'b_if'    => $l['b_interface'] ?? null,
+            'status'  => $l['status'],
+            'cidr'    => $t['cidr']      ?? null,
+            'a_addr'  => $t['a_address'] ?? null,
+            'b_addr'  => $t['b_address'] ?? null,
+        ];
+        if (isset($adj[$a]) && isset($adj[$b]) && $a !== $b) {
+            $adj[$a][] = ['jirani' => $b, 'link' => $id];
+            $adj[$b][] = ['jirani' => $a, 'link' => $id];
+        }
+    }
+
+    return ['nodes' => $nodes, 'links' => $links, 'adj' => $adj];
+}
+
+/** Anwani ya node fulani kwenye link fulani (upande wake). */
+function ptpLinkAddr(array $link, int $node_id): ?string
+{
+    if ($link['a'] === $node_id) return $link['a_addr'];
+    if ($link['b'] === $node_id) return $link['b_addr'];
+    return null;
+}
+
+/** Interface ya node fulani kwenye link fulani. */
+function ptpLinkIface(array $link, int $node_id): ?string
+{
+    if ($link['a'] === $node_id) return $link['a_if'];
+    if ($link['b'] === $node_id) return $link['b_if'];
+    return null;
+}
+
+/** VLAN ya site kutokana na LAN yake: 100 + slot ndani ya /18 ya hub. */
+function ptpLanVlan(?string $lan_cidr): ?int
+{
+    if (!$lan_cidr) return null;
+    $p = explode('.', explode('/', $lan_cidr)[0]);
+    if (count($p) !== 4) return null;
+    $slot = ((int) $p[2]) % PTP_SITE_SLOTS;      // nafasi ndani ya /18
+    return PTP_VLAN_BASE + $slot;
+}
+
+/**
+ * Hukagua topology KABLA ya kupanga route.
+ *
+ * Inarudisha ['ok'=>bool, 'matatizo'=>[['uzito','aina','maelezo']]]
+ * uzito: 'critical' inazuia mpango; 'warning'/'info' hairuhusu tu.
+ */
+function ptpValidateTopology(array $g): array
+{
+    $matatizo = [];
+    $ongeza = function (string $uzito, string $aina, string $maelezo) use (&$matatizo) {
+        $matatizo[] = ['uzito' => $uzito, 'aina' => $aina, 'maelezo' => $maelezo];
+    };
+
+    if (!$g['nodes']) {
+        return ['ok' => false, 'matatizo' => [[
+            'uzito' => 'critical', 'aina' => 'hakuna_node',
+            'maelezo' => 'Hakuna node yoyote. Ongeza site na node kwanza.']]];
+    }
+
+    // ── Link mbovu ──
+    $jozi = [];
+    foreach ($g['links'] as $l) {
+        if ($l['a'] === $l['b']) {
+            $ongeza('critical', 'link_yenyewe',
+                sprintf('Link "%s" inaunganisha node na YENYEWE.', $l['jina']));
+            continue;
+        }
+        $ufunguo = min($l['a'], $l['b']) . '-' . max($l['a'], $l['b']);
+        if (isset($jozi[$ufunguo])) {
+            $ongeza('warning', 'link_mara_mbili', sprintf(
+                'Link "%s" na "%s" zinaunganisha node ZILEZILE. Moja inatosha, '
+              . 'mbili zinaweza kutengeneza mzunguko.',
+                $jozi[$ufunguo], $l['jina']));
+        }
+        $jozi[$ufunguo] = $l['jina'];
+    }
+
+    // ── Mzunguko: union-find kwenye grafu isiyo na mwelekeo ──
+    $mzazi = [];
+    foreach ($g['nodes'] as $id => $_) $mzazi[$id] = $id;
+    $tafuta = function (int $x) use (&$mzazi, &$tafuta): int {
+        while ($mzazi[$x] !== $x) { $mzazi[$x] = $mzazi[$mzazi[$x]]; $x = $mzazi[$x]; }
+        return $x;
+    };
+    foreach ($g['links'] as $l) {
+        if ($l['a'] === $l['b']) continue;
+        if (!isset($mzazi[$l['a']]) || !isset($mzazi[$l['b']])) continue;
+        $ra = $tafuta($l['a']); $rb = $tafuta($l['b']);
+        if ($ra === $rb) {
+            $ongeza('critical', 'mzunguko', sprintf(
+                'MZUNGUKO: link "%s" inafunga njia iliyokwishakuwepo kati ya "%s" na "%s". '
+              . 'Kwenye mtandao wa wireless uliobridge huu ni broadcast storm - '
+              . 'mtandao MZIMA unakufa, siyo link hii pekee.',
+                $l['jina'], $g['nodes'][$l['a']]['jina'] ?? '?',
+                $g['nodes'][$l['b']]['jina'] ?? '?'));
+        } else {
+            $mzazi[$ra] = $rb;
+        }
+    }
+
+    // ── Hub ──
+    $hubs = array_keys(array_filter($g['nodes'], fn($n) => $n['role'] === 'hub'));
+    if (!$hubs) {
+        $ongeza('critical', 'hakuna_hub',
+            'Hakuna node ya aina "hub". Bila hub hakuna lango wala mahali pa kuanzia route.');
+    }
+
+    // ── Node zisizofikika kutoka hub yoyote ──
+    $zimefikiwa = [];
+    $foleni = $hubs;
+    foreach ($hubs as $h) $zimefikiwa[$h] = true;
+    while ($foleni) {
+        $sasa = array_shift($foleni);
+        foreach ($g['adj'][$sasa] ?? [] as $hatua) {
+            if (!isset($zimefikiwa[$hatua['jirani']])) {
+                $zimefikiwa[$hatua['jirani']] = true;
+                $foleni[] = $hatua['jirani'];
+            }
+        }
+    }
+    foreach ($g['nodes'] as $id => $n) {
+        if (!isset($zimefikiwa[$id])) {
+            $ongeza('critical', 'haifikiki', sprintf(
+                'Site "%s" HAIFIKIKI kutoka hub yoyote. Hakuna link inayoiunganisha.',
+                $n['jina']));
+        }
+    }
+
+    // ── Hub mbili kwenye kundi moja ──
+    if (count($hubs) > 1) {
+        $makundi = [];
+        foreach ($hubs as $h) $makundi[$tafuta($h)][] = $g['nodes'][$h]['jina'];
+        foreach ($makundi as $majina) {
+            if (count($majina) > 1) {
+                $ongeza('warning', 'hub_mbili', sprintf(
+                    'Hub "%s" ziko kwenye mtandao MMOJA. Default route ya site '
+                  . 'zilizo kati yao haitakuwa wazi inapitia hub ipi.',
+                    implode('" na "', $majina)));
+            }
+        }
+    }
+
+    // ── Data inayokosekana kwa mpango wa route ──
+    foreach ($g['nodes'] as $n) {
+        if ($n['lan'] === null) {
+            $ongeza('info', 'hakuna_lan', sprintf(
+                'Site "%s" haina LAN iliyotengwa. Haitakuwa na route ya kuifikia.',
+                $n['jina']));
+        }
+    }
+    foreach ($g['links'] as $l) {
+        if ($l['a'] === $l['b']) continue;
+        if ($l['cidr'] === null) {
+            $ongeza('info', 'hakuna_transit', sprintf(
+                'Link "%s" haina transit /30. Tenga kwenye "Anwani za mtandao".',
+                $l['jina']));
+        }
+    }
+
+    $kali = array_filter($matatizo, fn($m) => $m['uzito'] === 'critical');
+    return ['ok' => count($kali) === 0, 'matatizo' => $matatizo];
+}
+
+/**
+ * Hupanga static routes kwa kila node.
+ *
+ * Mtindo ni mti wenye mzizi kwenye hub:
+ *   • kila node isiyo hub inapata default route kuelekea kwa mzazi wake
+ *   • kila node inapata route ya KILA LAN iliyo nyuma ya kila mtoto wake
+ *
+ * Inarudisha ['ok'=>bool, 'kosa'=>?string, 'mipango'=>[node_id => [...]]]
+ */
+function ptpRoutePlan(int $user_id, $conn): array
+{
+    $g = ptpBuildGraph($user_id, $conn);
+    $ukaguzi = ptpValidateTopology($g);
+    if (!$ukaguzi['ok']) {
+        return ['ok' => false, 'graph' => $g, 'ukaguzi' => $ukaguzi, 'mipango' => [],
+                'kosa' => 'Topology ina matatizo makubwa. Route haziwezi kupangwa '
+                        . 'mpaka yarekebishwe.'];
+    }
+
+    // ── Jenga mti kutoka kila hub (BFS) ──
+    $mzazi = []; $mzaziLink = []; $watoto = []; $mpangilio = [];
+    $hubs = array_keys(array_filter($g['nodes'], fn($n) => $n['role'] === 'hub'));
+    $zimeonwa = [];
+    foreach ($hubs as $h) { $zimeonwa[$h] = true; $mpangilio[] = $h; }
+    $foleni = $hubs;
+    while ($foleni) {
+        $sasa = array_shift($foleni);
+        foreach ($g['adj'][$sasa] as $hatua) {
+            $j = $hatua['jirani'];
+            if (isset($zimeonwa[$j])) continue;
+            $zimeonwa[$j]    = true;
+            $mzazi[$j]       = $sasa;
+            $mzaziLink[$j]   = $hatua['link'];
+            $watoto[$sasa][] = $j;
+            $mpangilio[]     = $j;
+            $foleni[]        = $j;
+        }
+    }
+
+    // ── LAN zilizo nyuma ya kila node (kutoka majani kwenda juu) ──
+    $nyuma = [];
+    foreach (array_reverse($mpangilio) as $id) {
+        $zake = [];
+        if ($g['nodes'][$id]['lan']) $zake[] = $g['nodes'][$id]['lan'];
+        foreach ($watoto[$id] ?? [] as $m) $zake = array_merge($zake, $nyuma[$m]);
+        $nyuma[$id] = $zake;
+    }
+
+    // ── Route kwa kila node ──
+    $mipango = [];
+    foreach ($mpangilio as $id) {
+        $route = [];
+
+        // Default route kuelekea hub
+        if (isset($mzazi[$id])) {
+            $l  = $g['links'][$mzaziLink[$id]];
+            $gw = ptpLinkAddr($l, $mzazi[$id]);
+            if ($gw !== null) {
+                $route[] = [
+                    'dst'     => '0.0.0.0/0',
+                    'gw'      => explode('/', $gw)[0],
+                    'kwa_nini' => 'Default: kila kitu kingine kinapitia '
+                                . $g['nodes'][$mzazi[$id]]['jina'],
+                ];
+            }
+        }
+
+        // Route kuelekea kila mtoto
+        foreach ($watoto[$id] ?? [] as $m) {
+            $l  = $g['links'][$mzaziLink[$m]];
+            $gw = ptpLinkAddr($l, $m);
+            if ($gw === null) continue;
+            foreach ($nyuma[$m] as $lan) {
+                $route[] = [
+                    'dst'     => $lan,
+                    'gw'      => explode('/', $gw)[0],
+                    'kwa_nini' => 'Kuelekea ' . $g['nodes'][$m]['jina'],
+                ];
+            }
+        }
+
+        $mipango[$id] = [
+            'node'   => $g['nodes'][$id],
+            'routes' => $route,
+            'anwani' => ptpNodeAddresses($g, $id, $mzazi, $mzaziLink, $watoto),
+        ];
+    }
+
+    return ['ok' => true, 'kosa' => null, 'graph' => $g,
+            'ukaguzi' => $ukaguzi, 'mipango' => $mipango];
+}
+
+/** Anwani za transit zinazopaswa kuwa kwenye node hii, na interface zake. */
+function ptpNodeAddresses(array $g, int $id, array $mzazi, array $mzaziLink, array $watoto): array
+{
+    $out = [];
+    $links = [];
+    if (isset($mzaziLink[$id])) $links[] = $mzaziLink[$id];
+    foreach ($watoto[$id] ?? [] as $m) if (isset($mzaziLink[$m])) $links[] = $mzaziLink[$m];
+
+    foreach ($links as $lid) {
+        $l = $g['links'][$lid];
+        $addr = ptpLinkAddr($l, $id);
+        if ($addr === null) continue;
+        $out[] = [
+            'addr'      => $addr,
+            'interface' => ptpLinkIface($l, $id),
+            'link'      => $l['jina'],
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Hutengeneza amri za RouterOS kwa node MOJA, pamoja na amri za
+ * KURUDISHA.
+ *
+ * Kila kitu kinachotengenezwa kinapata comment "tech5g-ptp". Hii siyo
+ * mapambo: amri ya kurudisha inatafuta KWA COMMENT, hivyo haiwezi
+ * KAMWE kufuta route au anwani ambayo mtu ameiweka kwa mkono. Revert
+ * inayofuta kazi ya mtu mwingine ni mbaya kuliko kutorudisha kabisa.
+ *
+ * Inarudisha ['amri'=>[], 'rudisha'=>[], 'onyo'=>[]]
+ */
+const PTP_CONFIG_TAG = 'tech5g-ptp';
+
+function ptpGenerateConfig(array $mpango): array
+{
+    $amri = []; $rudisha = []; $onyo = [];
+    $tag  = PTP_CONFIG_TAG;
+
+    foreach ($mpango['anwani'] as $a) {
+        if (empty($a['interface'])) {
+            $onyo[] = sprintf(
+                'Anwani %s (link "%s") haiwezi kutengenezwa: interface haijawekwa. '
+              . 'Iweke kwenye fomu ya link.', $a['addr'], $a['link']);
+            continue;
+        }
+        $amri[] = sprintf('/ip address add address=%s interface=%s comment="%s"',
+                          $a['addr'], $a['interface'], $tag);
+        $rudisha[] = sprintf('/ip address remove [find comment="%s" and address=%s]',
+                             $tag, $a['addr']);
+    }
+
+    foreach ($mpango['routes'] as $r) {
+        $amri[] = sprintf('/ip route add dst-address=%s gateway=%s comment="%s"',
+                          $r['dst'], $r['gw'], $tag);
+        $rudisha[] = sprintf('/ip route remove [find comment="%s" and dst-address=%s]',
+                             $tag, $r['dst']);
+    }
+
+    // Kurudisha kunafanyika kinyume cha mpangilio wa kuweka: route
+    // zinaondolewa kabla ya anwani zinazozitegemea.
+    $rudisha = array_reverse($rudisha);
+
+    return ['amri' => $amri, 'rudisha' => $rudisha, 'onyo' => $onyo];
 }

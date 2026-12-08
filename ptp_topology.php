@@ -259,8 +259,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mbps    = ($_POST['expected_mbps'] ?? '') === '' ? null : (int) $_POST['expected_mbps'];
             $km      = ($_POST['distance_km']   ?? '') === '' ? null : (float) $_POST['distance_km'];
 
+            /* Majina ya interface yanaingia NDANI ya amri za RouterOS
+             * zinazotengenezwa. Yakikubaliwa kiholela, mtu angeweza
+             * kuandika `wlan1" ; /system reset-configuration ; "` na
+             * kuingiza amri yake kwenye config inayotengenezwa.
+             * Kwa hiyo yanachujwa HAPA, siyo kukwepwa baadaye:
+             * RouterOS yenyewe inakubali herufi, namba, nukta, mstari
+             * na kistari-chini pekee. */
+            $chuja_if = function ($v): ?string {
+                $v = trim((string) $v);
+                if ($v === '') return null;
+                return preg_match('/^[A-Za-z0-9._-]{1,64}$/', $v) ? $v : false;
+            };
+            $a_if = $chuja_if($_POST['a_interface'] ?? '');
+            $b_if = $chuja_if($_POST['b_interface'] ?? '');
+
             if ($jina === '') {
                 $toast = ['type' => 'error', 'msg' => 'Jina la link linahitajika. ⚠️'];
+            } elseif ($a_if === false || $b_if === false) {
+                $toast = ['type' => 'error', 'msg' =>
+                    'Jina la interface linakubali herufi, namba, . _ na - pekee '
+                  . '(mfano wlan1, ether2, sfp-sfpplus1). ⚠️'];
             } elseif ($a === $b) {
                 $toast = ['type' => 'error', 'msg' => 'Link inahitaji node MBILI tofauti. ⚠️'];
             } elseif (!ptpOwns('network_nodes', $a, $user_id, $conn) ||
@@ -272,19 +291,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($kitendo === 'link_add') {
                     $s = $conn->prepare(
                         "INSERT INTO ptp_links
-                            (user_id, jina, a_node_id, b_node_id, link_type,
-                             frequency_mhz, channel_width, expected_mbps, distance_km, status)
-                         VALUES (?,?,?,?,?,?,?,?,?,?)");
-                    $s->bind_param("isiisiiids", $user_id, $jina, $a, $b, $aina,
-                                   $freq, $width, $mbps, $km, $status);
+                            (user_id, jina, a_node_id, a_interface, b_node_id, b_interface,
+                             link_type, frequency_mhz, channel_width, expected_mbps,
+                             distance_km, status)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+                    $s->bind_param("isisissiiids", $user_id, $jina, $a, $a_if, $b, $b_if,
+                                   $aina, $freq, $width, $mbps, $km, $status);
                 } else {
                     $s = $conn->prepare(
                         "UPDATE ptp_links
-                            SET jina=?, a_node_id=?, b_node_id=?, link_type=?,
+                            SET jina=?, a_node_id=?, a_interface=?, b_node_id=?,
+                                b_interface=?, link_type=?,
                                 frequency_mhz=?, channel_width=?, expected_mbps=?,
                                 distance_km=?, status=?
                           WHERE id=? AND user_id=?");
-                    $s->bind_param("siisiiidsii", $jina, $a, $b, $aina,
+                    $s->bind_param("sisissiiidsii", $jina, $a, $a_if, $b, $b_if, $aina,
                                    $freq, $width, $mbps, $km, $status, $link_id, $user_id);
                 }
                 if ($s->execute()) {
@@ -404,6 +425,7 @@ $peers     = ptpGetAvailablePeers($user_id, 0, $conn);
 $matukio   = ptpRecentEvents($user_id, $conn, 12);
 $idadi_mi  = ptpCountInfrastructure($user_id, $conn);
 $anwani    = ptpGetAllocations($user_id, $conn);
+$mpango_rt = ptpRoutePlan($user_id, $conn);
 $backups   = ptpGetBackups($user_id, $conn, null, 10);
 
 /* Ramani ya anwani kwa lengo, ili jedwali lijue kipi kimetengwa.
@@ -942,11 +964,19 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
                     <option value="<?= (int)$n['id'] ?>" <?= $l['a_node_id']==$n['id']?'selected':'' ?>><?= h($n['site_jina']) ?></option>
                   <?php endforeach; ?>
                 </select></div>
+                <div><label>Interface ya A</label>
+                  <input name="a_interface" value="<?= h($l['a_interface'] ?? '') ?>"
+                         class="mono" placeholder="wlan1" maxlength="64"
+                         pattern="[A-Za-z0-9._-]{1,64}"></div>
                 <div><label>Node B</label><select name="b_node_id">
                   <?php foreach ($nodes as $n): ?>
                     <option value="<?= (int)$n['id'] ?>" <?= $l['b_node_id']==$n['id']?'selected':'' ?>><?= h($n['site_jina']) ?></option>
                   <?php endforeach; ?>
                 </select></div>
+                <div><label>Interface ya B</label>
+                  <input name="b_interface" value="<?= h($l['b_interface'] ?? '') ?>"
+                         class="mono" placeholder="wlan1" maxlength="64"
+                         pattern="[A-Za-z0-9._-]{1,64}"></div>
                 <div><label>Aina</label><select name="link_type">
                   <?php foreach (['wireless','ethernet','fiber'] as $t): ?>
                     <option value="<?= $t ?>" <?= $l['link_type']===$t?'selected':'' ?>><?= $t ?></option>
@@ -993,11 +1023,17 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
               <option value="<?= (int)$n['id'] ?>"><?= h($n['site_jina']) ?> (<?= h($n['node_role']) ?>)</option>
             <?php endforeach; ?>
           </select></div>
+          <div><label>Interface ya A</label>
+            <input name="a_interface" class="mono" placeholder="wlan1" maxlength="64"
+                   pattern="[A-Za-z0-9._-]{1,64}"></div>
           <div><label>Node B *</label><select name="b_node_id" required>
             <?php foreach (array_reverse($nodes) as $n): ?>
               <option value="<?= (int)$n['id'] ?>"><?= h($n['site_jina']) ?> (<?= h($n['node_role']) ?>)</option>
             <?php endforeach; ?>
           </select></div>
+          <div><label>Interface ya B</label>
+            <input name="b_interface" class="mono" placeholder="wlan1" maxlength="64"
+                   pattern="[A-Za-z0-9._-]{1,64}"></div>
           <div><label>Aina</label><select name="link_type">
             <option value="wireless">wireless</option><option value="ethernet">ethernet</option>
             <option value="fiber">fiber</option></select></div>
@@ -1303,6 +1339,122 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     <?php endif; ?>
   </div>
   <?php endif; ?>
+
+  <!-- ══════════ ROUTING (Hatua ya 4) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-route"></i> Routing</h2>
+
+    <?php $mat = $mpango_rt['ukaguzi']['matatizo'] ?? [];
+          $kali  = array_filter($mat, fn($m) => $m['uzito'] === 'critical');
+          $onyo  = array_filter($mat, fn($m) => $m['uzito'] === 'warning');
+          $habari= array_filter($mat, fn($m) => $m['uzito'] === 'info'); ?>
+
+    <p class="empty" style="margin-bottom:14px;">
+      Mtandao wa PtP ulio sahihi ni <strong>mti</strong>: kila site inafikiwa kwa
+      njia MOJA kutoka hub. Mzunguko kwenye mtandao wa wireless ni
+      <strong>broadcast storm</strong> - mtandao mzima unakufa, siyo link moja.
+      Kwa hiyo ukaguzi unatangulia, na route hazihesabiwi kabisa kwenye
+      topology yenye mzunguko.
+    </p>
+
+    <?php if (!$mat): ?>
+      <p class="empty">✅ Topology ni safi. Hakuna tatizo lililoonekana.</p>
+    <?php else: ?>
+    <div class="tscroll"><table>
+      <tr><th style="width:92px;">Uzito</th><th>Tatizo</th></tr>
+      <?php foreach (array_merge($kali, $onyo, $habari) as $m): ?>
+      <tr>
+        <td><span class="pill p-<?= $m['uzito']==='critical' ? 'down'
+                                  : ($m['uzito']==='warning' ? 'degraded' : 'planned') ?>">
+          <?= $m['uzito']==='critical' ? 'kubwa' : ($m['uzito']==='warning' ? 'onyo' : 'habari') ?>
+        </span></td>
+        <td><?= h($m['maelezo']) ?></td>
+      </tr>
+      <?php endforeach; ?>
+    </table></div>
+    <?php endif; ?>
+
+    <?php if (!$mpango_rt['ok']): ?>
+      <div class="warn" style="margin-top:14px;">
+        <strong>Route hazijapangwa.</strong> <?= h($mpango_rt['kosa']) ?>
+      </div>
+    <?php elseif (!$mpango_rt['mipango']): ?>
+      <p class="empty" style="margin-top:14px;">Hakuna node ya kupangia route bado.</p>
+    <?php else: ?>
+
+    <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">
+      Mpango kwa kila node</h3>
+
+    <?php foreach ($mpango_rt['mipango'] as $nid => $mp):
+          $cfg = ptpGenerateConfig($mp); ?>
+    <details>
+      <summary>
+        <?= h($mp['node']['jina']) ?>
+        <span style="color:var(--text-dim);font-weight:400;">
+          · <?= h($mp['node']['role']) ?>
+          · route <?= count($mp['routes']) ?>
+          · anwani <?= count($mp['anwani']) ?>
+          <?php if ($mp['node']['vlan']): ?>· VLAN <?= (int)$mp['node']['vlan'] ?><?php endif; ?>
+          <?php if ($cfg['onyo']): ?>
+            <span class="pill p-degraded">haijakamilika</span>
+          <?php endif; ?>
+        </span>
+      </summary>
+
+      <?php if ($mp['routes']): ?>
+      <div class="tscroll" style="margin-top:10px;"><table>
+        <tr><th>Lengo</th><th>Gateway</th><th>Kwa nini</th></tr>
+        <?php foreach ($mp['routes'] as $r): ?>
+        <tr>
+          <td class="mono"><?= h($r['dst']) ?></td>
+          <td class="mono"><?= h($r['gw']) ?></td>
+          <td style="color:var(--text-dim);"><?= h($r['kwa_nini']) ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </table></div>
+      <?php else: ?>
+        <p class="empty" style="margin-top:10px;">Node hii haihitaji route yoyote.</p>
+      <?php endif; ?>
+
+      <?php foreach ($cfg['onyo'] as $o): ?>
+        <div class="warn" style="margin-top:10px;"><?= h($o) ?></div>
+      <?php endforeach; ?>
+
+      <?php if ($cfg['amri']): ?>
+      <p style="margin:14px 0 6px;font-size:.85rem;color:var(--text-dim);">
+        Amri za RouterOS (ziendeshe kwa mkono kwenye Winbox - mfumo
+        <strong>hauziandiki</strong>):
+      </p>
+      <textarea readonly class="mono" rows="<?= min(12, count($cfg['amri'])) ?>"
+        style="width:100%;background:rgba(0,0,0,.35);color:var(--text);
+               border:1px solid var(--border2);border-radius:8px;padding:10px;
+               font-size:.8rem;resize:vertical;"
+        onclick="this.select()"><?= h(implode("\n", $cfg['amri'])) ?></textarea>
+
+      <p style="margin:12px 0 6px;font-size:.85rem;color:var(--text-dim);">
+        Amri za <strong>kurudisha</strong> (zinatafuta kwa comment
+        <span class="mono"><?= h(PTP_CONFIG_TAG) ?></span>, hivyo haziwezi kufuta
+        kazi uliyoiweka kwa mkono):
+      </p>
+      <textarea readonly class="mono" rows="<?= min(12, count($cfg['rudisha'])) ?>"
+        style="width:100%;background:rgba(0,0,0,.35);color:var(--text-dim);
+               border:1px solid var(--border2);border-radius:8px;padding:10px;
+               font-size:.8rem;resize:vertical;"
+        onclick="this.select()"><?= h(implode("\n", $cfg['rudisha'])) ?></textarea>
+      <?php endif; ?>
+    </details>
+    <?php endforeach; ?>
+
+    <div class="warn" style="margin-top:16px;">
+      <strong>Mfumo HAUANDIKI chochote kwenye router.</strong> Amri hizi ni za
+      kusoma na kuendesha mwenyewe. Kabla ya kuendesha zozote kwenye site ya
+      mbali, chukua backup (juu), kisha weka
+      <strong>wavu wa usalama</strong>: scheduler inayoendesha amri za kurudisha
+      baada ya dakika chache ikiwa hutaifuta. Ukikata link, inafyatuka na link
+      inarudi; ukibaki unaifikia router, unaifuta na mabadiliko yanabaki.
+    </div>
+    <?php endif; ?>
+  </div>
 
   <!-- ══════════ MATUKIO ══════════ -->
   <div class="card">

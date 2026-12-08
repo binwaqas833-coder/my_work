@@ -514,6 +514,26 @@ endpoint before every change; `config_revisions` chained by
 `previous_revision_id`; rollback re-applies the previous export; a scheduled
 pre-change backup verified by checksum.
 
+> **[CORRECTION — 2026-12-08, from implementing Phase 3]** Two parts of that
+> proposal did not survive contact with RouterOS and were **not** built as written:
+>
+> 1. **"Rollback re-applies the previous export" is unsafe.** An `/export` is full of
+>    `add` lines. Re-applying it to a router that still holds those items produces
+>    *duplicates*, not the previous state. The only true whole-config restore is
+>    `/system/reset-configuration` followed by import — which drops the link by
+>    definition, i.e. the exact outcome rollback exists to prevent. Shipped instead:
+>    an exact line **diff** (`ptpConfigDiff()`, which ignores the per-export
+>    timestamp), manual targeted revert, and `ptpSafetyNetScript()` — a
+>    *commit-confirmed* scheduler that undoes a change after N minutes unless
+>    cancelled. There is deliberately no "restore everything" button.
+> 2. **`/system/backup` is not used.** It writes a file onto the router, which is
+>    itself a write and can fill a small hAP/RB's disk. Backups use `/export` only,
+>    which returns text and creates nothing. `show-sensitive` is never passed.
+>
+> Also note: comparing a stored backup to the live config by raw `sha256` cannot
+> work — RouterOS restamps every export — so the write gate compares via the diff.
+> `config_revisions` was not needed; `config_backups` + the diff covers it.
+
 ---
 
 ## 13. Security requirements

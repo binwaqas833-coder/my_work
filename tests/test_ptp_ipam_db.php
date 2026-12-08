@@ -215,6 +215,42 @@ $ev2 = $conn->query("SELECT node_id, link_id FROM network_events
 thibitisha(count($ev2) === 2 && (int)$ev2[0]['link_id'] === 1,
     'tukio la transit linaandika link_id, siyo node_id');
 
+kikundi('IPAM DB: kutenga mara mbili HAKUVUJISHI anwani');
+
+/* Bug halisi iliyogunduliwa 2026-12-08: kubonyeza "Tenga" mara mbili
+ * kulitenga /30 NYINGINE kwa link ileile. transit_networks (yenye
+ * UNIQUE link_id) iliyoelekeza kwenye mpya, na ya kwanza ikabaki
+ * imehifadhiwa MILELE bila kitu kinachoirejelea. Kwa /30 64 pekee kwa
+ * hub, mibonyezo michache ingemaliza nafasi. */
+$kabla = (int)$conn->query("SELECT COUNT(*) c FROM ip_allocations
+                             WHERE released_at IS NULL")->fetch_assoc()['c'];
+
+$tena_lan = ptpAllocateSiteLan($conn, 7, 1);
+thibitisha($tena_lan['ok'] === true, 'kutenga LAN mara ya pili kunafanikiwa');
+thibitisha($tena_lan['cidr'] === $r1['cidr'],
+    'kunarudisha LAN ILEILE (' . $r1['cidr'] . '), siyo mpya');
+thibitisha(($tena_lan['ilikuwepo'] ?? false) === true, 'inaeleza kuwa ilikuwepo');
+
+$tena_tr = ptpAllocateTransit($conn, 7, 1);
+thibitisha($tena_tr['ok'] === true, 'kutenga transit mara ya pili kunafanikiwa');
+thibitisha($tena_tr['cidr'] === $t1['cidr'],
+    'kunarudisha /30 ILEILE (' . $t1['cidr'] . '), siyo mpya');
+
+$baada = (int)$conn->query("SELECT COUNT(*) c FROM ip_allocations
+                             WHERE released_at IS NULL")->fetch_assoc()['c'];
+thibitisha($kabla === $baada,
+    "idadi ya anwani HAIJABADILIKA ($kabla -> $baada) - hakuna uvujaji");
+
+$mara2 = $conn->query("SELECT assigned_type, assigned_id, COUNT(*) c
+                         FROM ip_allocations WHERE released_at IS NULL
+                        GROUP BY assigned_type, assigned_id HAVING c > 1")
+              ->fetch_all(MYSQLI_ASSOC);
+thibitisha(count($mara2) === 0,
+    'hakuna lengo lenye anwani MBILI zinazotumika kwa wakati mmoja');
+
+$tn_idadi = (int)$conn->query("SELECT COUNT(*) c FROM transit_networks")->fetch_assoc()['c'];
+thibitisha($tn_idadi === 2, 'transit_networks bado ina safu 2');
+
 kikundi('IPAM DB: kuachia na kutumia tena');
 
 $aid = (int)$conn->query("SELECT id FROM ip_allocations WHERE cidr='10.128.193.0/24'")
