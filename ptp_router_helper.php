@@ -969,9 +969,10 @@ function ptpTakeBackup($conn, int $user_id, int $endpoint_id,
  * tayari na lijaribiwe kabla andiko la kwanza kuandikwa - siyo kuongezwa
  * haraka siku andiko linapohitajika.
  */
-function ptpWriteAllowed($conn, int $user_id, int $endpoint_id, ?string &$kosa = null): bool
+function ptpWriteAllowed($conn, int $user_id, int $endpoint_id,
+                        ?string &$kosa = null, $API = null): bool
 {
-    $stmt = $conn->prepare('SELECT id, taken_at FROM config_backups
+    $stmt = $conn->prepare('SELECT id, taken_at, sha256, config_text FROM config_backups
                              WHERE endpoint_id = ? AND user_id = ?
                              ORDER BY id DESC LIMIT 1');
     $stmt->bind_param('ii', $endpoint_id, $user_id);
@@ -983,8 +984,255 @@ function ptpWriteAllowed($conn, int $user_id, int $endpoint_id, ?string &$kosa =
         $kosa = 'Hakuna backup ya router hii. Chukua backup kwanza.';
         return false;
     }
+
+    // ── KUKAGUA KUTOFAUTIANA (drift) ──
+    // "Backup ipo" PEKEE siyo usalama. Backup ya miezi mitatu iliyopita,
+    // wakati mtu amebadilisha router kwa mkono tangu wakati huo, INADANGANYA:
+    // kurudisha nyuma kungeweka config ambayo HAIJAWAHI kuwa sahihi.
+    // Lango halisi ni: backup ya mwisho LAZIMA ilingane na kilichopo
+    // kwenye router SASA HIVI.
+    if ($API === null) {
+        $kosa = 'Hakuna muunganisho wa router wa kukagua kama config imebadilika.';
+        return false;
+    }
+    $sasa = ptpExportConfig($API);
+    if ($sasa === null) {
+        $kosa = 'Haiwezekani kusoma config ya sasa, hivyo usalama hauwezi kuthibitishwa.';
+        return false;
+    }
+    // Kulinganisha kwa sha256 ya maandishi GHAFI KUNGEKUWA KOSA KUBWA:
+    // RouterOS inaandika muda mpya kwenye KILA `/export`, hivyo sha
+    // inabadilika kila mara hata config isipobadilika hata kidogo.
+    // Lango lingekuwa limefungwa MILELE na hakuna andiko lingewahi
+    // kuruhusiwa. Kwa hiyo tunatumia ptpConfigDiff(), ambayo inapuuza
+    // mstari wa muda na nafasi tupu, na kuuliza swali SAHIHI:
+    // "je kuna kilichobadilika KWELI?"
+    $tofauti = ptpConfigDiff((string) $bk['config_text'], $sasa);
+    if ($tofauti['imebadilika']) {
+        $kosa = sprintf(
+            'Config ya router IMEBADILIKA tangu backup ya mwisho (%s): '
+          . 'mistari %d imeondolewa, %d imeongezwa. '
+          . 'Chukua backup mpya kabla ya kuandika.',
+            $bk['taken_at'], count($tofauti['ondolewa']), count($tofauti['ongezwa']));
+        return false;
+    }
+
     $kosa = null;
     return true;
+}
+
+// =====================================================================
+// HATUA YA 3 (c): KURUDI NYUMA (ROLLBACK)
+// ---------------------------------------------------------------------
+// ⚠️ UKWELI MUHIMU: `/export` HAIWEZI kurudishwa kiotomatiki.
+// Export imejaa mistari ya `add`. Ukiiendesha tena kwenye router
+// ambayo tayari ina vitu hivyo, unaPATA NAKALA MBILI, siyo config ya
+// zamani. Njia pekee ya "kurudisha kila kitu" ni
+// `/system/reset-configuration` kisha import - ambayo INAKATA link
+// yenyewe. Kwenye router ya site ya mbali hiyo ni safari.
+//
+// Kwa hiyo kurudi nyuma hapa KUNA SEHEMU TATU, na hakuna
+// inayojifanya kurudisha config nzima kwa kubonyeza kitufe kimoja:
+//
+//   1. ptpConfigDiff()  - KUONA kilichobadilika. Kusoma pekee.
+//   2. ptpWriteAllowed() - lango: backup LAZIMA ilingane na router.
+//   3. ptpSafetyNetScript() - wavu wa usalama: scheduler inayorudisha
+//      mabadiliko YENYEWE baada ya dakika kadhaa ikiwa HUTAFUTA.
+//      Hii ndiyo "commit confirmed" ya Junos / "reload in 5" ya Cisco.
+//
+// Namba 3 ndiyo inayofanya andiko lolote la baadaye liweze
+// kuvumilika: ukikata link, scheduler inafyatuka na link inarudi.
+// Ukibaki unaifikia router, unafuta scheduler na mabadiliko yanabaki.
+// =====================================================================
+
+/** Mistari inayofanana mwanzoni mwa safu mbili. */
+function _ptpMwanzoSawa(array $a, array $b): int
+{
+    $n = min(count($a), count($b));
+    for ($i = 0; $i < $n; $i++) if ($a[$i] !== $b[$i]) return $i;
+    return $n;
+}
+
+/**
+ * LCS ya safu mbili ndogo. Inarudisha jozi za index zinazolingana.
+ * Ina kinga ya ukubwa: config kubwa mno inarudisha null, na mwitaji
+ * anaonyesha "zote zimebadilika" badala ya kutumia GB ya kumbukumbu.
+ */
+function _ptpLcs(array $a, array $b): ?array
+{
+    $n = count($a); $m = count($b);
+    if ($n * $m > 400000) return null;          // kinga ya kumbukumbu
+    if ($n === 0 || $m === 0) return [];
+
+    $dp = array_fill(0, $n + 1, array_fill(0, $m + 1, 0));
+    for ($i = $n - 1; $i >= 0; $i--) {
+        for ($j = $m - 1; $j >= 0; $j--) {
+            $dp[$i][$j] = ($a[$i] === $b[$j])
+                ? $dp[$i + 1][$j + 1] + 1
+                : max($dp[$i + 1][$j], $dp[$i][$j + 1]);
+        }
+    }
+    $jozi = []; $i = 0; $j = 0;
+    while ($i < $n && $j < $m) {
+        if ($a[$i] === $b[$j])            { $jozi[] = [$i, $j]; $i++; $j++; }
+        elseif ($dp[$i + 1][$j] >= $dp[$i][$j + 1]) $i++;
+        else                                        $j++;
+    }
+    return $jozi;
+}
+
+/**
+ * Tofauti kati ya config mbili, mstari kwa mstari.
+ *
+ * Inarudisha:
+ *   ['ondolewa' => [['no'=>int,'txt'=>string], ...],   // vilivyokuwepo
+ *    'ongezwa'  => [['no'=>int,'txt'=>string], ...],   // vilivyoongezwa
+ *    'sawa'     => int,
+ *    'imebadilika' => bool,
+ *    'kubwa_mno'   => bool]                            // LCS imerukwa
+ *
+ * Namba za mistari ni za binadamu (zinaanzia 1).
+ */
+function ptpConfigDiff(string $zamani, string $sasa): array
+{
+    // Mistari ya muda ya RouterOS (`# dec/08/2026 10:40:02 by RouterOS`)
+    // inabadilika KILA export. Bila kuiondoa, kila diff ingeonyesha
+    // mabadiliko wakati hakuna lolote lililobadilika.
+    $safisha = function (string $txt): array {
+        $out = [];
+        foreach (preg_split('/\r\n|\r|\n/', $txt) as $mstari) {
+            $t = rtrim($mstari);
+            if ($t === '') continue;
+            if (preg_match('/^#\s*\w{3}\/\d{2}\/\d{4}\s/', $t)) continue;
+            $out[] = $t;
+        }
+        return $out;
+    };
+
+    $a = $safisha($zamani);
+    $b = $safisha($sasa);
+
+    $mwanzo = _ptpMwanzoSawa($a, $b);
+    $a2 = array_slice($a, $mwanzo);
+    $b2 = array_slice($b, $mwanzo);
+    $mwisho = _ptpMwanzoSawa(array_reverse($a2), array_reverse($b2));
+    $katiA  = array_slice($a2, 0, count($a2) - $mwisho);
+    $katiB  = array_slice($b2, 0, count($b2) - $mwisho);
+
+    $ondolewa = []; $ongezwa = []; $kubwa_mno = false;
+    $jozi = _ptpLcs(array_values($katiA), array_values($katiB));
+
+    if ($jozi === null) {
+        $kubwa_mno = true;
+        foreach ($katiA as $k => $t) $ondolewa[] = ['no' => $mwanzo + $k + 1, 'txt' => $t];
+        foreach ($katiB as $k => $t) $ongezwa[]  = ['no' => $mwanzo + $k + 1, 'txt' => $t];
+    } else {
+        $sawaA = []; $sawaB = [];
+        foreach ($jozi as [$i, $j]) { $sawaA[$i] = true; $sawaB[$j] = true; }
+        foreach ($katiA as $k => $t)
+            if (!isset($sawaA[$k])) $ondolewa[] = ['no' => $mwanzo + $k + 1, 'txt' => $t];
+        foreach ($katiB as $k => $t)
+            if (!isset($sawaB[$k])) $ongezwa[]  = ['no' => $mwanzo + $k + 1, 'txt' => $t];
+    }
+
+    return [
+        'ondolewa'    => $ondolewa,
+        'ongezwa'     => $ongezwa,
+        'sawa'        => count($a) - count($ondolewa),
+        'imebadilika' => (bool) ($ondolewa || $ongezwa),
+        'kubwa_mno'   => $kubwa_mno,
+    ];
+}
+
+/** Hukwepa herufi kwa ajili ya maandishi ya ndani ya " " ya RouterOS. */
+function ptpRosEscape(string $txt): string
+{
+    return str_replace(['\\', '"', '$', "\n", "\r"],
+                       ['\\\\', '\\"', '\\$', '', ''], $txt);
+}
+
+/**
+ * WAVU WA USALAMA ("commit confirmed").
+ *
+ * Hutengeneza scheduler ya RouterOS inayoendesha amri za KURUDISHA
+ * baada ya dakika $dakika, kisha kujifuta. Mtiririko:
+ *
+ *   1. weka scheduler (amri ya 'weka')
+ *   2. fanya mabadiliko yako
+ *   3. bado unaifikia router? futa scheduler (amri ya 'futa')
+ *      link imekatika? scheduler inafyatuka, config inarudi,
+ *      link inarudi - HAKUNA SAFARI.
+ *
+ * Hatua ya 1 ni ANDIKO. Ndiyo andiko la KWANZA litakaloruhusiwa
+ * kwenye router ya PtP, na kwa makusudi: wavu unakuja kabla ya kitu
+ * kinachohitaji wavu.
+ *
+ * @param string[] $amri_za_kurudisha amri za RouterOS za kurudisha hali
+ * @return array|null ['jina','weka','futa','dakika'] au null kwa pingamizi
+ */
+function ptpSafetyNetScript(array $amri_za_kurudisha, int $dakika = 5,
+                            string $kiambishi = 'ptp-revert'): ?array
+{
+    if ($dakika < 1 || $dakika > 60) return null;    // nje ya mantiki
+    $amri = array_values(array_filter(array_map('trim', $amri_za_kurudisha),
+                                      fn($x) => $x !== ''));
+    if (!$amri) return null;
+
+    // Jina fupi, salama, la kipekee - scheduler nyingi haziwezi kuchanganyika
+    $jina = $kiambishi . '-' . substr(hash('sha256', implode("\n", $amri)), 0, 8);
+
+    // on-event inajifuta YENYEWE kwanza, ndipo inarudisha. Ikiwa
+    // kurudisha kutashindwa, scheduler haitajaribu tena milele.
+    $tukio = sprintf('/system scheduler remove [find name="%s"]; %s',
+                     $jina, implode('; ', $amri));
+
+    // `interval=Nm` PEKEE, bila `start-time`. RouterOS inaanza kuhesabu
+    // mara tu scheduler inapowekwa, hivyo kufyatuka kwa kwanza ni baada
+    // ya dakika N - jambo lililo wazi na linalotabirika.
+    // `start-time=startup` INGEKUWA na maana tata kwenye router
+    // iliyowashwa siku nyingi zilizopita, hivyo haitumiki.
+    $weka = sprintf(
+        '/system scheduler add name="%s" interval=%dm on-event="%s" comment="%s"',
+        $jina, $dakika, ptpRosEscape($tukio),
+        'Tech5G: wavu wa usalama. Ikifyatuka, mabadiliko yamerudishwa.');
+
+    $futa = sprintf('/system scheduler remove [find name="%s"]', $jina);
+
+    return ['jina' => $jina, 'weka' => $weka, 'futa' => $futa, 'dakika' => $dakika];
+}
+
+/**
+ * Huandaa kurudi nyuma: hulinganisha backup na config ya SASA, na
+ * kurudisha maelezo ya kibinadamu ya kinachopaswa kufanywa.
+ *
+ * HAIANDIKI kitu. Kwa sasa matokeo yake ni ya kusomwa na mtu,
+ * ayafanye kwa mkono kwenye Winbox - ndiyo njia pekee iliyo salama
+ * mpaka andiko lithibitishwe kwenye router halisi.
+ */
+function ptpRollbackPreview($conn, int $user_id, int $backup_id): array
+{
+    $bk = ptpGetBackupText($user_id, $conn, $backup_id);
+    if (!$bk) return ['ok' => false, 'kosa' => 'Backup haipo au si yako.'];
+
+    $q = $conn->prepare('SELECT endpoint_id FROM config_backups WHERE id = ? AND user_id = ?');
+    $q->bind_param('ii', $backup_id, $user_id);
+    $q->execute();
+    $row = $q->get_result()->fetch_assoc();
+    $q->close();
+    $ep = (int) ($row['endpoint_id'] ?? 0);
+
+    $API = ptpEndpointConnection($ep, $user_id, $conn);
+    if ($API === null)
+        return ['ok' => false,
+                'kosa' => 'Haiwezi kuunganisha na router, hivyo tofauti haiwezi kuonyeshwa.'];
+
+    $sasa = ptpExportConfig($API);
+    $API->disconnect();
+    if ($sasa === null)
+        return ['ok' => false, 'kosa' => '/export hairudishi config inayoeleweka.'];
+
+    $tofauti = ptpConfigDiff($bk['config_text'], $sasa);
+    return ['ok' => true, 'kosa' => null, 'backup' => $bk, 'tofauti' => $tofauti];
 }
 
 /** Backup za endpoint, mpya kwanza. HAIRUDISHI config_text (ni kubwa). */

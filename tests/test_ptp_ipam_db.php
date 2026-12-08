@@ -79,6 +79,12 @@ foreach ([
                     link_id INT NOT NULL, cidr VARCHAR(45) NOT NULL,
                     a_address VARCHAR(45) NOT NULL, b_address VARCHAR(45) NOT NULL,
                     UNIQUE KEY uq_transit_link (link_id), UNIQUE KEY uq_transit_cidr (cidr))",
+ "config_backups (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
+                  endpoint_id INT NOT NULL, taken_at DATETIME NOT NULL,
+                  chanzo VARCHAR(12) NOT NULL DEFAULT 'manual',
+                  ros_version VARCHAR(32) NULL, identity VARCHAR(120) NULL,
+                  mistari INT NOT NULL DEFAULT 0, sha256 CHAR(64) NOT NULL,
+                  config_text MEDIUMTEXT NOT NULL)",
  "network_events (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
                   link_id INT NULL, node_id INT NULL, severity VARCHAR(10) NOT NULL,
                   kind VARCHAR(40) NOT NULL, detail TEXT NOT NULL,
@@ -87,7 +93,7 @@ foreach ([
     $conn->query("CREATE TABLE IF NOT EXISTS $ddl ENGINE=InnoDB");
 }
 foreach (['ip_allocations','transit_networks','network_events','ptp_links',
-          'network_nodes','wg_peers','sites','users','ip_pools'] as $t) {
+          'network_nodes','wg_peers','sites','users','ip_pools','config_backups'] as $t) {
     $conn->query("DELETE FROM `$t`");
 }
 
@@ -252,5 +258,106 @@ foreach ($transit as $z) {
     if ($n < ip2long('10.64.0.0') || $n > ip2long('10.79.255.255')) $nje2++;
 }
 thibitisha($nje2 === 0, 'transit zote ziko ndani ya 10.64.0.0/12 (ziko kwenye AllowedIPs)');
+
+
+/* =====================================================================
+ * HATUA YA 3 (c): LANGO LA KUANDIKA
+ * ===================================================================*/
+
+kikundi('Lango: ptpWriteAllowed() inakataa backup iliyopitwa na wakati');
+
+class ApiYaKuigizaDb {
+    public bool $connected = true;
+    private $jibu;
+    public function __construct($jibu) { $this->jibu = $jibu; }
+    public function comm(string $amri, array $args = []) { return $this->jibu; }
+    public function disconnect(): void { $this->connected = false; }
+}
+
+$cfg_asili = "# dec/08/2026 10:40:02 by RouterOS 7.14.3\n"
+           . "/interface wireless\nset wlan1 frequency=5500\n"
+           . "/ip address\nadd address=10.64.1.1/30 interface=wlan1\n";
+$cfg_mpya  = str_replace('frequency=5500', 'frequency=5580', $cfg_asili);
+
+$api_asili = new ApiYaKuigizaDb([['ret' => $cfg_asili]]);
+$api_mpya  = new ApiYaKuigizaDb([['ret' => $cfg_mpya]]);
+
+// Bado hakuna backup kabisa
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_asili) === false,
+    'bila backup yoyote -> andiko limekataliwa');
+thibitisha(str_contains($kosa ?? '', 'backup'), 'kosa linataja backup');
+
+// Weka backup inayolingana na config ya sasa
+$sha = hash('sha256', trim($cfg_asili));
+$mistari = substr_count(trim($cfg_asili), "\n") + 1;
+$st = $conn->prepare("INSERT INTO config_backups
+    (user_id, endpoint_id, taken_at, chanzo, mistari, sha256, config_text)
+    VALUES (7, 1, NOW(), 'manual', ?, ?, ?)");
+$txt = trim($cfg_asili);
+$st->bind_param('iss', $mistari, $sha, $txt);
+$st->execute(); $st->close();
+
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_asili) === true,
+    'backup inayolingana na router -> andiko limeruhusiwa');
+thibitisha($kosa === null, 'hakuna kosa linapokuwa sawa');
+
+// ── KIINI: config imebadilika tangu backup ──
+// Hii ndiyo hali hatari: backup IPO, lakini router IMEBADILIKA.
+// Kurudi nyuma kungeweka config ambayo si ya router hii.
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_mpya) === false,
+    'router imebadilika tangu backup -> andiko LIMEKATALIWA');
+thibitisha(str_contains($kosa ?? '', 'IMEBADILIKA'),
+    'kosa linaeleza config imebadilika, siyo "hakuna backup"');
+thibitisha(str_contains($kosa ?? '', 'backup mpya'),
+    'kosa linamwambia mtumiaji afanye nini');
+
+// Bila muunganisho hakuna njia ya kujua - lazima ikatae
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, null) === false,
+    'bila muunganisho wa router -> andiko limekataliwa (haikisii)');
+
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, new ApiYaKuigizaDb(null)) === false,
+    '/export isiyoeleweka -> andiko limekataliwa');
+
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 999, 1, $kosa, $api_asili) === false,
+    'reseller mwingine hawezi kupita kwenye lango la router hii');
+
+/* ── KINGA DHIDI YA LANGO LILILOFUNGWA MILELE ──
+ * RouterOS inaandika muda mpya kwenye KILA /export. Lango likilinganisha
+ * sha256 ya maandishi ghafi, halitawahi kufunguka - hata sekunde moja
+ * baada ya backup. Jaribio hili ndilo lililogundua hilo.
+ */
+kikundi('Lango: muda wa export HAUPASWI kufunga lango');
+
+$cfg_muda = str_replace('10:40:02', '22:15:01', $cfg_asili);
+thibitisha(hash('sha256', trim($cfg_muda)) !== $sha,
+    'sha ghafi INABADILIKA na muda (ndiyo mtego)');
+thibitisha(ptpConfigDiff(trim($cfg_asili), trim($cfg_muda))['imebadilika'] === false,
+    'ptpConfigDiff() inaona hakuna mabadiliko ya kweli');
+
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, new ApiYaKuigizaDb([['ret' => $cfg_muda]])) === true,
+    'muda tu umebadilika -> lango BADO LIKO WAZI (siyo kufungwa milele)');
+
+// Na bado likatae mabadiliko ya kweli yaliyofichwa nyuma ya muda mpya
+$cfg_muda_na_freq = str_replace('frequency=5500', 'frequency=5580', $cfg_muda);
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa,
+             new ApiYaKuigizaDb([['ret' => $cfg_muda_na_freq]])) === false,
+    'mabadiliko ya kweli pamoja na muda mpya -> bado limekataliwa');
+thibitisha(str_contains($kosa ?? '', 'mistari 1 imeondolewa'),
+    'kosa linahesabu mistari iliyobadilika');
+
+// Nafasi tupu na mistari mitupu pia hazipaswi kufunga lango
+$cfg_nafasi = str_replace("/ip address\n", "/ip address  \n\n", $cfg_muda);
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa,
+             new ApiYaKuigizaDb([['ret' => $cfg_nafasi]])) === true,
+    'nafasi tupu hazifungi lango');
 
 $conn->close();

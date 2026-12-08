@@ -59,7 +59,8 @@ foreach (['test_payment_proof.php', 'test_no_unproofed_credit.php',
           'test_recovery_db_integration.php',
           'test_payout_hold_db.php', 'test_opening_baseline_db.php',
           'test_ptp_metrics.php', 'test_ptp_ipam.php',
-          'test_ptp_backup.php', 'test_ptp_ipam_db.php'] as $f) {
+          'test_ptp_backup.php', 'test_ptp_rollback.php',
+          'test_ptp_ipam_db.php'] as $f) {
     require $dir . '/' . $f;
 }
 

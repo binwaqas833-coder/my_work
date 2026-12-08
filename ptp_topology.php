@@ -30,6 +30,7 @@ require_once 'ptp_router_helper.php';
 $user_id  = (int) $_SESSION['user_id'];
 $is_admin = (($_SESSION['role'] ?? '') === 'admin');
 $toast    = null;
+$rollback = null;      // matokeo ya ptpRollbackPreview(), yakiombwa
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -359,6 +360,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        /* ── Kurudi nyuma: KUONA tofauti, siyo kurudisha ──
+         * Hakuna kitufe cha "rudisha config yote" kwa makusudi.
+         * `/export` haiwezi kuendeshwa tena juu ya config iliyopo
+         * (ingetoa nakala mbili), na njia pekee ya kurudisha kila kitu
+         * ni reset - ambayo inakata link ya site ya mbali.
+         */
+        elseif ($kitendo === 'backup_diff') {
+            $bid = (int) ($_POST['backup_id'] ?? 0);
+            $rollback = ptpRollbackPreview($conn, $user_id, $bid);
+            if (!$rollback['ok']) {
+                $toast = ['type' => 'error', 'msg' => $rollback['kosa']];
+                $rollback = null;
+            } elseif (!$rollback['tofauti']['imebadilika']) {
+                $toast = ['type' => 'success',
+                          'msg' => 'Config ya router INALINGANA na backup hii. ✅'];
+            } else {
+                $t = $rollback['tofauti'];
+                $toast = ['type' => 'error', 'msg' => sprintf(
+                    'Config IMEBADILIKA: mistari %d imeondolewa, %d imeongezwa. ⚠️',
+                    count($t['ondolewa']), count($t['ongezwa']))];
+            }
+        }
+
         } catch (mysqli_sql_exception $e) {
             $toast = ['type' => 'error', 'msg' => ptpDbErrorMsg($e)];
             if (function_exists('logSystemError')) {
@@ -504,7 +528,8 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:11px;margin-bottom:12px;}
     .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;
          border:1px solid var(--accent);background:rgba(7,247,147,.15);color:var(--accent);
-         font-weight:600;font-size:.86rem;cursor:pointer;font-family:inherit;}
+         font-weight:600;font-size:.86rem;cursor:pointer;font-family:inherit;
+         text-decoration:none;}
     .btn:hover{background:rgba(7,247,147,.26);}
     .btn-sm{padding:5px 10px;font-size:.78rem;border-radius:8px;}
     .btn-ghost{border-color:var(--border2);background:rgba(255,255,255,.07);color:var(--text-dim);}
@@ -1189,7 +1214,7 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     <?php if ($backups): ?>
     <h3 style="margin:18px 0 8px;font-size:.95rem;color:var(--text-dim);">Backup 10 za karibuni</h3>
     <div class="tscroll"><table>
-      <tr><th>Muda</th><th>Endpoint</th><th>Identity</th><th>RouterOS</th><th>Mistari</th><th>Alama</th></tr>
+      <tr><th>Muda</th><th>Endpoint</th><th>Identity</th><th>RouterOS</th><th>Mistari</th><th>Alama</th><th></th></tr>
       <?php foreach ($backups as $b): ?>
       <tr>
         <td class="mono"><?= h($b['taken_at']) ?></td>
@@ -1198,11 +1223,86 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
         <td class="mono"><?= h($b['ros_version'] ?: '—') ?></td>
         <td class="mono"><?= (int)$b['mistari'] ?></td>
         <td class="mono" style="color:var(--text-dim);"><?= h(substr($b['sha256'], 0, 12)) ?></td>
+        <td style="text-align:right;white-space:nowrap;">
+          <form method="POST" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+            <input type="hidden" name="kitendo" value="backup_diff">
+            <input type="hidden" name="backup_id" value="<?= (int)$b['id'] ?>">
+            <button class="btn btn-sm btn-ghost" type="submit">Linganisha</button>
+          </form>
+          <a class="btn btn-sm btn-ghost"
+             href="ptp_backup_download.php?id=<?= (int)$b['id'] ?>">Pakua</a>
+        </td>
       </tr>
       <?php endforeach; ?>
     </table></div>
     <?php endif; ?>
   </div>
+
+  <?php if ($rollback && $rollback['ok']):
+        $tf = $rollback['tofauti']; ?>
+  <!-- ══════════ TOFAUTI YA CONFIG (Hatua ya 3c) ══════════ -->
+  <div class="card">
+    <h2><i class="fa-solid fa-code-compare"></i> Tofauti na backup ya
+        <?= h($rollback['backup']['taken_at']) ?></h2>
+
+    <?php if (!$tf['imebadilika']): ?>
+      <p class="empty">
+        Config ya router <strong>inalingana kabisa</strong> na backup hii.
+        Hakuna cha kurudisha.
+      </p>
+    <?php else: ?>
+      <p class="empty" style="margin-bottom:12px;">
+        Mistari <strong><?= count($tf['ondolewa']) ?></strong> imeondolewa,
+        <strong><?= count($tf['ongezwa']) ?></strong> imeongezwa tangu backup hii.
+        Mstari wa muda wa <span class="mono">/export</span> umepuuzwa.
+        <?php if ($tf['kubwa_mno']): ?>
+          <br><em>Config ni kubwa mno kulinganisha mstari kwa mstari -
+          imeonyeshwa kwa ujumla.</em>
+        <?php endif; ?>
+      </p>
+
+      <?php
+      /* Mistari inachanganywa na kupangwa kwa namba ili mabadiliko ya
+       * mstari MMOJA (mf. frequency 5500 -> 5580) yaonekane pamoja.
+       * Kuorodhesha "zilizoondolewa zote" kisha "zilizoongezwa zote"
+       * kunatenganisha jozi na kufanya diff iwe ngumu kusoma. */
+      $mistari_diff = [];
+      foreach ($tf['ondolewa'] as $x) $mistari_diff[] = $x + ['aina' => '-'];
+      foreach ($tf['ongezwa']  as $x) $mistari_diff[] = $x + ['aina' => '+'];
+      usort($mistari_diff, function ($a, $b) {
+          return [$a['no'], $a['aina'] === '-' ? 0 : 1]
+             <=> [$b['no'], $b['aina'] === '-' ? 0 : 1];
+      });
+      ?>
+      <div class="tscroll" style="max-height:420px;overflow:auto;">
+        <table style="font-size:.82rem;">
+          <?php foreach ($mistari_diff as $x):
+                $ni_ondoa = $x['aina'] === '-'; ?>
+          <tr>
+            <td class="mono" style="width:56px;color:var(--text-dim);text-align:right;">
+              <?= (int)$x['no'] ?></td>
+            <td class="mono" style="<?= $ni_ondoa
+                   ? 'color:#ff8a8a;background:rgba(255,80,80,.07);'
+                   : 'color:#7ee3a8;background:rgba(60,220,130,.07);' ?>">
+              <?= $ni_ondoa ? '−' : '+' ?> <?= h($x['txt']) ?></td>
+          </tr>
+          <?php endforeach; ?>
+        </table>
+      </div>
+
+      <div class="warn" style="margin-top:14px;">
+        <strong>Hakuna kitufe cha "rudisha yote", na ni kwa makusudi.</strong>
+        <span class="mono">/export</span> imejaa mistari ya <span class="mono">add</span> -
+        ukiiendesha juu ya config iliyopo unapata nakala mbili za kila kitu,
+        siyo config ya zamani. Njia pekee ya kurudisha kila kitu ni reset,
+        ambayo inakata link ya site ya mbali. Tumia orodha hii kurudisha
+        <strong>kipengele unachohitaji</strong> kwa mkono kwenye Winbox,
+        au bonyeza <strong>Pakua</strong> upate faili nzima.
+      </div>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
 
   <!-- ══════════ MATUKIO ══════════ -->
   <div class="card">
