@@ -72,4 +72,13 @@ if ($t['fail'] > 0) {
     exit(1);
 }
 echo "\033[32mZOTE ZIMEPITA\033[0m\n";
+
+// Majaribio mawili HAYAENDESHWI hapa - yanahitaji mazingira mengine.
+// Yanaorodheshwa ili yasisahaulike.
+if (getenv('PTP_TEST_DB') === false) {
+    echo "\033[33m↻ test_ptp_ipam_db.php imerukwa.\033[0m "
+       . "Endesha: PTP_TEST_DB=ptp_ipam_test php tests/run.php\n";
+}
+echo "\033[33m↻ test_ipam_vs_provisioner.sh ni ya bash.\033[0m "
+   . "Endesha: bash tests/test_ipam_vs_provisioner.sh\n";
 exit(0);
