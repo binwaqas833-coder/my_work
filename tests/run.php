@@ -58,11 +58,7 @@ foreach (['test_payment_proof.php', 'test_no_unproofed_credit.php',
           'test_payout_holds.php', 'test_opening_baselines.php',
           'test_recovery_db_integration.php',
           'test_payout_hold_db.php', 'test_opening_baseline_db.php',
-          'test_ptp_metrics.php', 'test_ptp_ipam.php',
-          'test_ptp_backup.php', 'test_ptp_rollback.php',
-          'test_ptp_routing.php', 'test_ptp_resilience.php',
-          'test_ptp_ipam_db.php', 'test_ptp_routing_db.php',
-          'test_ptp_policy.php'] as $f) {
+          'test_router_safety.php', 'test_ppp.php', 'test_ppp_db.php'] as $f) {
     require $dir . '/' . $f;
 }
 
@@ -76,12 +72,9 @@ if ($t['fail'] > 0) {
 }
 echo "\033[32mZOTE ZIMEPITA\033[0m\n";
 
-// Majaribio mawili HAYAENDESHWI hapa - yanahitaji mazingira mengine.
-// Yanaorodheshwa ili yasisahaulike.
-if (getenv('PTP_TEST_DB') === false) {
-    echo "\033[33m↻ test_ptp_ipam_db.php imerukwa.\033[0m "
-       . "Endesha: PTP_TEST_DB=ptp_ipam_test php tests/run.php\n";
+// Majaribio ya DB halisi yanarukwa bila mazingira ya majaribio.
+if (getenv('TEST_DB') === false) {
+    echo "\033[33m↻ test_ppp_db.php imerukwa.\033[0m "
+       . "Endesha: TEST_DB=tech5g_test php tests/run.php\n";
 }
-echo "\033[33m↻ test_ipam_vs_provisioner.sh ni ya bash.\033[0m "
-   . "Endesha: bash tests/test_ipam_vs_provisioner.sh\n";
 exit(0);

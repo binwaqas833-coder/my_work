@@ -527,7 +527,7 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
             <a href="my_mikrotiks.php"><div class="nav-icon"><i class="fa-solid fa-server"></i></div>My Mikrotiks</a>
         </li>
         <li>
-            <a href="ptp_topology.php"><div class="nav-icon"><i class="fa-solid fa-tower-broadcast"></i></div>Mtandao wa PtP</a>
+            <a href="ppp_customers.php"><div class="nav-icon"><i class="fa-solid fa-users-rectangle"></i></div>Wateja wa PPPoE</a>
         </li>
         <li id="nav-mipangilio">
             <a onclick="onyeshaSection('mipangilio')"><div class="nav-icon"><i class="fa-solid fa-sliders"></i></div>Mipangilio</a>
