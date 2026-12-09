@@ -97,8 +97,29 @@ every visible string in 22 pages must be extracted.
 
 | File | Lines | Status |
 |---|---|---|
-| `voucher_list.php` | 346 | **Zero references anywhere.** Unreachable. |
-| `index_backup.php` | 664 | Backup file in the web root. Returns HTTP 400. |
+| `voucher_list.php` | 346 | **Zero references anywhere.** Unreachable. **DELETED** 2026-12-09. |
+
+### ⚠️ CORRECTION — `index_backup.php` is NOT dead code
+
+My first pass called this a "backup file in the web root" because of its name
+and because it returned HTTP 400. **That was wrong, and the name is
+dangerously misleading.** It is the **live hotspot captive portal**:
+
+- Every router's `login.html` redirects to
+  `index_backup.php?router_id=N&mac=...` (`mikrotik_setup.php`).
+- It is registered in the walled garden as *"Portal yenyewe"*
+  (`walled_garden_sync.php`).
+- `lipia.php` receives its payment form.
+- `unganisha_vocha.php` receives its voucher-redemption form.
+- `trial_handler.php` redirects back to it on error.
+
+The HTTP 400 was it correctly rejecting a request with no `router_id`/`mac`.
+
+**It must not be deleted or renamed.** Renaming would require reflashing
+`login.html` on every router, and the apex URL is baked into each one.
+
+It does need the redesign — it is the page every paying customer sees — and it
+should be **renamed last, if ever**, as a coordinated router-config change.
 
 `generate_vouchers.php` (301 lines) is referenced only inside log strings and
 comments — it appears to be reachable by direct URL only. **Needs your
@@ -264,10 +285,22 @@ check and reseller-isolation filter behaves as before.
 2. **`index_backup.php`** (664 lines in the web root) — may I remove it?
 3. **`generate_vouchers.php`** — is it in daily use via direct URL, or
    superseded?
-4. **Default language** — the product is Swahili-first today. Should EN or SW
-   be the default for a new reseller?
-5. **Dark mode** — the current product is dark; the brief asks for light.
-   Light only, or light with an optional dark theme?
-6. **"Hotspot subscribers"** — do you want a customer entity derived from
-   phone numbers across `vouchers` / `payment_transactions`? That is a
-   product decision with backend work behind it.
+4. ~~**Default language**~~ — **DECIDED: Swahili default.** `$_SESSION['lang']`
+   defaults to `sw`; EN is opt-in via the switcher.
+5. ~~**Dark mode**~~ — **DECIDED: light only.** No dark theme. The token block
+   carries a single light surface set, which removes a whole class of
+   contrast testing.
+6. **"Hotspot subscribers"** — still open. Do you want a customer entity
+   derived from phone numbers across `vouchers` / `payment_transactions`?
+   A product decision with backend work behind it.
+
+### Decisions recorded 2026-12-09
+
+| Decision | Answer |
+|---|---|
+| `voucher_list.php` | **Delete** — done |
+| `index_backup.php` | **Keep** — it is the live portal (see correction above) |
+| Default language | **Swahili** |
+| Theme | **Light only** |
+| `generate_vouchers.php` | still open |
+| Hotspot subscribers | still open |
