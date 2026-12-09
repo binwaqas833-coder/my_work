@@ -50,6 +50,7 @@ require_once $APP_DIR . '/login_signup.php';      // config.php + $conn
 require_once $APP_DIR . '/routeros_api.class.php';
 require_once $APP_DIR . '/error_logger.php';
 require_once $APP_DIR . '/mailer_helper.php';
+require_once __DIR__ . '/sms_helper.php';   // SMS ya router (Kliqo)
 
 $ts = date('Y-m-d H:i:s');
 
@@ -71,6 +72,7 @@ $res = $conn->query(
             -- ya kutegemea - alert isiyofika ni sawa na kutokuwepo.
             COALESCE(NULLIF(u.alert_email,''), u.email) AS alert_email,
             u.notify_station_offline,
+            u.phone,
             rh.status AS hali_ya_zamani, rh.consecutive_failures, rh.last_ok_at
        FROM mikrotik_configs mc
        JOIN users u          ON u.id = mc.user_id
@@ -215,6 +217,31 @@ function pimaRouter(string $ip, int $port, string $user, string $pass): array
  */
 function arifuReseller(array $r, bool $imezima, string $kosa): void
 {
+    // ── SMS KWANZA, kisha barua pepe ──
+    //
+    // Ipo HAPA, ndani ya arifuReseller(), kwa sababu hii ni sehemu
+    // MOJA inayoitwa kwa mipito YOTE miwili (imezima / imerudi), na
+    // mlaji wake anaiita kwa MABADILIKO ya hali pekee - siyo kila
+    // mzunguko. Kuiweka kwenye tawi la nje kungemaanisha nakala mbili.
+    //
+    // SMS inatumwa kabla ya barua pepe kwa makusudi: reseller
+    // aliyekimbilia kuangalia umeme anaihitaji sasa, na barua pepe
+    // huchukua muda kufika (na port 25 imezibwa, hivyo inapita relay).
+    //
+    // Inaheshimu notify_station_offline ILE ILE ya barua pepe:
+    // aliyezima arifa hapaswi kupigiwa SMS badala yake. Lakini
+    // HAITEGEMEI alert_email - mtu anaweza kuwa hana barua pepe na
+    // bado anataka SMS.
+    if ((int) ($r['notify_station_offline'] ?? 1) && function_exists('smsRouterHali')) {
+        global $conn;
+        if ($conn) {
+            smsRouterHali($conn, (int) $r['user_id'], (int) $r['router_id'],
+                          $r['phone'] ?? null,
+                          (string) ($r['router_label'] ?: $r['mikrotik_ip']),
+                          $imezima);
+        }
+    }
+
     if (empty($r['alert_email']) || !(int)($r['notify_station_offline'] ?? 1)) {
         return;
     }

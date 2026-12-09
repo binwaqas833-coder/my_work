@@ -76,6 +76,7 @@ require_once $APP_DIR . '/login_signup.php';        // config.php + $conn
 require_once $APP_DIR . '/routeros_api.class.php';
 require_once $APP_DIR . '/error_logger.php';
 require_once $APP_DIR . '/mikrotik_helper.php';
+require_once __DIR__ . '/sms_helper.php';   // SMS ya vocha (Kliqo)
 
 $DRY = in_array('--dry-run', $argv ?? [], true);
 $ts  = date('Y-m-d H:i:s');
@@ -193,7 +194,18 @@ foreach ($kwa_router as $router_id => $vocha) {
         $upd = $conn->prepare("UPDATE vouchers SET status = 'expired' WHERE id = ? AND status = 'used'");
         $upd->bind_param("i", $v['id']);
         $upd->execute();
+        $zimebadilika = $upd->affected_rows;
         $upd->close();
+
+        // SMS inatumwa TU kama safu imebadilika KWELI. affected_rows = 0
+        // maana yake mzunguko mwingine ulitangulia (au hali ilikuwa si
+        // 'used'), na kutuma hapo kungemaanisha SMS mbili kwa vocha moja.
+        // Reference ya vocha ni kinga ya pili, lakini hii ni ya kwanza
+        // na ni ya bure.
+        if ($zimebadilika > 0 && function_exists('smsVochaImeisha')) {
+            smsVochaImeisha($conn, (int) $user_id, (int) $v['id'],
+                            $v['phone'] ?? null, (string) $code);
+        }
 
         $jumla_zilizokatwa++;
         $hali = ($imezimwa === null) ? 'hakuwepo MikroTik' : 'amezimwa';

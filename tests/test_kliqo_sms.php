@@ -102,6 +102,52 @@ foreach ($templates as $jina => $t) {
 $t = smsTemplatePppOnyo(str_repeat('M', 40), '2026-12-15', 25000);
 thibitisha(kliqoSegments($t) === 1, 'onyo lenye jina la herufi 40 bado ni sehemu MOJA');
 
+kikundi('Kliqo: template za hotspot na reseller');
+
+// Hizi ni SMS za wateja HALISI (hotspot ~69 vocha/siku). Jina la
+// reseller, label ya router na kodi ya vocha zote zinatoka kwa
+// watumiaji, hivyo zinajaribiwa kwa HALI MBAYA ZAIDI: data ndefu
+// kupita kiasi. Sehemu mbili = bei mara mbili kwa SMS 1,350 za mwezi.
+$hotspot = [
+    'vocha'            => smsTemplateVocha('SK-609909', 30),
+    'vocha_kodi_ndefu' => smsTemplateVocha('ABCD-123456789012345678', 1),
+    'vocha_imeisha'    => smsTemplateVochaImeisha('ABCD-123456789012345678'),
+    'karibu'           => smsTemplateResellerKaribu('Hafidh Daddy'),
+    'karibu_jina_refu' => smsTemplateResellerKaribu(str_repeat('M', 60)),
+    'usajili'          => smsTemplateUsajiliHai(str_repeat('N', 60), '2027-12-09'),
+    'cashout'          => smsTemplateCashOut(9999999, '255712345678'),
+    'router_down'      => smsTemplateRouterHali(str_repeat('R', 60), true),
+    'router_up'        => smsTemplateRouterHali(str_repeat('R', 60), false),
+];
+foreach ($hotspot as $jina => $t) {
+    thibitisha(kliqoNiGsm7($t), "template '$jina' ni GSM-7");
+    thibitisha(kliqoSegments($t) === 1,
+        "template '$jina' ni sehemu MOJA (" . mb_strlen($t) . " herufi)");
+    thibitisha(strpos($t, 'Tech5G') === 0, "template '$jina' inaanza na 'Tech5G'");
+}
+
+// Kodi ya vocha LAZIMA ionekane - huo ndiyo kusudi lote la SMS hii.
+thibitisha(strpos(smsTemplateVocha('SK-609909', 1), 'SK-609909') !== false,
+    'SMS ya vocha INA kodi (ndiyo kusudi lake)');
+// Ujumbe wa router uliozima unataja kwamba pesa HAZIPOTEI - hilo ndiyo
+// swali la kwanza la reseller.
+thibitisha(strpos(smsTemplateRouterHali('X', true), 'HAZIPOTEI') !== false,
+    'SMS ya router iliyozima inasema pesa HAZIPOTEI');
+
+linganisha('siku 1',  smsMuda(1),  'siku 1');
+linganisha('wiki 1',  smsMuda(7),  'wiki 1');
+linganisha('mwezi 1', smsMuda(30), 'mwezi 1');
+linganisha('siku 14', smsMuda(14), 'siku 14 (nyingine)');
+
+kikundi('Kliqo: swichi ya kuzima aina');
+
+// Bei haijulikani na vocha ni ~1,350 kwa mwezi, hivyo uwezo wa kuzima
+// aina MOJA bila kugusa code ni muhimu.
+thibitisha(smsAinaImezimwa('voucher_issued') === (SMS_AINA_ZIMEZIMWA !== ''
+    && in_array('voucher_issued', array_map('trim', explode(',', strtolower(SMS_AINA_ZIMEZIMWA))), true)),
+    'smsAinaImezimwa inakubaliana na SMS_AINA_ZIMEZIMWA');
+thibitisha(smsAinaImezimwa('aina_isiyopo') === false, 'aina isiyo kwenye orodha HAIJAZIMWA');
+
 kikundi('Kliqo: reference');
 
 linganisha('SMS-PPPEXP-412-' . date('Ymd'), smsRef('pppexp', 412), 'reference ya kila siku');
@@ -371,6 +417,78 @@ if (!KLIQO_ENABLED) {
         'malipo-offline bado inakiri pesa imepokelewa');
 } else {
     thibitisha(true, 'imerukwa: KLIQO_API_KEY ipo, hatutumi SMS halisi');
+}
+
+kikundi('Kliqo DB: hotspot na reseller - kutuma mara mbili');
+
+// Aina iliyozimwa inarudi KABLA ya kuandika rekodi, hivyo haiwezi
+// kuwa 'duplicate'. Majaribio ya dedupe yanahitaji aina ziwe hai.
+$aina_hai = !smsAinaImezimwa('voucher_issued') && !smsAinaImezimwa('cashout_paid')
+         && !smsAinaImezimwa('reseller_welcome') && !smsAinaImezimwa('router_alert');
+
+if (!KLIQO_ENABLED && $aina_hai) {
+    // VOCHA: reference ni ya voucher_id, BILA tarehe. Vocha moja =
+    // SMS moja kabisa. Hii ni muhimu kwa sababu completeVoucherPayment
+    // inaweza kufikiwa na webhook YA SNIPPE (inajaribu mara 5), poll ya
+    // ukurasa, NA cron ya retry_pending_vouchers - njia TATU kwa vocha
+    // moja.
+    $r1 = smsVochaImetolewa($conn, 4, 5001, '0712345678', 'SK-609909', 1);
+    thibitisha($r1['duplicate'] === false, 'SMS ya vocha ya kwanza');
+    $r2 = smsVochaImetolewa($conn, 4, 5001, '0712345678', 'SK-609909', 1);
+    thibitisha($r2['duplicate'] === true,
+        'njia ya pili kwa vocha ILE ILE: SMS MOJA (webhook+poll+cron)');
+
+    $r3 = smsVochaImetolewa($conn, 4, 5002, '0712345678', 'SK-609910', 1);
+    thibitisha($r3['duplicate'] === false, 'vocha NYINGINE = SMS nyingine');
+
+    // Mteja hana namba: HAKUNA rekodi (hakuna kitu kilichoweza kutumwa).
+    $kabla = (int) $conn->query("SELECT COUNT(*) c FROM sms_messages")->fetch_assoc()['c'];
+    $r = smsVochaImetolewa($conn, 4, 5003, null, 'SK-609911', 1);
+    linganisha('no_phone', $r['hali'], 'vocha bila namba: no_phone');
+    linganisha($kabla, (int) $conn->query("SELECT COUNT(*) c FROM sms_messages")->fetch_assoc()['c'],
+        'vocha bila namba: HAKUNA rekodi');
+
+    // CASH-OUT: poll inakimbia kila dakika 5; payout moja = SMS moja.
+    $r1 = smsCashOutImelipwa($conn, 4, 77, '0712345678', 50000);
+    $r2 = smsCashOutImelipwa($conn, 4, 77, '0712345678', 50000);
+    thibitisha($r1['duplicate'] === false && $r2['duplicate'] === true,
+        'cash-out: poll inayorudiwa = SMS MOJA');
+
+    // KARIBU: mara moja kwa reseller, milele.
+    $r1 = smsResellerKaribu($conn, 9, '0712345678', 'Said');
+    $r2 = smsResellerKaribu($conn, 9, '0712345678', 'Said');
+    thibitisha($r1['duplicate'] === false && $r2['duplicate'] === true,
+        'karibu: kuthibitisha tena = SMS MOJA');
+
+    // ROUTER: reference ina SAA, hivyo router inayoparuka haitumi
+    // SMS 100 kwa siku - mara moja kwa saa kwa kila mpito.
+    $r1 = smsRouterHali($conn, 4, 12, '0712345678', 'MKOANI 2', true);
+    $r2 = smsRouterHali($conn, 4, 12, '0712345678', 'MKOANI 2', true);
+    thibitisha($r1['duplicate'] === false && $r2['duplicate'] === true,
+        'router: imezima mara mbili saa moja = SMS MOJA');
+    // Lakini 'imerudi' ni tukio TOFAUTI na 'imezima'.
+    $r3 = smsRouterHali($conn, 4, 12, '0712345678', 'MKOANI 2', false);
+    thibitisha($r3['duplicate'] === false, 'router: imerudi ni tukio tofauti na imezima');
+} else {
+    thibitisha(true, KLIQO_ENABLED
+        ? 'imerukwa: KLIQO_API_KEY ipo, hatutumi SMS halisi'
+        : 'imerukwa: aina fulani zimezimwa (SMS_AINA_ZIMEZIMWA)');
+}
+
+kikundi('Kliqo DB: aina iliyozimwa HAIACHI rekodi');
+
+// Endesha kwa SMS_AINA_ZIMEZIMWA="voucher_issued" ili kuona hii
+// ikifanya kazi. Bila hiyo, tunakagua tu kwamba haijazimwa.
+if (smsAinaImezimwa('voucher_issued')) {
+    $kabla = (int) $conn->query("SELECT COUNT(*) c FROM sms_messages")->fetch_assoc()['c'];
+    $r = smsVochaImetolewa($conn, 4, 6001, '0712345678', 'SK-700001', 1);
+    linganisha('imezimwa', $r['hali'], 'aina iliyozimwa: hali = imezimwa');
+    thibitisha($r['imetumwa'] === false, 'aina iliyozimwa: HAKUNA SMS');
+    linganisha($kabla, (int) $conn->query("SELECT COUNT(*) c FROM sms_messages")->fetch_assoc()['c'],
+        'aina iliyozimwa: HAKUNA rekodi iliyoandikwa');
+} else {
+    thibitisha(smsAinaImezimwa('voucher_issued') === false,
+        'voucher_issued haijazimwa kwenye mazingira haya');
 }
 
 $conn->query("DROP TABLE IF EXISTS sms_messages");

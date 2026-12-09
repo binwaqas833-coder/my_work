@@ -49,6 +49,22 @@ if (!function_exists('kliqoSendSms')) {
 // Urefu wa juu wa template zetu. Zote zinapaswa kutoshea SMS MOJA.
 if (!defined('SMS_UREFU_MMOJA')) define('SMS_UREFU_MMOJA', 160);
 
+/**
+ * Je aina hii ya SMS imezimwa kwa mkono?
+ *
+ * Swichi ya kila aina. Bei ya SMS haijulikani (ona config.php), hivyo
+ * uwezo wa kuzima aina MOJA bila kugusa code ni muhimu - mfano
+ * kuzima SMS za vocha (~1,350 kwa mwezi) na kuacha zile za malipo.
+ */
+function smsAinaImezimwa(string $aina): bool
+{
+    if (SMS_AINA_ZIMEZIMWA === '') {
+        return false;
+    }
+    $zimezimwa = array_map('trim', explode(',', strtolower(SMS_AINA_ZIMEZIMWA)));
+    return in_array(strtolower($aina), $zimezimwa, true);
+}
+
 // ══════════════════════════════════════════════════════════════════
 //  1. REFERENCE
 // ══════════════════════════════════════════════════════════════════
@@ -246,6 +262,14 @@ function smsTuma($conn, string $phone, string $message, string $ref,
     try {
         if (!SMS_ENABLED) {
             return $jibu(false, false, false, null, 'off', 'SMS zimezimwa (SMS_ENABLED=0).');
+        }
+        // Aina hii imezimwa kwa mkono? Tunarudi KABLA ya kuandika
+        // rekodi: aina iliyozimwa haipaswi kuacha athari, vinginevyo
+        // ukurasa wa matumizi ungeonyesha SMS ambazo hazikuwahi
+        // kuwaza kutumwa.
+        if (smsAinaImezimwa($aina)) {
+            return $jibu(false, false, false, null, 'imezimwa',
+                         'Aina "' . $aina . '" imezimwa (SMS_AINA_ZIMEZIMWA).');
         }
         if (!kliqoPhoneValid($phone)) {
             return $jibu(false, false, false, null, 'bad_phone',
@@ -605,4 +629,177 @@ function smsZaKaribuni($conn, ?int $user_id = null, int $kikomo = 50): array
     $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
     $st->close();
     return $rows;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  8. HOTSPOT (VOCHA) NA RESELLER
+// ══════════════════════════════════════════════════════════════════
+//
+// Hizi ni SMS za wateja HALISI wa Tech5G. Awamu ya kwanza ya SMS
+// iligusa PPPoE pekee, na ppp_customers ni TUPU - hivyo mfumo wote wa
+// SMS ulikuwa umejengwa lakini haukufika mtu hata mmoja. Wateja wa
+// kweli ni wa hotspot: ~69 vocha kwa siku, ~1,353 kwa mwezi zenye
+// namba ya simu.
+//
+// ── URefu: KILA TEMPLATE NI SEHEMU MOJA, HATA KWA DATA MBAYA ──
+//
+// Jina la reseller, label ya router na kodi ya vocha zote zinatoka
+// kwa watumiaji, hivyo zinaweza kuwa ndefu kupita kiasi. Zote
+// zinakatwa kwa mb_substr KABLA ya kuingia kwenye template.
+// tests/test_kliqo_sms.php inakagua kila moja kwa data ya hali
+// mbaya zaidi (jina la herufi 60, label ya herufi 60).
+
+/** Mzunguko kwa Kiswahili, kwa ujumbe wa vocha. */
+function smsMuda(int $siku): string
+{
+    if ($siku === 1)  return 'siku 1';
+    if ($siku === 7)  return 'wiki 1';
+    if ($siku === 30) return 'mwezi 1';
+    return 'siku ' . $siku;
+}
+
+/**
+ * VOCHA IMETOLEWA - ujumbe muhimu kuliko zote hapa.
+ *
+ * Mteja amelipa na kodi yake inaonekana kwenye SKRINI pekee. Akifunga
+ * ukurasa, au intaneti ikikatika kabla aione, amelipa na hana kitu -
+ * na hali ya 'paid-pending-voucher' inathibitisha hilo hutokea.
+ * SMS inafanya kodi IREJESHEKE: iko kwenye simu yake, haiwezi
+ * kupotea kwa kufunga ukurasa.
+ */
+function smsTemplateVocha(string $kodi, int $siku): string
+{
+    return 'Tech5G: Vocha yako ni ' . mb_substr($kodi, 0, 16)
+         . '. Muda: ' . smsMuda($siku)
+         . '. Hifadhi namba hii ili uingie tena. Asante.';
+}
+
+/** Vocha muda wake umeisha. */
+function smsTemplateVochaImeisha(string $kodi): string
+{
+    return 'Tech5G: Vocha ' . mb_substr($kodi, 0, 16)
+         . ' muda wake umeisha. Nunua nyingine ili kuendelea na intaneti. Asante.';
+}
+
+/** Reseller amethibitisha barua pepe - akaunti ni hai. */
+function smsTemplateResellerKaribu(string $jina): string
+{
+    return 'Tech5G: Hongera ' . smsJinaFupi($jina, 'rafiki')
+         . '! Akaunti yako imethibitishwa. Ingia tech5g.co.tz kuanza kutoa vocha. Karibu.';
+}
+
+/** Usajili (subscription) umeanza. */
+function smsTemplateUsajiliHai(string $jina, ?string $unaisha): string
+{
+    return 'Tech5G: Hongera ' . smsJinaFupi($jina, 'rafiki')
+         . '! Usajili wako umeanza, unaisha ' . smsTarehe($unaisha)
+         . '. Karibu Tech5G.';
+}
+
+/** Cash-out imefanikiwa. */
+function smsTemplateCashOut($kiasi, string $simu): string
+{
+    return 'Tech5G: Malipo yako ya TSh ' . smsPesa($kiasi)
+         . ' yametumwa kwa ' . kliqoLocalPhone($simu) . '. Asante.';
+}
+
+/**
+ * Router imezima au imerudi.
+ *
+ * Ujumbe wa kuzima unasema WAZI athari kwa mteja ("wateja hawatapata
+ * vocha") na kwamba pesa HAZIPOTEI - hiyo ndiyo swali la kwanza la
+ * reseller, na barua pepe iliyopo inalijibu vivyo hivyo.
+ */
+function smsTemplateRouterHali(string $label, bool $imezima): string
+{
+    $l = mb_substr($label, 0, 24);
+    return $imezima
+        ? 'Tech5G: Router ' . $l . ' haifikiki. Wateja hawatapata vocha mpaka irudi. '
+          . 'Pesa zao HAZIPOTEI. Angalia umeme na intaneti.'
+        : 'Tech5G: Router ' . $l . ' imerudi mtandaoni. Vocha zilizosubiri zinatolewa sasa.';
+}
+
+// ── Wiring ──
+//
+// Zote zinarudisha array na HAZITUPI exception (smsTuma inashughulikia
+// hilo). Zote zinakagua namba kwanza: mteja asiye na namba HAACHI
+// rekodi, kwa sababu hakuna kitu kilichokuwa kinaweza kutumwa.
+
+/** Vocha imetolewa. Reference ni ya vocha - mara MOJA kabisa. */
+function smsVochaImetolewa($conn, int $user_id, int $voucher_id, ?string $simu,
+                           string $kodi, int $siku): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    return smsTuma($conn, $simu, smsTemplateVocha($kodi, $siku),
+                   smsRef('VOCHA', $voucher_id, ''), 'voucher_issued', $user_id);
+}
+
+/** Vocha imeisha muda. */
+function smsVochaImeisha($conn, int $user_id, int $voucher_id, ?string $simu,
+                         string $kodi): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    return smsTuma($conn, $simu, smsTemplateVochaImeisha($kodi),
+                   smsRef('VOCHAEXP', $voucher_id, ''), 'voucher_expired', $user_id);
+}
+
+/** Reseller amethibitishwa. */
+function smsResellerKaribu($conn, int $user_id, ?string $simu, string $jina): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    return smsTuma($conn, $simu, smsTemplateResellerKaribu($jina),
+                   smsRef('KARIBU', $user_id, ''), 'reseller_welcome', $user_id);
+}
+
+/** Usajili umeanza. Reference ina mwaka: usajili ni wa mwaka mmoja. */
+function smsUsajiliHai($conn, int $user_id, ?string $simu, string $jina,
+                       ?string $unaisha): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    return smsTuma($conn, $simu, smsTemplateUsajiliHai($jina, $unaisha),
+                   smsRef('USAJILI', $user_id, 'Y'), 'subscription_active', $user_id);
+}
+
+/** Cash-out imefanikiwa. Reference ni ya payout - mara MOJA kabisa. */
+function smsCashOutImelipwa($conn, int $user_id, int $payout_id, ?string $simu,
+                            $kiasi): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    return smsTuma($conn, $simu, smsTemplateCashOut($kiasi, $simu),
+                   smsRef('CASHOUT', $payout_id, ''), 'cashout_paid', $user_id);
+}
+
+/**
+ * Router imezima/imerudi.
+ *
+ * Reference ina SAA, siyo siku: router inayoparuka (flapping) ingeweza
+ * kutuma SMS nyingi kwa siku moja, lakini mara moja kwa saa kwa kila
+ * mpito ni kiwango kinachovumilika. (router_health_check.php yenyewe
+ * inatangaza kwa MABADILIKO ya hali pekee, hivyo hii ni safu ya pili.)
+ */
+function smsRouterHali($conn, int $user_id, int $router_id, ?string $simu,
+                       string $label, bool $imezima): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    $hali = $imezima ? 'DOWN' : 'UP';
+    return smsTuma($conn, $simu, smsTemplateRouterHali($label, $imezima),
+                   smsRef('RTR' . $hali, $router_id, 'YmdH'), 'router_alert', $user_id);
 }

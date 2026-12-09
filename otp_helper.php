@@ -16,6 +16,7 @@
  */
 
 require_once __DIR__ . '/mailer.php';
+require_once __DIR__ . '/sms_helper.php';   // SMS ya karibu (Kliqo)
 
 define('OTP_LENGTH',           6);
 define('OTP_TTL_MINUTES',      10);
@@ -154,7 +155,28 @@ function otpVerify($conn, int $user_id, string $code): array
     );
     $ok->bind_param("i", $user_id);
     $ok->execute();
+    $zimebadilika = $ok->affected_rows;
     $ok->close();
+
+    // ── SMS YA KARIBU ──
+    // affected_rows > 0 pekee: kuthibitisha mara ya pili (mtu
+    // akibonyeza tena) HAIPASWI kutuma SMS ya pili. Reference ya
+    // user_id ni kinga ya pili.
+    if ($zimebadilika > 0 && function_exists('smsResellerKaribu')) {
+        try {
+            $q = $conn->prepare("SELECT phone, username FROM users WHERE id = ? LIMIT 1");
+            $q->bind_param("i", $user_id);
+            $q->execute();
+            $mtu = $q->get_result()->fetch_assoc();
+            $q->close();
+            if ($mtu) {
+                smsResellerKaribu($conn, (int) $user_id, $mtu['phone'] ?? null,
+                                  (string) ($mtu['username'] ?? ''));
+            }
+        } catch (Throwable $e) {
+            // SMS ya karibu HAIPASWI kuzuia uthibitisho wa barua pepe.
+        }
+    }
 
     return ['ok' => true, 'msg' => 'Barua pepe yako imethibitishwa!'];
 }

@@ -34,6 +34,7 @@
 
 require_once __DIR__ . '/snippe_client.php';
 require_once __DIR__ . '/error_logger.php';
+require_once __DIR__ . '/sms_helper.php';   // SMS ya cash-out (Kliqo)
 require_once __DIR__ . '/balance_helper.php';  // getRouterBalance() - uthibitisho kabla ya kutuma
 require_once __DIR__ . '/payout_hold_helper.php';  // payoutActiveHold() - hold ya reseller mmoja
 
@@ -381,7 +382,19 @@ function pollPayoutStatus($conn, array $payout): string
         $u = $conn->prepare("UPDATE payout_requests SET status='success', updated_at=NOW() WHERE id=? AND status='awaiting_approval'");
         $u->bind_param("i", $id);
         $u->execute();
+        $zimebadilika = $u->affected_rows;
         $u->close();
+
+        // ── SMS: pesa zimetumwa ──
+        // affected_rows > 0 pekee: poll inakimbia kila dakika 5, na
+        // hali ikiwa 'success' tayari, SMS ya pili haitakiwi. Reference
+        // ya payout_id ni kinga ya pili.
+        if ($zimebadilika > 0 && function_exists('smsCashOutImelipwa')) {
+            smsCashOutImelipwa($conn, (int) $payout['user_id'], $id,
+                               $payout['phone_number'] ?? null,
+                               $payout['amount'] ?? 0);
+        }
+
         return 'success';
     }
 

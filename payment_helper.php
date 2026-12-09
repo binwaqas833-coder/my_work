@@ -298,6 +298,29 @@ function completeVoucherPayment($conn, $transaction_id, string $uthibitisho)
                            'gateway_reference' => $txn['gateway_reference'] ?? '']]);
     }
 
+    // ── SMS YA VOCHA ──
+    //
+    // HATUA YA MWISHO KWA MAKUSUDI. Vocha imetengenezwa, imepandishwa
+    // router, muamala umewekwa 'completed', ada imekokotolewa. Kila
+    // kitu cha thamani kimekwisha, hivyo SMS haiwezi kuvunja chochote.
+    //
+    // KWA NINI HII NI MUHIMU KULIKO SMS ZOTE NYINGINE: kodi ya vocha
+    // inaonekana kwenye SKRINI pekee. Mteja akifunga ukurasa, au
+    // intaneti ikikatika kabla aione, AMELIPA NA HANA KITU. Hali ya
+    // 'paid-pending-voucher' kwenye mfumo huu ni uthibitisho kwamba
+    // hilo hutokea. SMS inafanya kodi IREJESHEKE - iko kwenye simu
+    // yake, haiwezi kupotea kwa kufunga ukurasa.
+    //
+    // function_exists(): payment_helper.php HAIPAKII sms_helper.php,
+    // kwa makusudi - ni mfumo ule ule wa ppp_helper.php. Majaribio ya
+    // njia ya malipo hayahitaji jedwali za SMS, na mfumo unaweza
+    // kukimbia bila lango la SMS kabisa. Bila module, hakuna SMS;
+    // kuna vocha, ambayo ndiyo muhimu.
+    if (function_exists('smsVochaImetolewa')) {
+        smsVochaImetolewa($conn, (int) $user_id, (int) $voucher_db_id,
+                          $txn['phone'] ?? null, $voucher_code, (int) $duration_days);
+    }
+
     return ['status' => 'completed', 'voucher_code' => $voucher_code, 'message' => 'Malipo yamekamilika.'];
 }
 

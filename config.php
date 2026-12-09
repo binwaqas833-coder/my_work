@@ -213,6 +213,21 @@ define('SMS_ENABLED', strtolower((string)(getenv('SMS_ENABLED') ?: '1')) !== '0'
 // na maana.
 define('SMS_BEI_KWA_SEHEMU', (float)(getenv('SMS_BEI_KWA_SEHEMU') ?: 0));
 
+// Aina za SMS ZILIZOZIMWA, zikitenganishwa kwa koma.
+//
+// KWA NINI HII IPO: bei ya SMS moja HAIJULIKANI (quote ni 404,
+// wallet.view haipo, na price_tzs inarudi 0.00). Vocha ni ~45 kwa
+// siku, hivyo SMS ya vocha pekee ni ~1,350 kwa mwezi. Bila swichi
+// hii, njia PEKEE ya kuzima aina moja ingekuwa kubadilisha code na
+// kupeleka upya - na hiyo si kitu unachotaka kufanya saa 11 usiku
+// salio likiisha.
+//
+// Mfano: SMS_AINA_ZIMEZIMWA="voucher_expired,router_alert"
+// Aina: voucher_issued, voucher_expired, reseller_welcome,
+//       subscription_active, cashout_paid, router_alert,
+//       ppp_expiry_warning, ppp_expired, ppp_payment
+define('SMS_AINA_ZIMEZIMWA', getenv('SMS_AINA_ZIMEZIMWA') ?: '');
+
 // MOCK: bila API key (mfano PC yako ya development) mfumo unaiga malipo
 // yanayofanikiwa baada ya sekunde chache, ili uweze kutest bila pesa halisi.
 // Hakuna njia ya kuwasha mock pale API key ilipo — production KAMWE

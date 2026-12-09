@@ -206,6 +206,28 @@ function completeSubscriptionPayment($conn, $transaction_id): array
     $uu->execute();
     $uu->close();
 
+    // ── SMS: usajili umeanza ──
+    // Reference ina MWAKA ('Y'), kwa sababu usajili ni wa mwaka mmoja:
+    // kuhuisha mwaka ujao ni tukio jipya linalostahili SMS yake.
+    if (function_exists('smsUsajiliHai')) {
+        try {
+            $q = $conn->prepare("SELECT phone, username, subscription_expires
+                                   FROM users WHERE id = ? LIMIT 1");
+            $uid = (int) $row['user_id'];
+            $q->bind_param("i", $uid);
+            $q->execute();
+            $mtu = $q->get_result()->fetch_assoc();
+            $q->close();
+            if ($mtu) {
+                smsUsajiliHai($conn, $uid, $mtu['phone'] ?? null,
+                              (string) ($mtu['username'] ?? ''),
+                              $mtu['subscription_expires'] ?? null);
+            }
+        } catch (Throwable $e) {
+            // SMS HAIPASWI kuzuia usajili uliokwisha kulipiwa.
+        }
+    }
+
     return ['status' => 'completed', 'message' => 'Malipo yamekamilika.', 'plan_name' => $row['plan_name']];
 }
 

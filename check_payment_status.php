@@ -26,6 +26,7 @@
 session_start();
 include 'login_signup.php';
 require_once 'payment_helper.php';
+require_once 'sms_helper.php';          // SMS ya vocha (Kliqo)
 require_once 'snippe_client.php';
 
 header('Content-Type: application/json');
