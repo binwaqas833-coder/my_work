@@ -25,7 +25,7 @@ include 'auth_check.php';
 include 'login_signup.php';
 require_once 'error_logger.php';
 require_once 'sms_campaign_helper.php';
-require_once 'ppp_ui.php';
+require_once 'layout.php';
 
 $user_id  = (int) $_SESSION['user_id'];
 $is_admin = (($_SESSION['role'] ?? '') === 'admin');
@@ -40,37 +40,27 @@ $toast_ni = 'ok';
 // kilichofichwa pekee. Sera yenyewe imo kwenye
 // smsCampRuhusaKutuma(), siyo hapa.
 if (!smsCampRuhusaKutuma($is_admin)) {
-    pppHead('Kampeni za SMS');
+    t5Head('Kampeni za SMS', 'sms_campaigns.php', $is_admin, [
+        'sub' => 'Zinahitaji ruhusa ya admin',
+    ]);
+    t5Empty(
+        'lock',
+        'Kampeni zinatumwa na admin',
+        'SMS zinalipiwa kutoka pochi moja ya Tech5G, hivyo matangazo ya wingi '
+      . 'yanapitia admin. Unahitaji kutuma ujumbe kwa wateja wako? Wasiliana na admin.',
+        '<a class="t5-btn t5-btn-primary" href="sms_wallet.php">'
+      . '<i class="fa-solid fa-chart-pie"></i> Matumizi yangu</a>'
+    );
     ?>
-    <body>
-    <div class="wrap">
-        <div class="card head">
-            <div>
-                <h1><i class="fas fa-bullhorn"></i>Kampeni za SMS</h1>
-                <div class="sub">Zinahitaji ruhusa ya admin</div>
-            </div>
-            <div style="display:flex;gap:8px;">
-                <a href="user_dashboard.php" class="btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
-                <a href="sms_wallet.php" class="btn"><i class="fas fa-chart-pie"></i> Matumizi yangu</a>
-            </div>
-        </div>
-        <div class="card empty">
-            <i class="fas fa-lock"></i>
-            <strong>Kampeni zinatumwa na admin</strong>
-            SMS zinalipiwa kutoka pochi moja ya Tech5G, hivyo matangazo
-            ya wingi yanapitia admin. Unahitaji kutuma ujumbe kwa wateja
-            wako? Wasiliana na admin.
-            <div class="hint" style="margin-top:14px;">
-                SMS za kiautomatiki &mdash; onyo la kuisha muda, taarifa ya
-                kukatwa, na uthibitisho wa malipo &mdash; zinaendelea kama
-                kawaida kwa wateja wako. Unaweza kuona matumizi yako yote
-                kwenye <a href="sms_wallet.php">Matumizi yangu</a>.
-            </div>
+    <div class="t5-alert t5-alert-info" style="max-width:620px;margin:var(--s-5) auto 0">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <div>
+            SMS za kiautomatiki &mdash; vocha, onyo la kuisha muda, taarifa ya kukatwa,
+            na uthibitisho wa malipo &mdash; zinaendelea kama kawaida kwa wateja wako.
         </div>
     </div>
-    </body>
-    </html>
     <?php
+    t5Foot();
     exit();
 }
 
@@ -153,12 +143,15 @@ try {
     $toast_ni = 'kosa';
 }
 
+// Hali -> [aina ya beji, ikoni, lebo]. Rangi + IKONI + maandishi.
 $beji = [
-    'draft' => ['Draft', 'p-dis'], 'ready' => ['Tayari', 'p-sync'],
-    'running' => ['Inatuma', 'p-active'], 'paused' => ['Imesimama', 'p-susp'],
-    'completed' => ['Imekamilika', 'p-active'],
-    'partially_failed' => ['Nusu imefeli', 'p-susp'],
-    'cancelled' => ['Imefutwa', 'p-exp'],
+    'draft'            => ['muted',  'pen',           'Draft'],
+    'ready'            => ['info',   'circle-check',  'Tayari'],
+    'running'          => ['good',   'paper-plane',   'Inatuma'],
+    'paused'           => ['warn',   'pause',         'Imesimama'],
+    'completed'        => ['good',   'circle-check',  'Imekamilika'],
+    'partially_failed' => ['warn',   'triangle-exclamation', 'Nusu imefeli'],
+    'cancelled'        => ['muted',  'xmark',         'Imefutwa'],
 ];
 
 $sababu_sw = [
@@ -168,241 +161,352 @@ $sababu_sw = [
     'rate_limited' => 'Kliqo wanatuzuia kwa muda',
 ];
 ?>
-<?php pppHead('Kampeni za SMS'); ?>
-<body>
-<div class="wrap">
+<?php
+t5Head('Kampeni za SMS', 'sms_campaigns.php', $is_admin, [
+    'sub' => KLIQO_ENABLED
+        ? 'Lango: Kliqo &middot; mtumaji <strong>' . h(KLIQO_SENDER) . '</strong>'
+        : '<strong style="color:var(--danger-ink)">Lango la SMS halijasanidiwa</strong>',
+    'vitendo' =>
+        '<a class="t5-btn" href="sms_wallet.php"><i class="fa-solid fa-wallet"></i> Pochi</a>'
+      . '<button class="t5-btn t5-btn-primary" data-t5-modal-open="m-mpya">'
+      . '<i class="fa-solid fa-plus"></i> Kampeni mpya</button>',
+]);
 
-    <div class="card head">
+t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' : 'warn'));
+?>
+
+<?php if (!$kampeni): ?>
+    <?php t5Empty('bullhorn', 'Hakuna kampeni bado',
+        'Kampeni inakuwezesha kutuma ujumbe mmoja kwa wateja wako wote. '
+      . 'Utaona wapokeaji na bei kabla ya kutuma.',
+        '<button class="t5-btn t5-btn-primary" data-t5-modal-open="m-mpya">'
+      . '<i class="fa-solid fa-plus"></i> Kampeni mpya</button>'); ?>
+<?php endif; ?>
+
+<?php foreach ($kampeni as $k):
+    [$b_aina, $b_ikoni, $b_lebo] = $beji[$k['hali']] ?? ['muted', 'question', $k['hali']];
+    $jumla_r = (int) $k['wapokeaji'];
+    $done    = (int) $k['zimetumwa'] + (int) $k['zimeshindikana'];
+    $pct     = $jumla_r > 0 ? (int) round($done * 100 / $jumla_r) : 0;
+    $bei_txt = $k['bei_kadirio'] !== null ? number_format((float) $k['bei_kadirio'], 0) : '?';
+?>
+<div class="t5-card t5-mb-4">
+    <div class="t5-card-head">
         <div>
-            <h1><i class="fas fa-bullhorn"></i>Kampeni za SMS</h1>
-            <div class="sub">
-                <?= KLIQO_ENABLED ? 'Lango: Kliqo &middot; mtumaji <strong>' . h(KLIQO_SENDER) . '</strong>'
-                                  : '<strong style="color:var(--red)">Lango la SMS halijasanidiwa</strong>' ?>
+            <h3><?= h($k['jina']) ?> <?= t5Badge($b_aina, $b_ikoni, $b_lebo) ?></h3>
+            <div class="t5-xs t5-dim" style="margin-top:4px">
+                <?= h(SMS_CAMP_MALENGO[$k['lengo']] ?? $k['lengo']) ?>
+                &middot; <?= h(date('d/m/Y H:i', strtotime($k['created_at']))) ?>
             </div>
-        </div>
-        <div style="display:flex;gap:8px;">
-            <a href="user_dashboard.php" class="btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
-            <a href="sms_wallet.php" class="btn"><i class="fas fa-wallet"></i> Pochi &amp; matumizi</a>
-            <button class="btn btn-main" id="fungua"><i class="fas fa-plus"></i> Kampeni mpya</button>
         </div>
     </div>
 
-    <?php if ($toast): ?>
-        <div class="toast t-<?= h($toast_ni) ?>">
-            <i class="fas fa-<?= $toast_ni === 'ok' ? 'circle-check'
-                : ($toast_ni === 'kosa' ? 'circle-exclamation' : 'triangle-exclamation') ?>"></i>
-            <div><?= h($toast) ?></div>
-        </div>
-    <?php endif; ?>
-
-    <!-- Fomu -->
-    <div class="card" id="fomu" style="display:none;margin-bottom:16px;">
-        <h2 style="font-size:1.05rem;margin-bottom:12px;">Kampeni mpya</h2>
-        <form method="post">
-            <input type="hidden" name="kitendo" value="tengeneza">
-
-            <label class="hint">Jina (la kwako, hawaoni wateja)</label>
-            <input name="jina" required maxlength="150" placeholder="Mfano: Ofa ya Desemba">
-
-            <label class="hint" style="margin-top:10px;">Nani apate?</label>
-            <select name="lengo" id="lengo">
-                <?php foreach (SMS_CAMP_MALENGO as $k => $v): ?>
-                    <option value="<?= h($k) ?>"><?= h($v) ?></option>
-                <?php endforeach; ?>
-            </select>
-
-            <div id="siku-wrap" style="display:none;margin-top:10px;">
-                <label class="hint">Siku</label>
-                <input type="number" name="lengo_siku" value="30" min="1" max="365">
+    <div class="t5-card-body">
+        <?php if ($k['sababu_kusimama']): ?>
+            <div class="t5-alert t5-alert-<?= $k['sababu_kusimama'] === 'insufficient_funds' ? 'danger' : 'warn' ?>">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                <div><?= h($sababu_sw[$k['sababu_kusimama']] ?? $k['sababu_kusimama']) ?></div>
             </div>
+        <?php endif; ?>
 
-            <div id="mkono-wrap" style="display:none;margin-top:10px;">
-                <label class="hint">Namba (tenganisha kwa koma au mstari mpya)</label>
-                <textarea name="namba_mkono" rows="4"
-                          placeholder="0712345678, 0765432100"></textarea>
+        <div class="t5-grid t5-grid-4 t5-mb-4">
+            <div class="t5-stat">
+                <div class="t5-stat-top">Wapokeaji</div>
+                <div class="t5-stat-value"><?= $jumla_r ?></div>
             </div>
-
-            <label class="hint" style="margin-top:10px;">
-                Ujumbe &mdash; unaweza kutumia <code>{{jina}}</code>
-            </label>
-            <textarea name="ujumbe" id="ujumbe" rows="4" required maxlength="900"
-                      placeholder="Habari {{jina}}, Tech5G ina ofa..."></textarea>
-            <div class="hint" id="hesabu" style="margin-top:6px;"></div>
-
-            <div style="margin-top:14px;display:flex;gap:8px;">
-                <button class="btn btn-main" type="submit">
-                    <i class="fas fa-calculator"></i> Tengeneza na uone bei
-                </button>
-                <button class="btn" type="button" id="funga">Acha</button>
+            <div class="t5-stat">
+                <div class="t5-stat-top">Sehemu</div>
+                <div class="t5-stat-value"><?= (int) $k['sehemu_kadirio'] ?></div>
             </div>
-            <div class="hint" style="margin-top:8px;">
-                Hakuna SMS inayotumwa hapa. Utaona wapokeaji na bei kwanza.
+            <div class="t5-stat">
+                <div class="t5-stat-top">TSh (kadirio)</div>
+                <div class="t5-stat-value"><?= h($bei_txt) ?></div>
             </div>
-        </form>
-    </div>
-
-    <?php if (!$kampeni): ?>
-        <div class="card empty">
-            <i class="fas fa-bullhorn"></i>
-            <strong>Hakuna kampeni bado</strong>
-            Kampeni inakuwezesha kutuma ujumbe mmoja kwa wateja wako wote.
-        </div>
-    <?php endif; ?>
-
-    <?php foreach ($kampeni as $k):
-        $b = $beji[$k['hali']] ?? [$k['hali'], 'p-dis'];
-        $jumla_r = (int) $k['wapokeaji'];
-        $done    = (int) $k['zimetumwa'] + (int) $k['zimeshindikana'];
-        $pct     = $jumla_r > 0 ? round($done * 100 / $jumla_r) : 0;
-    ?>
-    <div class="card" style="margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-            <div style="min-width:220px;">
-                <strong style="font-size:1.05rem;"><?= h($k['jina']) ?></strong>
-                <span class="pill <?= h($b[1]) ?>" style="margin-left:8px;"><?= h($b[0]) ?></span>
-                <div class="hint" style="margin-top:6px;">
-                    <?= h(SMS_CAMP_MALENGO[$k['lengo']] ?? $k['lengo']) ?>
-                    &middot; <?= h(date('d/m/Y H:i', strtotime($k['created_at']))) ?>
-                </div>
-                <?php if ($k['sababu_kusimama']): ?>
-                    <div class="hint" style="color:var(--accent3);margin-top:4px;">
-                        <i class="fas fa-triangle-exclamation"></i>
-                        <?= h($sababu_sw[$k['sababu_kusimama']] ?? $k['sababu_kusimama']) ?>
+            <div class="t5-stat">
+                <div class="t5-stat-top">Zimetumwa</div>
+                <div class="t5-stat-value"><?= (int) $k['zimetumwa'] ?></div>
+                <?php if ((int) $k['zimeshindikana'] > 0): ?>
+                    <div class="t5-stat-meta" style="color:var(--danger-ink)">
+                        <?= (int) $k['zimeshindikana'] ?> zimefeli
                     </div>
                 <?php endif; ?>
             </div>
-
-            <div class="stats" style="flex:1;min-width:260px;">
-                <div class="stat"><strong><?= (int) $k['wapokeaji'] ?></strong><span>wapokeaji</span></div>
-                <div class="stat"><strong><?= (int) $k['sehemu_kadirio'] ?></strong><span>sehemu</span></div>
-                <div class="stat">
-                    <strong><?= $k['bei_kadirio'] !== null
-                        ? number_format((float) $k['bei_kadirio'], 0) : '?' ?></strong>
-                    <span>TSh (kadirio)</span>
-                </div>
-                <div class="stat"><strong><?= (int) $k['zimetumwa'] ?></strong><span>zimetumwa</span></div>
-                <?php if ((int) $k['zimeshindikana'] > 0): ?>
-                <div class="stat"><strong style="color:var(--red)"><?= (int) $k['zimeshindikana'] ?></strong><span>zimefeli</span></div>
-                <?php endif; ?>
-            </div>
         </div>
 
-        <div class="mono hint" style="margin-top:10px;padding:10px;background:var(--surface2);border-radius:10px;">
+        <div class="t5-mono t5-sm" style="padding:var(--s-3);background:var(--ink-50);
+             border:1px solid var(--ink-100);border-radius:var(--r-md)">
             <?= nl2br(h(mb_substr($k['ujumbe'], 0, 300))) ?>
         </div>
 
         <?php if ((int) $k['walioachwa'] > 0):
-            $ach = json_decode((string) $k['sababu_achwa'], true) ?: []; ?>
-            <div class="hint" style="margin-top:8px;">
-                <i class="fas fa-filter"></i> Walioachwa <?= (int) $k['walioachwa'] ?>:
-                <?php
-                $maneno = ['namba_mbovu' => 'namba mbovu', 'nakala' => 'nakala'];
-                $sehemu_txt = [];
-                foreach ($ach as $kk => $vv) {
-                    if ((int) $vv > 0) { $sehemu_txt[] = (int) $vv . ' ' . ($maneno[$kk] ?? $kk); }
-                }
-                echo h(implode(', ', $sehemu_txt));
-                ?>
+            $ach = json_decode((string) $k['sababu_achwa'], true) ?: [];
+            $maneno = ['namba_mbovu' => 'namba mbovu', 'nakala' => 'nakala'];
+            $sehemu_txt = [];
+            foreach ($ach as $kk => $vv) {
+                if ((int) $vv > 0) { $sehemu_txt[] = (int) $vv . ' ' . ($maneno[$kk] ?? $kk); }
+            }
+        ?>
+            <div class="t5-xs t5-dim" style="margin-top:var(--s-3)">
+                <i class="fa-solid fa-filter" aria-hidden="true"></i>
+                Walioachwa <?= (int) $k['walioachwa'] ?>: <?= h(implode(', ', $sehemu_txt)) ?>
             </div>
         <?php endif; ?>
 
-        <?php if (in_array($k['hali'], ['running', 'paused', 'completed', 'partially_failed'], true)): ?>
-            <div style="margin-top:10px;height:6px;background:var(--surface2);border-radius:99px;overflow:hidden;">
-                <div style="height:100%;width:<?= $pct ?>%;background:var(--accent);"></div>
+        <?php if (in_array($k['hali'], ['running','paused','completed','partially_failed'], true)): ?>
+            <div style="margin-top:var(--s-4)">
+                <div style="height:6px;background:var(--ink-100);border-radius:var(--r-full);overflow:hidden">
+                    <div style="height:100%;width:<?= $pct ?>%;background:var(--blue-600)"></div>
+                </div>
+                <div class="t5-xs t5-dim" style="margin-top:4px">
+                    <?= $done ?> / <?= $jumla_r ?> (<?= $pct ?>%)
+                </div>
             </div>
-            <div class="hint" style="margin-top:4px;"><?= $done ?> / <?= $jumla_r ?> (<?= $pct ?>%)</div>
         <?php endif; ?>
+    </div>
 
-        <div class="vitendo" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-            <?php if (in_array($k['hali'], ['draft', 'ready'], true)): ?>
-                <form method="post" style="display:inline;">
+    <div class="t5-card-foot">
+        <div class="t5-row t5-wrap">
+            <?php if (in_array($k['hali'], ['draft','ready'], true)): ?>
+                <form method="post" data-t5-lock>
                     <input type="hidden" name="kitendo" value="thibitisha">
                     <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
-                    <button class="btn btn-sm"><i class="fas fa-rotate"></i> Hesabu upya</button>
+                    <button class="t5-btn t5-btn-sm" type="submit">
+                        <span class="t5-btn-label"><i class="fa-solid fa-rotate"></i> Hesabu upya</span>
+                    </button>
                 </form>
             <?php endif; ?>
 
-            <?php if ($k['hali'] === 'ready' && (int) $k['wapokeaji'] > 0): ?>
-                <form method="post" style="display:inline;"
-                      onsubmit="return confirm('Tuma SMS <?= (int) $k['wapokeaji'] ?> kwa kadirio la TSh <?= $k['bei_kadirio'] !== null ? number_format((float) $k['bei_kadirio'], 0) : '?' ?>?\n\nHii INATUMIA PESA na haiwezi kurudishwa.');">
-                    <input type="hidden" name="kitendo" value="tuma">
-                    <input type="hidden" name="confirm" value="1">
-                    <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
-                    <button class="btn btn-main btn-sm"><i class="fas fa-paper-plane"></i> Tuma sasa</button>
-                </form>
+            <?php if ($k['hali'] === 'ready' && $jumla_r > 0): ?>
+                <button class="t5-btn t5-btn-primary t5-btn-sm"
+                        data-t5-modal-open="m-tuma-<?= (int) $k['id'] ?>">
+                    <i class="fa-solid fa-paper-plane"></i> Tuma sasa
+                </button>
             <?php endif; ?>
 
             <?php if ($k['hali'] === 'running'): ?>
-                <form method="post" style="display:inline;">
+                <form method="post" data-t5-lock>
                     <input type="hidden" name="kitendo" value="pause">
                     <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
-                    <button class="btn btn-sm"><i class="fas fa-pause"></i> Simamisha</button>
+                    <button class="t5-btn t5-btn-sm" type="submit">
+                        <span class="t5-btn-label"><i class="fa-solid fa-pause"></i> Simamisha</span>
+                    </button>
                 </form>
             <?php endif; ?>
 
             <?php if ($k['hali'] === 'paused'): ?>
-                <form method="post" style="display:inline;">
+                <form method="post" data-t5-lock>
                     <input type="hidden" name="kitendo" value="resume">
                     <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
-                    <button class="btn btn-main btn-sm"><i class="fas fa-play"></i> Endelea</button>
+                    <button class="t5-btn t5-btn-primary t5-btn-sm" type="submit">
+                        <span class="t5-btn-label"><i class="fa-solid fa-play"></i> Endelea</span>
+                    </button>
                 </form>
             <?php endif; ?>
 
-            <?php if (!in_array($k['hali'], ['completed', 'partially_failed', 'cancelled'], true)): ?>
-                <form method="post" style="display:inline;"
-                      onsubmit="return confirm('Futa kampeni hii?');">
-                    <input type="hidden" name="kitendo" value="cancel">
-                    <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
-                    <button class="btn btn-red btn-sm"><i class="fas fa-xmark"></i> Futa</button>
-                </form>
+            <div class="t5-spacer"></div>
+
+            <?php if (!in_array($k['hali'], ['completed','partially_failed','cancelled'], true)): ?>
+                <button class="t5-btn t5-btn-danger t5-btn-sm"
+                        data-t5-modal-open="m-futa-<?= (int) $k['id'] ?>">
+                    <i class="fa-solid fa-xmark"></i> Futa
+                </button>
             <?php endif; ?>
         </div>
     </div>
-    <?php endforeach; ?>
+</div>
+<?php endforeach; ?>
 
+<?php
+// ══ MODALS ════════════════════════════════════════════════════════════
+// Uthibitisho wa KUTUMA ni modal, siyo confirm() ya browser, kwa sababu
+// moja ya kiusalama: JS ikishindikana, confirm() HUTUMA bila kuuliza
+// (fail-open), lakini modal HAIFUNGUKI kabisa (fail-closed). Kwa kitendo
+// kinachotumia pesa, fail-closed ndiyo sahihi.
+ob_start();
+?>
+<!-- Kampeni mpya -->
+<div class="t5-modal" id="m-mpya" hidden role="dialog" aria-modal="true" aria-labelledby="m-mpya-t">
+  <div class="t5-modal-box" style="max-width:560px">
+    <form method="post" data-t5-lock>
+      <input type="hidden" name="kitendo" value="tengeneza">
+      <div class="t5-modal-head">
+        <h3 id="m-mpya-t">Kampeni mpya</h3>
+        <button class="t5-btn t5-btn-ghost t5-btn-sm" type="button" data-t5-modal-close aria-label="Funga">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="t5-modal-body">
+        <div class="t5-field">
+          <label class="t5-label" for="c-jina">Jina <span class="t5-req">*</span></label>
+          <input class="t5-input" id="c-jina" name="jina" required maxlength="150"
+                 placeholder="Mfano: Ofa ya Desemba" autofocus>
+          <div class="t5-hint">La kwako pekee &mdash; wateja hawaloni.</div>
+        </div>
+
+        <div class="t5-field">
+          <label class="t5-label" for="c-lengo">Nani apate? <span class="t5-req">*</span></label>
+          <select class="t5-select" id="c-lengo" name="lengo">
+            <?php foreach (SMS_CAMP_MALENGO as $lk => $lv): ?>
+              <option value="<?= h($lk) ?>"><?= h($lv) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+
+        <div class="t5-field" id="c-siku-wrap" hidden>
+          <label class="t5-label" for="c-siku">Siku</label>
+          <input class="t5-input" id="c-siku" name="lengo_siku" type="number" value="30" min="1" max="365">
+        </div>
+
+        <div class="t5-field" id="c-mkono-wrap" hidden>
+          <label class="t5-label" for="c-mkono">Namba (koma au mstari mpya)</label>
+          <textarea class="t5-textarea" id="c-mkono" name="namba_mkono"
+                    placeholder="0712345678, 0765432100"></textarea>
+        </div>
+
+        <div class="t5-field t5-mb-0">
+          <label class="t5-label" for="c-ujumbe">
+            Ujumbe <span class="t5-req">*</span>
+            <span class="t5-xs t5-dim">&mdash; unaweza kutumia <code>{{jina}}</code></span>
+          </label>
+          <textarea class="t5-textarea" id="c-ujumbe" name="ujumbe" required maxlength="900"
+                    placeholder="Habari {{jina}}, Tech5G ina ofa..."></textarea>
+          <div class="t5-hint" id="c-hesabu"></div>
+        </div>
+      </div>
+      <div class="t5-modal-foot">
+        <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+        <button class="t5-btn t5-btn-primary" type="submit">
+          <span class="t5-btn-label"><i class="fa-solid fa-calculator"></i> Tengeneza na uone bei</span>
+        </button>
+      </div>
+      <div class="t5-card-foot t5-xs t5-dim" style="border-radius:0 0 var(--r-xl) var(--r-xl)">
+        Hakuna SMS inayotumwa hapa. Utaona wapokeaji na bei kwanza.
+      </div>
+    </form>
+  </div>
 </div>
 
+<?php foreach ($kampeni as $k):
+    $bei_txt = $k['bei_kadirio'] !== null ? number_format((float) $k['bei_kadirio'], 0) : '?';
+?>
+  <?php if ($k['hali'] === 'ready' && (int) $k['wapokeaji'] > 0): ?>
+  <!-- Uthibitisho wa KUTUMA: hatua inayotumia pesa -->
+  <div class="t5-modal" id="m-tuma-<?= (int) $k['id'] ?>" hidden role="dialog"
+       aria-modal="true" aria-labelledby="m-tuma-t-<?= (int) $k['id'] ?>">
+    <div class="t5-modal-box" style="max-width:440px">
+      <div class="t5-modal-body">
+        <div class="t5-row" style="align-items:flex-start;gap:var(--s-4)">
+          <div class="t5-confirm-icon"><i class="fa-solid fa-paper-plane"></i></div>
+          <div>
+            <h3 id="m-tuma-t-<?= (int) $k['id'] ?>" class="t5-mb-3">
+              Tuma SMS <?= (int) $k['wapokeaji'] ?>?
+            </h3>
+            <p class="t5-sm t5-mb-0">
+              Kadirio la gharama ni <strong>TSh <?= h($bei_txt) ?></strong>.
+              Hii <strong>inatumia pesa</strong> na haiwezi kurudishwa.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="t5-modal-foot">
+        <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+        <form method="post" data-t5-lock style="display:inline">
+          <input type="hidden" name="kitendo" value="tuma">
+          <input type="hidden" name="confirm" value="1">
+          <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
+          <button class="t5-btn t5-btn-primary" type="submit">
+            <span class="t5-btn-label">Tuma sasa</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
+  <?php if (!in_array($k['hali'], ['completed','partially_failed','cancelled'], true)): ?>
+  <div class="t5-modal" id="m-futa-<?= (int) $k['id'] ?>" hidden role="dialog"
+       aria-modal="true" aria-labelledby="m-futa-t-<?= (int) $k['id'] ?>">
+    <div class="t5-modal-box" style="max-width:400px">
+      <div class="t5-modal-body">
+        <div class="t5-row" style="align-items:flex-start;gap:var(--s-4)">
+          <div class="t5-confirm-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+          <div>
+            <h3 id="m-futa-t-<?= (int) $k['id'] ?>" class="t5-mb-3">Futa kampeni hii?</h3>
+            <p class="t5-sm t5-mb-0">
+              <?= h($k['jina']) ?> itafutwa. Wapokeaji waliobaki hawatatumiwa.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="t5-modal-foot">
+        <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+        <form method="post" data-t5-lock style="display:inline">
+          <input type="hidden" name="kitendo" value="cancel">
+          <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
+          <button class="t5-btn t5-btn-danger" type="submit">
+            <span class="t5-btn-label">Futa</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+<?php endforeach; ?>
+
 <script>
-// Hesabu ya herufi/sehemu wakati mtu anaandika. Hii inaonyesha BEI
-// ikiongezeka: alama moja ya emoji inapunguza 160 hadi 70, na hesabu
-// ya sehemu inaruka kutoka 1 hadi 3 mbele ya macho yake.
-const GSM = "@£$¥èéùìòÇ\nØø\rÅåΔΦΓΛΩΠΨΣΘΞ_"
-  + " !\"#¤%&'()*+,-./0123456789:;<=>?"
-  + "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§"
-  + "¿abcdefghijklmnopqrstuvwxyzäöñüà"
-  + "ÆæßÉ\f^{}\\[~]|€";
+/* Hesabu ya herufi/sehemu wakati mtu anaandika. Inaonyesha BEI
+   ikipanda: alama moja isiyo ya GSM-7 inapunguza 160 hadi 70, na
+   sehemu inaruka kutoka 1 hadi 3 mbele ya macho yake. */
+(function () {
+    var GSM = "@£$¥èéùìòÇ\nØø\rÅåΔΦΓΛΩΠΨΣΘΞ_"
+        + " !\"#¤%&'()*+,-./0123456789:;<=>?"
+        + "¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§"
+        + "¿abcdefghijklmnopqrstuvwxyzäöñüà"
+        + "ÆæßÉ\f^{}\\[~]|€";
 
-function hesabu(t) {
-    if (!t) return {herufi: 0, sehemu: 0, gsm: true};
-    let gsm = [...t].every(c => GSM.includes(c));
-    let n;
-    if (gsm) {
-        n = t.length + [...t].filter(c => "^{}[]~|\\€".includes(c)).length;
-        return {herufi: n, sehemu: n <= 160 ? 1 : Math.ceil(n / 153), gsm: true};
+    function hesabu(t) {
+        if (!t) return { herufi: 0, sehemu: 0, gsm: true };
+        var gsm = Array.from(t).every(function (c) { return GSM.indexOf(c) !== -1; });
+        var n;
+        if (gsm) {
+            n = t.length + Array.from(t).filter(function (c) {
+                return "^{}[]~|\\€".indexOf(c) !== -1;
+            }).length;
+            return { herufi: n, sehemu: n <= 160 ? 1 : Math.ceil(n / 153), gsm: true };
+        }
+        n = 0;
+        for (var i = 0; i < t.length; i++) {
+            n += t.codePointAt(i) > 0xFFFF ? 2 : 1;
+            if (t.codePointAt(i) > 0xFFFF) i++;
+        }
+        return { herufi: n, sehemu: n <= 70 ? 1 : Math.ceil(n / 67), gsm: false };
     }
-    n = 0; for (const c of t) n += c.codePointAt(0) > 0xFFFF ? 2 : 1;
-    return {herufi: n, sehemu: n <= 70 ? 1 : Math.ceil(n / 67), gsm: false};
-}
 
-const ta = document.getElementById('ujumbe');
-const out = document.getElementById('hesabu');
-function sasisha() {
-    const r = hesabu(ta.value);
-    out.innerHTML = r.herufi + ' herufi &middot; <strong>SMS ' + r.sehemu + '</strong> kwa mpokeaji'
-        + (r.gsm ? '' : ' &middot; <span style="color:var(--accent3)">herufi za pekee: mpaka ni 70, siyo 160</span>');
-}
-ta.addEventListener('input', sasisha); sasisha();
+    var ta = document.getElementById('c-ujumbe');
+    var out = document.getElementById('c-hesabu');
+    if (ta && out) {
+        var sasisha = function () {
+            var r = hesabu(ta.value);
+            out.innerHTML = r.herufi + ' herufi &middot; <strong>SMS ' + r.sehemu
+                + '</strong> kwa mpokeaji'
+                + (r.gsm ? '' : ' &middot; <span style="color:var(--warn-ink)">herufi za pekee: mpaka ni 70, siyo 160</span>');
+        };
+        ta.addEventListener('input', sasisha);
+        sasisha();
+    }
 
-const lengo = document.getElementById('lengo');
-function malengo() {
-    document.getElementById('mkono-wrap').style.display = lengo.value === 'manual' ? 'block' : 'none';
-    document.getElementById('siku-wrap').style.display =
-        (lengo.value === 'ppp_expiring' || lengo.value === 'hotspot_recent') ? 'block' : 'none';
-}
-lengo.addEventListener('change', malengo); malengo();
-
-document.getElementById('fungua').onclick = () => document.getElementById('fomu').style.display = 'block';
-document.getElementById('funga').onclick  = () => document.getElementById('fomu').style.display = 'none';
+    var lengo = document.getElementById('c-lengo');
+    if (lengo) {
+        var malengo = function () {
+            document.getElementById('c-mkono-wrap').hidden = (lengo.value !== 'manual');
+            document.getElementById('c-siku-wrap').hidden =
+                !(lengo.value === 'ppp_expiring' || lengo.value === 'hotspot_recent');
+        };
+        lengo.addEventListener('change', malengo);
+        malengo();
+    }
+})();
 </script>
-</body>
-</html>
+<?php
+t5Foot(ob_get_clean());
+?>
