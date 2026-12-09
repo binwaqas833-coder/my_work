@@ -48,6 +48,45 @@ const PTP_READ_ONLY_COMMANDS = [
     '/ip/address/print',
     '/ip/route/print',
     '/ip/neighbor/print',
+    // Hatua ya 7: sehemu ambazo mfumo HUANDIKA. Snapshot lazima
+    // izifunike, la sivyo lango la andiko lingekuwa linakagua kitu
+    // kingine kisichohusiana na kile kinachobadilishwa.
+    '/queue/simple/print',
+    '/routing/ospf/instance/print',
+    '/routing/ospf/area/print',
+    '/routing/ospf/interface-template/print',
+];
+
+/**
+ * Funguo zinazobadilika kila sekunde na HAZIHUSIANI na config.
+ *
+ * Hizi ni kaunta za trafiki na hali ya muda. Zikibaki kwenye snapshot,
+ * snapshot mbili zilizochukuliwa sekunde mbili tofauti zinaonekana
+ * TOFAUTI, na lango la andiko (ptpWriteAllowed) lingefungwa MILELE -
+ * kosa lilelile nililokwisha rekebisha mara moja lilipokuwa sha256
+ * ghafi. Imethibitishwa kwenye router halisi: tofauti pekee kati ya
+ * usomaji mbili ilikuwa fp-rx-byte/fp-tx-byte na kaunta za paketi.
+ */
+const PTP_SNAPSHOT_IGNORE = [
+    'rx-byte', 'tx-byte', 'rx-packet', 'tx-packet', 'rx-drop', 'tx-drop',
+    'rx-error', 'tx-error', 'fp-rx-byte', 'fp-tx-byte', 'fp-rx-packet',
+    'fp-tx-packet', 'fp-rps-drop', 'tx-queue-drop', 'last-link-up-time',
+    'last-link-down-time', 'link-downs', 'uptime', 'free-memory',
+    'free-hdd-space', 'cpu-load', 'bad-blocks', 'write-sect-total',
+    'write-sect-since-reboot', 'bytes', 'packets', 'queued-bytes',
+    'queued-packets', 'rate', 'packet-rate', 'total-bytes', 'total-packets',
+];
+
+/** Sehemu zinazounda snapshot ya config, kwa mpangilio thabiti. */
+const PTP_SNAPSHOT_SECTIONS = [
+    '/system/identity/print',
+    '/ip/address/print',
+    '/ip/route/print',
+    '/interface/print',
+    '/queue/simple/print',
+    '/routing/ospf/instance/print',
+    '/routing/ospf/area/print',
+    '/routing/ospf/interface-template/print',
 ];
 
 /**
@@ -873,7 +912,8 @@ function ptpGetAllocations(int $user_id, $conn): array
 // ⚠️ HAIJATHIBITISHWA KWENYE ROUTER HALISI: router zote hazifikiki
 // kwa sasa (angalia kumbukumbu ya 2026-09). Muundo wa jibu la
 // `/export` kupitia API unatofautiana kati ya RouterOS 6 na 7, hivyo
-// ptpExportConfig() inashughulikia maumbo yote matatu yanayojulikana.
+// ptpExportConfig() inashughulikia maumbo yote matatu - LAKINI hayatokei
+// kwenye API. Ona onyo kwenye doc block yake.
 // LAZIMA ijaribiwe kwenye router moja halisi kabla andiko lolote la
 // Hatua ya 3 kuruhusiwa.
 // =====================================================================
@@ -889,6 +929,81 @@ const PTP_BACKUP_MIN_MISTARI = 5;   // chini ya hii = jibu si config
  *   3. maandishi matupu
  * Zote tatu zinashughulikiwa; kisichoeleweka kinarudisha null badala
  * ya kuhifadhi takataka kama "backup".
+ */
+/**
+ * Snapshot ya config kutoka amri za KUSOMA pekee.
+ *
+ * ⚠️ KWA NINI SIYO `/export`:
+ * `/export` ni amri ya console. RouterOS HAIRUDISHI matokeo yake
+ * kupitia API hata kidogo - imethibitishwa kwenye RouterOS 7.23.2
+ * halisi (2026-12-09): `$API->comm('/export')` inarudisha SAFU TUPU,
+ * bila kosa. Kwa hiyo ptpExportConfig() haikuwahi kufanya kazi tangu
+ * ijengwe Hatua ya 3b; ilishughulikia maumbo matatu ya jibu ambayo
+ * HAYATOKEI. Njia pekee ya /export halisi ni SSH (bandari 22 iko wazi
+ * kwenye router, SSH-2.0-ROSSSH), lakini hiyo inahitaji akidi za SSH
+ * ambazo hazipo kwenye database.
+ *
+ * Kwa hiyo snapshot hii inajengwa kutoka `/print` za whitelist -
+ * kusoma tu, kwa akidi zilizopo. SIYO config NZIMA: inafunika sehemu
+ * ambazo mfumo HUANDIKA (anwani, route, interface, queue, OSPF).
+ * Hiyo ndiyo inayohitajika kwa lango la andiko - kujua kama kile
+ * tunachokwenda kubadilisha bado ni kile tulichokiona.
+ *
+ * Umbo ni mistari iliyopangwa, hivyo inalinganishwa na ptpConfigDiff()
+ * kama maandishi ya kawaida.
+ */
+function ptpConfigSnapshot($API): ?string
+{
+    if (!$API || !$API->connected) return null;
+
+    $mistari = [];
+    $sehemu_zilizopatikana = 0;
+
+    foreach (PTP_SNAPSHOT_SECTIONS as $amri) {
+        $out = ptpRouterRead($API, $amri);
+        if ($out === null) continue;          // haipo kwenye whitelist
+        $sehemu_zilizopatikana++;
+
+        $za_sehemu = [];
+        foreach ($out as $safu) {
+            if (!is_array($safu)) continue;
+            $safi = [];
+            foreach ($safu as $k => $v) {
+                if (in_array($k, PTP_SNAPSHOT_IGNORE, true)) continue;
+                if (!is_scalar($v)) continue;
+                $safi[$k] = (string) $v;
+            }
+            if (!$safi) continue;
+            ksort($safi);                      // mpangilio thabiti
+            $vipande = [];
+            foreach ($safi as $k => $v) $vipande[] = $k . '=' . $v;
+            $za_sehemu[] = $amri . ' ' . implode(' ', $vipande);
+        }
+        sort($za_sehemu);                      // mpangilio wa RouterOS hautegemewi
+        $mistari = array_merge($mistari, $za_sehemu);
+    }
+
+    // Router iliyojibu lakini haikutoa sehemu YOYOTE siyo snapshot -
+    // ni hitilafu. Kuihifadhi kama "backup" kungedanganya zaidi ya
+    // kutokuwa na backup kabisa.
+    if ($sehemu_zilizopatikana === 0) return null;
+    if (!$mistari) return null;
+    if (count($mistari) < PTP_BACKUP_MIN_MISTARI) return null;
+
+    return implode("\n", $mistari);
+}
+
+/**
+ * ⚠️ HAITUMIKI TENA KWA API - IMETHIBITISHWA KUWA HAIWEZI KUFANYA KAZI.
+ *
+ * RouterOS HAIRUDISHI matokeo ya `/export` kupitia API: jaribio kwenye
+ * RouterOS 7.23.2 halisi (2026-12-09) lilirudisha SAFU TUPU bila kosa.
+ * Maumbo matatu yanayoshughulikiwa hapa chini HAYATOKEI kwenye API.
+ *
+ * Imebaki kwa sababu MOJA: ikiwa siku moja tutachukua `/export` kupitia
+ * SSH (bandari 22 iko wazi: SSH-2.0-ROSSSH), parser hii ndiyo
+ * itakayochambua maandishi hayo. Njia ya API sasa inatumia
+ * ptpConfigSnapshot().
  */
 function ptpExportConfig($API): ?string
 {
@@ -942,7 +1057,7 @@ function ptpTakeBackup($conn, int $user_id, int $endpoint_id,
         return ['ok' => false, 'id' => null, 'mistari' => 0, 'mpya' => false,
                 'kosa' => 'Haiwezi kuunganisha na router. Angalia mgmt IP, port na credentials.'];
 
-    $config = ptpExportConfig($API);
+    $config = ptpConfigSnapshot($API);
 
     // Chukua identity na version kwa kutambua backup baadaye
     $identity = null; $toleo = null;
@@ -1028,7 +1143,7 @@ function ptpWriteAllowed($conn, int $user_id, int $endpoint_id,
         $kosa = 'Hakuna muunganisho wa router wa kukagua kama config imebadilika.';
         return false;
     }
-    $sasa = ptpExportConfig($API);
+    $sasa = ptpConfigSnapshot($API);
     if ($sasa === null) {
         $kosa = 'Haiwezekani kusoma config ya sasa, hivyo usalama hauwezi kuthibitishwa.';
         return false;
@@ -1259,7 +1374,7 @@ function ptpRollbackPreview($conn, int $user_id, int $backup_id): array
         return ['ok' => false,
                 'kosa' => 'Haiwezi kuunganisha na router, hivyo tofauti haiwezi kuonyeshwa.'];
 
-    $sasa = ptpExportConfig($API);
+    $sasa = ptpConfigSnapshot($API);
     $API->disconnect();
     if ($sasa === null)
         return ['ok' => false, 'kosa' => '/export hairudishi config inayoeleweka.'];

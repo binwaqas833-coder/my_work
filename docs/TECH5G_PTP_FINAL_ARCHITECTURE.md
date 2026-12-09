@@ -534,6 +534,36 @@ pre-change backup verified by checksum.
 > work — RouterOS restamps every export — so the write gate compares via the diff.
 > `config_revisions` was not needed; `config_backups` + the diff covers it.
 
+> **[CORRECTION — 2026-12-09, from first contact with a live router]** Point 2 above
+> is now wrong in its second half, and it had been wrong since Phase 3b was written.
+>
+> **RouterOS does not return `/export` output over the API at all.** Verified against
+> a production router (10.60.0.3, RouterOS **7.23.2**, board L009UiGS-2HaxD):
+> `$API->comm('/export')` returns an **empty array**, with `error_no = 0` — no error,
+> simply nothing. `/export` is a console command; its output never reaches the API
+> protocol. So `ptpExportConfig()` could never have produced a backup, and the three
+> reply shapes it carefully handles do not occur. Nothing had caught this because
+> every test fed it a stub.
+>
+> Since backup is the **gate for every router write** (§12), this meant the gate was
+> resting on a mechanism that returns nothing. Shipped instead: `ptpConfigSnapshot()`,
+> which builds the snapshot from the read-only `/print` whitelist, covering exactly
+> the sections the system writes to — addresses, routes, interfaces, queues and OSPF.
+> It is **not** a full-config backup, and that limit is deliberate and documented:
+> it answers "is what we are about to change still what we last saw?", which is what
+> the gate needs.
+>
+> Two further facts from the live router:
+> - **Volatile fields must be stripped or the gate shuts forever.** Traffic counters
+>   (`fp-rx-byte`, `tx-byte`, packet counts) change every second, so two snapshots of
+>   an unchanged router differ. This is the same failure as the raw-`sha256` trap,
+>   in a new disguise. With `PTP_SNAPSHOT_IGNORE` applied, two snapshots taken 6
+>   seconds apart under live traffic are byte-identical.
+> - **A true `/export` is still reachable over SSH** — port 22 is open on the router
+>   (`SSH-2.0-ROSSSH`). That would give a genuine whole-config backup, but needs SSH
+>   credentials, which are not stored anywhere today. `ptpExportConfig()` is kept
+>   solely as the parser for that path if it is ever built.
+
 ---
 
 ## 13. Security requirements
@@ -686,7 +716,10 @@ topology/link CRUD, topology view. *No router writes.*
 2. For the 26 existing peers: append the `/22` in place (no key rotation,
    resellers unaffected) or `--regenerate` each (rotates keys, every reseller must
    re-paste their router config)? **[ASSUMPTION]** in-place is better.
-3. What RouterOS versions are deployed across the 15 production routers?
+3. ~~What RouterOS versions are deployed across the 15 production routers?~~
+   **Partly answered 2026-12-09:** 10.60.0.3 runs **7.23.2** (L009UiGS-2HaxD), so the
+   v7 OSPF syntax built in Phase 6 is correct for it. The other 14 are still unread —
+   8 of 26 wg1 peers are reachable, so the rest can be sampled when authorized.
 4. Convention for customer-LAN uniqueness within a hub routing domain?
 5. What is `/var/www/access.tech5g`? Still **[UNKNOWN]**; it holds a valid
    certificate and is served by nginx.

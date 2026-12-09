@@ -147,3 +147,83 @@ jaribu('ptpTakeBackup() ipo',    function_exists('ptpTakeBackup'));
 jaribu('whitelist ina /print PEKEE',
        count(array_filter(PTP_READ_ONLY_COMMANDS,
              fn($c) => substr($c, -6) !== '/print')) === 0);
+
+kikundi('Backup: ptpConfigSnapshot() - njia halisi ya API');
+
+/* RouterOS HAIRUDISHI /export kupitia API (imethibitishwa kwenye
+ * 7.23.2 halisi: safu tupu, bila kosa). Snapshot inajengwa kutoka
+ * /print badala yake. */
+class ApiYaSnapshot {
+    public $connected = true;
+    private $data;
+    public $zilizoombwa = [];
+    public function __construct(array $data) { $this->data = $data; }
+    public function comm($amri, $args = []) {
+        $this->zilizoombwa[] = $amri;
+        return $this->data[$amri] ?? [];
+    }
+}
+
+$msingi = [
+    '/system/identity/print' => [['name' => 'HUB-1']],
+    '/ip/address/print'      => [['.id' => '*1', 'address' => '10.64.1.1/30', 'interface' => 'wlan1'],
+                                 ['.id' => '*2', 'address' => '10.128.1.1/24', 'interface' => 'bridge']],
+    '/ip/route/print'        => [['.id' => '*A', 'dst-address' => '0.0.0.0/0', 'gateway' => '10.64.1.2']],
+    '/interface/print'       => [['.id' => '*1', 'name' => 'wlan1', 'type' => 'wlan',
+                                  'rx-byte' => '1000', 'tx-byte' => '2000', 'fp-rx-byte' => '9']],
+    '/queue/simple/print'    => [['.id' => '*Q', 'name' => 'site-a-3', 'max-limit' => '25M/50M',
+                                  'bytes' => '55555', 'rate' => '1200']],
+];
+
+$api  = new ApiYaSnapshot($msingi);
+$snap = ptpConfigSnapshot($api);
+jaribu('snapshot inatengenezwa', is_string($snap) && $snap !== '');
+jaribu('ina anwani', str_contains($snap, '10.64.1.1/30'));
+jaribu('ina route', str_contains($snap, 'dst-address=0.0.0.0/0'));
+jaribu('ina queue', str_contains($snap, 'site-a-3'));
+
+/* HILI ndilo jaribio muhimu: kaunta za trafiki zinabadilika kila
+ * sekunde. Zikiingia kwenye snapshot, snapshot mbili za router
+ * ILEILE isiyobadilika zingeonekana tofauti, na lango la andiko
+ * lingefungwa MILELE. */
+jaribu('rx-byte imeondolewa',    !str_contains($snap, 'rx-byte'));
+jaribu('tx-byte imeondolewa',    !str_contains($snap, 'tx-byte'));
+jaribu('fp-rx-byte imeondolewa', !str_contains($snap, 'fp-rx-byte'));
+jaribu('bytes ya queue imeondolewa', !str_contains($snap, 'bytes=55555'));
+jaribu('rate imeondolewa',       !str_contains($snap, 'rate=1200'));
+
+// Kaunta zikibadilika, snapshot LAZIMA ibaki ileile.
+$badili = $msingi;
+$badili['/interface/print'][0]['rx-byte']    = '999999999';
+$badili['/interface/print'][0]['fp-rx-byte'] = '888888888';
+$badili['/queue/simple/print'][0]['bytes']   = '777777777';
+$snap2 = ptpConfigSnapshot(new ApiYaSnapshot($badili));
+jaribu('kaunta zikibadilika snapshot HAIBADILIKI', $snap === $snap2);
+jaribu('na diff inakubali',
+       ptpConfigDiff($snap, $snap2)['imebadilika'] === false);
+
+// Mabadiliko YA KWELI lazima yaonekane.
+$kweli = $msingi;
+$kweli['/ip/address/print'][0]['address'] = '10.64.9.9/30';
+$snap3 = ptpConfigSnapshot(new ApiYaSnapshot($kweli));
+jaribu('mabadiliko halisi YANAONEKANA', $snap !== $snap3);
+jaribu('na diff inayaona', ptpConfigDiff($snap, $snap3)['imebadilika'] === true);
+
+// Mpangilio wa RouterOS hautegemewi - snapshot lazima ipange yenyewe.
+$pangwa = $msingi;
+$pangwa['/ip/address/print'] = array_reverse($pangwa['/ip/address/print']);
+jaribu('mpangilio tofauti kutoka router hautoi snapshot tofauti',
+       ptpConfigSnapshot(new ApiYaSnapshot($pangwa)) === $snap);
+
+// Router isiyotoa kitu siyo "backup tupu" - ni hitilafu.
+jaribu('router tupu inarudisha null', ptpConfigSnapshot(new ApiYaSnapshot([])) === null);
+jaribu('API isiyounganishwa inarudisha null',
+       ptpConfigSnapshot(new ApiYaKuigiza(null)) === null);
+
+// Snapshot haipaswi kuomba amri yoyote isiyo kwenye whitelist.
+$api2 = new ApiYaSnapshot($msingi);
+ptpConfigSnapshot($api2);
+jaribu('amri zote zilizoombwa ziko kwenye whitelist',
+       count(array_diff($api2->zilizoombwa, PTP_READ_ONLY_COMMANDS)) === 0);
+jaribu('na zote zinaishia /print',
+       count(array_filter($api2->zilizoombwa, fn($a) => substr($a, -6) !== '/print')) === 0);

@@ -302,21 +302,41 @@ thibitisha($nje2 === 0, 'transit zote ziko ndani ya 10.64.0.0/12 (ziko kwenye Al
 
 kikundi('Lango: ptpWriteAllowed() inakataa backup iliyopitwa na wakati');
 
+/* Stub inayojibu KWA SEHEMU, kama router halisi. Stub ya zamani
+ * ilirudisha jibu moja kwa kila amri, ambayo ilikuwa sawa wakati
+ * lango lilipotumia /export - lakini /export HAIFANYI KAZI kupitia
+ * API (imethibitishwa kwenye RouterOS 7.23.2), hivyo lango sasa
+ * linalinganisha snapshot za /print. */
 class ApiYaKuigizaDb {
     public bool $connected = true;
-    private $jibu;
-    public function __construct($jibu) { $this->jibu = $jibu; }
-    public function comm(string $amri, array $args = []) { return $this->jibu; }
+    private $sehemu;
+    public function __construct($sehemu) { $this->sehemu = $sehemu; }
+    public function comm(string $amri, array $args = []) {
+        if (!is_array($this->sehemu)) return $this->sehemu;
+        return $this->sehemu[$amri] ?? [];
+    }
     public function disconnect(): void { $this->connected = false; }
 }
 
-$cfg_asili = "# dec/08/2026 10:40:02 by RouterOS 7.14.3\n"
-           . "/interface wireless\nset wlan1 frequency=5500\n"
-           . "/ip address\nadd address=10.64.1.1/30 interface=wlan1\n";
-$cfg_mpya  = str_replace('frequency=5500', 'frequency=5580', $cfg_asili);
+$sehemu_asili = [
+    '/system/identity/print' => [['name' => 'HUB-1']],
+    '/ip/address/print'      => [['.id' => '*1', 'address' => '10.64.1.1/30', 'interface' => 'wlan1'],
+                                 ['.id' => '*2', 'address' => '10.128.1.1/24', 'interface' => 'bridge']],
+    '/ip/route/print'        => [['.id' => '*A', 'dst-address' => '0.0.0.0/0', 'gateway' => '10.64.1.2']],
+    '/interface/print'       => [['.id' => '*1', 'name' => 'wlan1', 'type' => 'wlan',
+                                  'rx-byte' => '12345', 'fp-tx-byte' => '99']],
+];
+// Mabadiliko HALISI ya config: anwani imebadilika.
+$sehemu_mpya = $sehemu_asili;
+$sehemu_mpya['/ip/address/print'][0]['address'] = '10.64.9.9/30';
+// Kaunta PEKEE zimebadilika - hii SIYO mabadiliko ya config.
+$sehemu_kaunta = $sehemu_asili;
+$sehemu_kaunta['/interface/print'][0]['rx-byte']    = '99999999';
+$sehemu_kaunta['/interface/print'][0]['fp-tx-byte'] = '88888888';
 
-$api_asili = new ApiYaKuigizaDb([['ret' => $cfg_asili]]);
-$api_mpya  = new ApiYaKuigizaDb([['ret' => $cfg_mpya]]);
+$api_asili  = new ApiYaKuigizaDb($sehemu_asili);
+$api_mpya   = new ApiYaKuigizaDb($sehemu_mpya);
+$api_kaunta = new ApiYaKuigizaDb($sehemu_kaunta);
 
 // Bado hakuna backup kabisa
 $kosa = null;
@@ -324,13 +344,14 @@ thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_asili) === false,
     'bila backup yoyote -> andiko limekataliwa');
 thibitisha(str_contains($kosa ?? '', 'backup'), 'kosa linataja backup');
 
-// Weka backup inayolingana na config ya sasa
-$sha = hash('sha256', trim($cfg_asili));
-$mistari = substr_count(trim($cfg_asili), "\n") + 1;
+// Weka backup inayolingana na snapshot ya sasa
+$txt     = ptpConfigSnapshot($api_asili);
+thibitisha(is_string($txt) && $txt !== '', 'snapshot imetengenezwa kutoka stub');
+$sha     = hash('sha256', $txt);
+$mistari = substr_count($txt, "\n") + 1;
 $st = $conn->prepare("INSERT INTO config_backups
     (user_id, endpoint_id, taken_at, chanzo, mistari, sha256, config_text)
     VALUES (7, 1, NOW(), 'manual', ?, ?, ?)");
-$txt = trim($cfg_asili);
 $st->bind_param('iss', $mistari, $sha, $txt);
 $st->execute(); $st->close();
 
@@ -339,9 +360,15 @@ thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_asili) === true,
     'backup inayolingana na router -> andiko limeruhusiwa');
 thibitisha($kosa === null, 'hakuna kosa linapokuwa sawa');
 
-// ── KIINI: config imebadilika tangu backup ──
-// Hii ndiyo hali hatari: backup IPO, lakini router IMEBADILIKA.
-// Kurudi nyuma kungeweka config ambayo si ya router hii.
+/* KIINI CHA HATUA YA 7: kaunta za trafiki zinabadilika kila sekunde.
+ * Zikihesabiwa kama mabadiliko ya config, lango lingefungwa MILELE
+ * kwenye router yoyote inayopitisha trafiki - yaani kila router. */
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_kaunta) === true,
+    'kaunta za trafiki pekee zikibadilika -> lango BADO LIKO WAZI');
+thibitisha($kosa === null, 'na hakuna kosa');
+
+// ── Config imebadilika KWELI tangu backup ──
 $kosa = null;
 thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_mpya) === false,
     'router imebadilika tangu backup -> andiko LIMEKATALIWA');
@@ -357,7 +384,7 @@ thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, null) === false,
 
 $kosa = null;
 thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, new ApiYaKuigizaDb(null)) === false,
-    '/export isiyoeleweka -> andiko limekataliwa');
+    'router isiyotoa snapshot -> andiko limekataliwa');
 
 $kosa = null;
 thibitisha(ptpWriteAllowed($conn, 999, 1, $kosa, $api_asili) === false,
@@ -376,24 +403,31 @@ thibitisha(hash('sha256', trim($cfg_muda)) !== $sha,
 thibitisha(ptpConfigDiff(trim($cfg_asili), trim($cfg_muda))['imebadilika'] === false,
     'ptpConfigDiff() inaona hakuna mabadiliko ya kweli');
 
-$kosa = null;
-thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, new ApiYaKuigizaDb([['ret' => $cfg_muda]])) === true,
-    'muda tu umebadilika -> lango BADO LIKO WAZI (siyo kufungwa milele)');
+/* Mtego uleule, umbo jipya. Lango halitumii tena /export (RouterOS
+ * hairudishi kupitia API), hivyo "muda unaobadilika" sasa ni "kaunta
+ * zinazobadilika". Mtihani ni ULEULE: kitu kinachobadilika chenyewe
+ * hakipaswi kufunga lango, lakini mabadiliko ya kweli yaliyofichwa
+ * nyuma yake lazima bado yakamatwe. */
+kikundi('Lango: kaunta HAZIPASWI kufunga lango, lakini config ipo');
 
-// Na bado likatae mabadiliko ya kweli yaliyofichwa nyuma ya muda mpya
-$cfg_muda_na_freq = str_replace('frequency=5500', 'frequency=5580', $cfg_muda);
 $kosa = null;
-thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa,
-             new ApiYaKuigizaDb([['ret' => $cfg_muda_na_freq]])) === false,
-    'mabadiliko ya kweli pamoja na muda mpya -> bado limekataliwa');
-thibitisha(str_contains($kosa ?? '', 'mistari 1 imeondolewa'),
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, $api_kaunta) === true,
+    'kaunta pekee -> lango BADO LIKO WAZI (siyo kufungwa milele)');
+
+// Mabadiliko ya kweli YALIYOFICHWA nyuma ya kaunta zinazobadilika
+$sehemu_ficha = $sehemu_kaunta;
+$sehemu_ficha['/ip/address/print'][0]['address'] = '10.64.9.9/30';
+$kosa = null;
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, new ApiYaKuigizaDb($sehemu_ficha)) === false,
+    'mabadiliko ya kweli pamoja na kaunta mpya -> bado limekataliwa');
+thibitisha(str_contains($kosa ?? '', 'imeondolewa'),
     'kosa linahesabu mistari iliyobadilika');
 
-// Nafasi tupu na mistari mitupu pia hazipaswi kufunga lango
-$cfg_nafasi = str_replace("/ip address\n", "/ip address  \n\n", $cfg_muda);
+// Mpangilio tofauti kutoka router siyo mabadiliko
+$sehemu_pangwa = $sehemu_asili;
+$sehemu_pangwa['/ip/address/print'] = array_reverse($sehemu_pangwa['/ip/address/print']);
 $kosa = null;
-thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa,
-             new ApiYaKuigizaDb([['ret' => $cfg_nafasi]])) === true,
-    'nafasi tupu hazifungi lango');
+thibitisha(ptpWriteAllowed($conn, 7, 1, $kosa, new ApiYaKuigizaDb($sehemu_pangwa)) === true,
+    'mpangilio tofauti hauufungi lango');
 
 $conn->close();
