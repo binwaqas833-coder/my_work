@@ -125,6 +125,70 @@ define('SNIPPE_PLACEHOLDER_EMAIL_DOMAIN', getenv('SNIPPE_PLACEHOLDER_EMAIL_DOMAI
 // Gateway inafanya kazi tu ikiwa API key ipo.
 define('SNIPPE_ENABLED', SNIPPE_API_KEY !== '');
 
+// ══════════════════════════════════════════════════════════════════
+//  KLIQO — SMS (api.kliqo.klikcel.com)
+// ══════════════════════════════════════════════════════════════════
+//
+// Lango la SMS. Tofauti na Snippe (malipo), hii HAIGUSI pesa za mteja —
+// inagusa pochi (wallet) yetu ya Kliqo. Kila SMS inalipiwa kwa sehemu
+// (segment): herufi 160 kwa Kilatini, 70 ikiwa na emoji/herufi za pekee.
+// Hivyo ujumbe mrefu = SMS mbili = bei mara mbili. Ndiyo maana kila
+// template kwenye sms_helper.php imepimwa iwe chini ya 160.
+//
+// KINACHOJULIKANA (kutoka docs.kliqo.klikcel.com, 2026-12-09):
+//   POST /v1/sms          {to, message, sender?, reference?} + Idempotency-Key
+//   GET  /v1/sms/{id}     status: queued|sending|sent|delivered|failed
+//                         outcome: delivered|failed|waiting|no_report
+//   GET  /v1/sms/senders  majina yaliyoidhinishwa
+//
+// KISICHOJULIKANA: jina la header ya saini ya webhook wala algorithm.
+// Docs wanasema "verify the signature before acting" lakini HAWATAJI
+// header yake popote. Hivyo kliqo_webhook.php imeandikwa FAIL-CLOSED:
+// bila KLIQO_WEBHOOK_SECRET + KLIQO_WEBHOOK_SIG_HEADER, inakataa kutenda
+// LAKINI inaandika header zote zilizofika, ili tukio moja halisi
+// litufichulie muundo. Angalia DEPLOY_KLIQO.md.
+define('KLIQO_BASE_URL', rtrim(getenv('KLIQO_BASE_URL') ?: 'https://api.kliqo.klikcel.com', '/'));
+
+// Siri. Haipo kwenye git. Inatoka secrets.env (seva) au secrets.local.php (dev).
+define('KLIQO_API_KEY', getenv('KLIQO_API_KEY') ?: '');
+
+// Jina la mtumaji lililoidhinishwa. Likiwa tupu, Kliqo wanatumia la
+// kwanza la biashara yetu. Tunalitaja wazi ili tujue kinachoonekana
+// kwenye simu ya mteja.
+define('KLIQO_SENDER', getenv('KLIQO_SENDER') ?: 'TECH5G WIFI');
+
+// Saini ya webhook. Inatoka console ya Kliqo (hakuna API ya kuisajili).
+define('KLIQO_WEBHOOK_SECRET', getenv('KLIQO_WEBHOOK_SECRET') ?: '');
+
+// Jina la header ya saini — HALIJULIKANI bado. Mfano wa kuweka baada ya
+// kuliona: 'HTTP_X_KLIQO_SIGNATURE'.
+define('KLIQO_WEBHOOK_SIG_HEADER', getenv('KLIQO_WEBHOOK_SIG_HEADER') ?: '');
+define('KLIQO_WEBHOOK_TS_HEADER',  getenv('KLIQO_WEBHOOK_TS_HEADER')  ?: '');
+
+// Muundo wa saini. HAUJULIKANI bado; hizi ni chaguo tunazoweza kuwasha
+// mara tukijua. HATUKISII wakati wa kukimbia — kukisia kungemaanisha
+// kukubali saini yoyote inayotokea kufanana.
+//   'ts.body' = HMAC-SHA256(secret, "{timestamp}.{body}") kwa hex
+//   'body'    = HMAC-SHA256(secret, body) kwa hex
+//   'ts.body.b64' / 'body.b64' = zile zile kwa base64
+define('KLIQO_WEBHOOK_SIG_SCHEME', getenv('KLIQO_WEBHOOK_SIG_SCHEME') ?: 'ts.body');
+
+// Webhook inaweza kuthibitisha TU kama vyote vitatu vipo. Bila hivyo
+// kliqo_webhook.php inaandika tukio LAKINI HAITENDI chochote.
+define('KLIQO_WEBHOOK_READY',
+    KLIQO_WEBHOOK_SECRET !== '' && KLIQO_WEBHOOK_SIG_HEADER !== '');
+
+// Tukio la zamani linakataliwa (sekunde). Docs: "reject anything older
+// than a few minutes".
+define('KLIQO_WEBHOOK_MAX_AGE', (int)(getenv('KLIQO_WEBHOOK_MAX_AGE') ?: 300));
+
+// Lango linafanya kazi tu kama kuna key. Bila hiyo, sms_helper.php
+// inaandika rekodi ya 'skipped' na HAITUMI chochote (mfano wa dev).
+define('KLIQO_ENABLED', KLIQO_API_KEY !== '');
+
+// Swichi ya mkono: inaweza kuzima SMS zote bila kuondoa key.
+define('SMS_ENABLED', strtolower((string)(getenv('SMS_ENABLED') ?: '1')) !== '0');
+
 // MOCK: bila API key (mfano PC yako ya development) mfumo unaiga malipo
 // yanayofanikiwa baada ya sekunde chache, ili uweze kutest bila pesa halisi.
 // Hakuna njia ya kuwasha mock pale API key ilipo — production KAMWE

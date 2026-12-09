@@ -22,13 +22,18 @@
  * secret pekee humwacha mteja aliye ndani akiendelea mpaka ajikate
  * mwenyewe - kwa router iliyoachwa wazi, siku nyingi.
  *
- * AWAMU MBILI, kwa makusudi:
- *   1. Waliokwisha muda  -> kukatwa.
+ * AWAMU TATU, kwa makusudi:
+ *   1. Waliokwisha muda  -> kukatwa (+ SMS).
  *   2. Waliolipa lakini router haiwajui -> kusawazishwa.
- * Mbili hizi ni kinyume cha kila moja, na zote mbili ni uongo wa
+ *   3. Wanaokaribia kuisha -> SMS ya onyo.
+ * Mbili za kwanza ni kinyume cha kila moja, na zote mbili ni uongo wa
  * database ukiachwa: "amekatwa" akiwa mtandaoni, au "yuko hai" akiwa
  * amekatwa. Awamu ya pili ndiyo inayomwokoa mteja aliyelipa pale
- * router ilikuwa chini.
+ * router ilikuwa chini. Awamu ya tatu ni ya kuzuia: mteja aliyelipwa
+ * ni bora kuliko mteja aliyekatwa.
+ *
+ * AWAMU YOYOTE HAIZUII NYINGINE. Awamu ya tatu (SMS) ikishindikana
+ * kabisa, awamu ya kwanza (kukata muda) imeshakwisha kufanyika.
  *
  * ENDESHA:
  *   set -a; . /var/www/tech5g/private/secrets.env; set +a
@@ -49,9 +54,19 @@ require_once __DIR__ . '/routeros_api.class.php';
 require_once __DIR__ . '/error_logger.php';
 require_once __DIR__ . '/router_safety.php';
 require_once __DIR__ . '/ppp_helper.php';
+require_once __DIR__ . '/sms_helper.php';
 
 /** Kikomo cha wateja kwa mzunguko mmoja. Kuzuia mzunguko usiomalizika. */
 const PPP_EXPIRE_KIKOMO = 300;
+
+/**
+ * Siku ngapi kabla ya kuisha tunatuma onyo.
+ *
+ * MBILI, siyo moja: mtu analipa kwa mobile money, na siku moja
+ * haitoshi kwa mtu aliyeko shambani asiye na salio leo. Siyo saba:
+ * onyo la mapema mno linasahaulika, na SMS zote zinalipiwa.
+ */
+const PPP_ONYO_SIKU = 2;
 
 function pppLog(string $ujumbe): void
 {
@@ -144,6 +159,19 @@ foreach ($wateja as $m) {
         } else {
             $imekatwa++;
             pppLog("  $jina ($router): imekatwa (muda uliisha siku $siku zilizopita).");
+
+            // SMS INATUMWA HAPA PEKEE — kwenye tawi la 'imekatwa'.
+            // Kumwambia mteja "umekatwa" wakati router ilikuwa chini
+            // na bado anatumia intaneti kungekuwa uongo, na simu ya
+            // kulalamika. Matawi mawili ya juu HAYATUMI.
+            $sms = smsPppImeisha($conn, $m);
+            if ($sms['duplicate']) {
+                pppLog("    SMS: ilikwisha tumwa leo.");
+            } elseif ($sms['ok']) {
+                pppLog("    SMS: imetumwa kwa " . $m['simu']);
+            } elseif ($sms['hali'] !== 'no_phone') {
+                pppLog("    SMS IMESHINDIKANA: " . $sms['kosa']);
+            }
         }
         pppAndikaJaribio($conn, $m, $matokeo, $maelezo);
 
@@ -227,6 +255,80 @@ if ($kusawazisha) {
           . 'Wana muda uliobaki lakini hawana intaneti.',
             ['context' => ['imeshindikana' => $imeshindikana,
                            'wamesawazishwa' => $sawa]]);
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  AWAMU YA TATU: ONYO kabla ya kuisha
+// ══════════════════════════════════════════════════════════════════
+// Awamu mbili za juu zinashughulikia UKWELI uliokwisha kutokea. Hii
+// inashughulikia unaokuja: mteja ambaye muda wake unaisha ndani ya
+// PPP_ONYO_SIKU. Lengo ni rahisi — mteja aliyelipwa ni bora kuliko
+// mteja aliyekatwa, na SMS moja ni nafuu kuliko simu ya kulalamika.
+//
+// KINGA YA KUTUMA MARA MBILI NI MUHIMU HAPA KULIKO MAHALI POPOTE.
+// Cron hii inakimbia kila dakika 5 = mara 288 kwa siku. Bila kinga,
+// mteja mmoja angepata onyo lile lile mara 288, na tungelipia zote.
+// Kinga ni reference yenye tarehe ('SMS-PPPONYO-412-20261209') na
+// UNIQUE KEY kwenye sms_messages — hivyo SMS moja kwa siku kwa mteja,
+// bila safu yoyote mpya kwenye ppp_customers na bila SELECT ya
+// kuangalia kwanza (ambayo cron mbili zinazokimbia pamoja
+// zingeipitiliza).
+try {
+    $st = $conn->prepare(
+        "SELECT c.*, p.bei, p.bei_ya_ofa
+           FROM ppp_customers c
+      LEFT JOIN ppp_plans p ON p.id = c.plan_id
+          WHERE c.hali = 'active'
+            AND c.simu IS NOT NULL AND c.simu <> ''
+            AND c.paid_until IS NOT NULL
+            AND c.paid_until > NOW()
+            AND c.paid_until <= DATE_ADD(NOW(), INTERVAL ? DAY)
+       ORDER BY c.paid_until ASC
+          LIMIT ?");
+    $siku_onyo = PPP_ONYO_SIKU;
+    $kikomo_o  = PPP_EXPIRE_KIKOMO;
+    $st->bind_param('ii', $siku_onyo, $kikomo_o);
+    $st->execute();
+    $wa_onyo = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+} catch (Throwable $e) {
+    // Onyo ni ZIADA. Kushindikana kwake HAKUPASWI kuzima cron
+    // inayokata muda — hiyo ndiyo kazi ya msingi.
+    $wa_onyo = [];
+    pppLog('KUSOMA WA ONYO KUMESHINDIKANA: ' . $e->getMessage());
+}
+
+if ($wa_onyo) {
+    $onyo_sent = 0; $onyo_dup = 0; $onyo_fail = 0;
+
+    foreach ($wa_onyo as $m) {
+        // bei_ya_ofa inashinda bei — sheria ileile ya pppHesabuOmbi().
+        if (!empty($m['bei_ya_ofa']) && (float) $m['bei_ya_ofa'] > 0) {
+            $m['bei'] = $m['bei_ya_ofa'];
+        }
+
+        $sms = smsPppOnyo($conn, $m);
+
+        if ($sms['duplicate'])      { $onyo_dup++; }
+        elseif ($sms['ok'])         { $onyo_sent++;
+            pppLog("  ONYO: {$m['username']} -> {$m['simu']} (inaisha {$m['paid_until']})"); }
+        else                        { $onyo_fail++;
+            pppLog("  ONYO IMESHINDIKANA: {$m['username']} - {$sms['kosa']}"); }
+    }
+
+    pppLog(sprintf('ONYO JUMLA: %d zimetumwa, %d zilikwisha tumwa leo, %d zimeshindikana (kati ya %d).',
+        $onyo_sent, $onyo_dup, $onyo_fail, count($wa_onyo)));
+
+    // SMS zinazoshindikana ZOTE zinamaanisha kitu kimoja mara nyingi:
+    // salio la pochi ya Kliqo limeisha. Key yetu HAINA scope ya
+    // wallet.view, hivyo HATUWEZI kuangalia salio kabla — 402 wakati wa
+    // kutuma ndiyo njia PEKEE ya kujua. Ndiyo maana inaandikwa hapa.
+    if ($onyo_fail > 0 && $onyo_sent === 0) {
+        logSystemError($conn, 'ppp_expire.php',
+            "SMS za onyo $onyo_fail ZOTE zimeshindikana, hakuna iliyofanikiwa. "
+          . 'Angalia salio la pochi ya Kliqo (hatuwezi kuliuliza kwa API).',
+            ['context' => ['zimeshindikana' => $onyo_fail, 'jumla' => count($wa_onyo)]]);
     }
 }
 

@@ -31,6 +31,7 @@ require_once 'snippe_client.php';
 require_once 'payment_helper.php';
 require_once 'subscription_helper.php';
 require_once 'ppp_payment_helper.php';   // PPPoE - rejea zinaanza 'PPP-'
+require_once 'sms_helper.php';           // SMS ya uthibitisho (Kliqo)
 require_once 'payout_helper.php';
 require_once 'error_logger.php';
 

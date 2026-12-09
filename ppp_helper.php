@@ -600,6 +600,26 @@ function pppCompletePayment($conn, int $user_id, int $payment_id,
         }
     }
 
+    // ── SMS ya uthibitisho ──
+    //
+    // HATUA YA MWISHO KWA MAKUSUDI. Malipo yamehifadhiwa, router
+    // imeshajaribiwa. Kila kitu cha thamani kimekwisha kufanyika, hivyo
+    // SMS haiwezi kuvunja chochote hata ikishindikana vibaya kiasi gani.
+    //
+    // function_exists(): sms_helper.php HAIPAKIWI na ppp_helper.php.
+    // Hiyo ni kwa makusudi mara mbili — majaribio ya ppp_helper
+    // hayahitaji jedwali za SMS, na mradi unaweza kukimbia bila lango
+    // la SMS kabisa. Bila module, hatuna SMS; tuna malipo, ambayo ndiyo
+    // muhimu.
+    //
+    // $onyo !== null inamaanisha router haijarekebishwa: mteja AMELIPA
+    // na HAINGII. Ujumbe wake ni tofauti, na ni wa ukweli.
+    if (function_exists('smsPppMalipo')) {
+        $m['simu']        = $m['simu']        ?? null;
+        $m['jina_kamili'] = $m['jina_kamili'] ?? null;
+        smsPppMalipo($conn, $m, (float) $p['kiasi'], $baada, $payment_id, $onyo !== null);
+    }
+
     return ['ok' => true, 'kosa' => null, 'mpya' => true,
             'paid_until' => $baada, 'onyo' => $onyo];
 }
