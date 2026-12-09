@@ -37,11 +37,24 @@ $is_admin = (($_SESSION['role'] ?? '') === 'admin');
 $uid_filter = $is_admin ? null : $user_id;
 $siku       = max(1, min(365, (int) ($_GET['siku'] ?? 30)));
 
-// ── Jaribu kuuliza Kliqo ──
-// Tunaita hata tukijua 403 inakuja: jibu lenyewe ni taarifa, na
-// siku scope ikiongezwa ukurasa unajiponya wenyewe.
+// ── Salio la pochi: ADMIN PEKEE ──
+//
+// MUHIMU, na ni rahisi kukosea: Kliqo wana pochi MOJA kwa biashara
+// yote ya Tech5G. HAKUNA pochi kwa kila reseller. Hivyo "salio" hapa
+// ni salio LA KAMPUNI, siyo la mtumiaji aliyeingia.
+//
+// Kumwonyesha reseller namba hiyo kungemfichua hali ya kifedha ya
+// kampuni kwa mtu asiyepaswa kuiona - na mbaya zaidi, angeiamini ni
+// yake. Reseller anapaswa kuona MATUMIZI YAKE (ledger yetu, ambayo
+// imefungwa kwa user_id), siyo salio la kampuni.
+//
+// Hapo awali block hii ilionyeshwa kwa KILA mtu aliyeingia. Haikuwa
+// na madhara wakati API ilirudisha 403, lakini siku scope ya
+// wallet.view ikiongezwa, ingekuwa uvujaji wa taarifa za kifedha.
 $wallet = ['ipo' => false, 'sababu' => '', 'data' => null];
-if (KLIQO_ENABLED) {
+if (!$is_admin) {
+    $wallet['sababu'] = 'si_admin';
+} elseif (KLIQO_ENABLED) {
     $r = kliqoWallet();
     if ($r['ok']) {
         $wallet = ['ipo' => true, 'sababu' => '', 'data' => $r['data']];
@@ -93,10 +106,12 @@ $hali_pill = [
         </div>
     </div>
 
-    <!-- SALIO -->
+    <!-- SALIO: ADMIN PEKEE (pochi ni ya KAMPUNI, siyo ya reseller) -->
+    <?php if ($is_admin): ?>
     <div class="card" style="margin-bottom:16px;">
         <h2 style="font-size:1.05rem;margin-bottom:10px;">
             <i class="fas fa-coins"></i> Salio la pochi ya Kliqo
+            <span class="hint" style="font-weight:400;">&mdash; la kampuni yote</span>
         </h2>
 
         <?php if ($wallet['ipo']):
@@ -147,6 +162,7 @@ $hali_pill = [
             </div>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 
     <!-- MATUMIZI YETU -->
     <div class="card" style="margin-bottom:16px;">
