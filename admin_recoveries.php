@@ -14,6 +14,7 @@ session_start();
 include 'login_signup.php';
 require_once 'snippe_client.php';     // snippeRequest() - kuthibitisha rejea
 require_once 'recovery_helper.php';
+require_once 'layout.php';   // mpangilio wa pamoja
 
 // ── SESSION TIMEOUT (dakika 15) ──
 $timeout = 900;
@@ -184,61 +185,14 @@ $badge = ['open' => 'b-open', 'part_paid' => 'b-part', 'paid' => 'b-paid',
           'settled' => 'b-paid',
           'written_off' => 'b-off', 'void' => 'b-off'];
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Madai ya Kurejesha Pesa · Tech 5G</title>
-<link rel="icon" href="favicon-32.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<style>
-:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--dim:#8b949e;
-      --blue:#58a6ff;--green:#3fb950;--amber:#d29922;--red:#f85149;--accent3:#ff6b35}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);
-     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:15px}
-.wrap{max-width:1200px;margin:0 auto;padding:18px}
-h1{font-size:20px;margin:0 0 4px}
-.sub{color:var(--dim);font-size:13px;margin-bottom:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;
-      padding:16px;margin-bottom:16px}
-.card h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
-.b-open{background:rgba(210,153,34,.15);color:var(--amber);border:1px solid rgba(210,153,34,.3)}
-.b-part{background:rgba(255,107,53,.15);color:var(--accent3);border:1px solid rgba(255,107,53,.3)}
-.b-paid{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
-.b-off{background:rgba(139,148,158,.15);color:var(--dim);border:1px solid rgba(139,148,158,.3)}
-.flash{padding:12px 14px;border-radius:8px;margin-bottom:16px;font-size:14px;line-height:1.5}
-.f-ok{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.4);color:#7ee787}
-.f-no{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.4);color:#ffa198}
-label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px}
-input,select,textarea{width:100%;padding:8px 10px;background:#0d1117;color:var(--tx);
-    border:1px solid var(--line);border-radius:6px;font-size:14px;font-family:inherit}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 14px}
-.btn{margin-top:14px;padding:9px 18px;border:none;border-radius:6px;background:var(--blue);
-     color:#04121f;font-weight:700;cursor:pointer;font-size:14px}
-.btn.warn{background:var(--accent3);color:#1a0b04}
-.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--tx)}
-.chk input{width:auto}
-pre{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:14px;
-    overflow:auto;font-size:12.5px;line-height:1.55;white-space:pre-wrap}
-.note{font-size:12px;color:var(--dim);line-height:1.6;margin-top:10px}
-.warn-note{color:var(--amber);background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.3);border-radius:8px;padding:10px 12px}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-.nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
-.nav a{padding:7px 14px;border:1px solid var(--line);border-radius:6px;
-       color:var(--blue);text-decoration:none;font-size:13px}
-.warnbox{background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.35);
-         border-radius:8px;padding:12px 14px;font-size:12.5px;line-height:1.6;color:#e3c07b}
-@media(max-width:700px){.wrap{padding:12px}table{font-size:12px}th,td{padding:6px}}
-</style>
-</head>
-<body>
+<?php
+// Mwonekano: mpangilio wa pamoja (assets/tech5g.css).
+// Markup ya ndani imebaki ILE ILE - assets/tech5g-bridge.css
+// inaipaka kwa muundo mpya. Ona kichwa cha faili hiyo.
+t5Head(t('nav_madai'), 'admin_recoveries.php', true, [
+    'css' => ['assets/tech5g-bridge.css'],
+]);
+?>
 <div class="wrap">
 
 <h1><i class="fa-solid fa-scale-balanced"></i> Madai ya Kurejesha Pesa</h1>
@@ -580,5 +534,4 @@ pre{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:14
 </div>
 
 </div>
-</body>
-</html>
+<?php t5Foot(); ?>

@@ -9,7 +9,8 @@
  */
 session_start();
 include 'auth_check.php';     // hakikisha reseller amelogin kabla ya kuona ukurasa huu
-include 'login_signup.php';   // inaleta config.php + $conn (tunahitaji router_id yake)
+include 'login_signup.php';
+require_once 'layout.php';   // mpangilio wa pamoja   // inaleta config.php + $conn (tunahitaji router_id yake)
 
 // ── Router ID ya mtumiaji aliye-login ──
 // login.html na status.html HAZIFANYI kazi bila router_id sahihi: ndiyo namba
@@ -118,47 +119,14 @@ if (isset($_GET['pakua']) && array_key_exists($_GET['pakua'], $faili_zinazoruhus
     exit();
 }
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MikroTik Setup · Tech 5G Wi-Fi</title>
-<link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
-<link rel="apple-touch-icon" sizes="192x192" href="favicon-192.png">
-<link rel="preload" as="image" href="beach5.jpg">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  *{box-sizing:border-box;}
-  body{font-family:'DM Sans',Arial,sans-serif;background-color:#0d1b17;background-image:linear-gradient(rgba(0,0,0,0.5),rgba(0,0,0,0.5)),url(beach5.jpg);background-size:cover;background-position:center;background-attachment:fixed;color:#eaf6f5;padding:30px 16px;min-height:100vh;}
-  .wrap{max-width:720px;margin:0 auto;}
-  .topnav{display:flex;justify-content:flex-end;margin-bottom:14px;}
-  .back-btn{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.10);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.20);color:#eaf6f5;padding:9px 16px;border-radius:9px;text-decoration:none;font-weight:600;font-size:12.5px;transition:all 0.2s;}
-  .back-btn:hover{background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.35);}
-  h1{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:6px;}
-  p.sub{color:#8aa3a8;font-size:13.5px;margin-bottom:26px;}
-  .card{background:rgba(13,34,48,0.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.10);border-radius:14px;padding:20px;margin-bottom:16px;display:flex;align-items:center;gap:16px;}
-  .card i{font-size:26px;color:#18e7d3;}
-  .card .info{flex:1;}
-  .card .info h3{font-size:15px;margin-bottom:4px;}
-  .card .info p{font-size:12.5px;color:#8aa3a8;margin:0;}
-  .btn{background:#18e7d3;color:#07151c;padding:10px 18px;border-radius:9px;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap;}
-  .btn.disabled{background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.45);cursor:not-allowed;}
-  .rid-note{padding:13px 16px;border-radius:10px;font-size:12.5px;line-height:1.6;margin-bottom:18px;}
-  .rid-note code{font-family:'Space Mono',monospace;font-size:11.5px;}
-  .rid-note.ok{background:rgba(24,231,211,0.08);border:1px solid rgba(24,231,211,0.30);color:#a9f5ec;}
-  .rid-note.ok b{color:#18e7d3;font-family:'Space Mono',monospace;}
-  .rid-note.warn{background:rgba(255,138,138,0.10);border:1px solid rgba(255,138,138,0.30);color:#ff8a8a;}
-  .rid-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:20px;background:rgba(24,231,211,0.15);color:#18e7d3;font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;vertical-align:middle;}
-  .onyo{background:rgba(255,138,138,0.1);border:1px solid rgba(255,138,138,0.3);color:#ff8a8a;padding:14px 16px;border-radius:10px;font-size:12.5px;margin-top:24px;}
-  .footer{text-align:center;padding:22px 0 4px;font-size:11px;color:rgba(255,255,255,0.35);font-family:'Space Mono',monospace;}
-</style>
-<link rel="stylesheet" href="responsive.css">
-</head>
-<body>
+<?php
+// Mwonekano: mpangilio wa pamoja (assets/tech5g.css).
+// Markup ya ndani imebaki ILE ILE - assets/tech5g-bridge.css
+// inaipaka kwa muundo mpya. Ona kichwa cha faili hiyo.
+t5Head('MikroTik setup', 'my_mikrotiks.php', $is_admin ?? false, [
+    'css' => ['assets/tech5g-bridge.css'],
+]);
+?>
 
 <div class="wrap">
 
@@ -231,5 +199,4 @@ if (isset($_GET['pakua']) && array_key_exists($_GET['pakua'], $faili_zinazoruhus
 
 </div>
 
-</body>
-</html>
+<?php t5Foot(); ?>

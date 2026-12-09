@@ -233,6 +233,79 @@ function t5Foot(string $extra = '', bool $footer = true): void
 <?php
 }
 
+
+/**
+ * Ukurasa wa kuingia / kuthibitisha — BILA sidebar.
+ *
+ * Kurasa hizi zinaonekana kabla mtu HAJAINGIA, hivyo menyu ya
+ * reseller haina maana pale: haiwezi kubofyeka, na inaonyesha
+ * sehemu ambazo mtu asiye na akaunti hawezi kuzifikia. Badala
+ * yake ni kadi moja katikati.
+ */
+function t5HeadAuth(string $kichwa, array $opts = []): void
+{
+    $css_za_ziada = $opts['css'] ?? [];
+?>
+<!DOCTYPE html>
+<html lang="<?= h(lang()) ?>">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= h($kichwa) ?> · Tech5G</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tech5g.css">
+<?php foreach ($css_za_ziada as $__c): ?>
+<link rel="stylesheet" href="<?= h($__c) ?>">
+<?php endforeach; ?>
+<style>
+    .t5-auth {
+        min-height: 100vh; display: grid; place-items: center;
+        padding: var(--s-5) var(--s-4); background: var(--ink-50);
+    }
+    .t5-auth-box { width: 100%; max-width: 420px; }
+    .t5-auth-brand {
+        display: flex; align-items: center; justify-content: center; gap: var(--s-2);
+        margin-bottom: var(--s-5);
+        font-size: var(--fs-xl); font-weight: 700; color: var(--ink-900);
+        letter-spacing: -0.02em;
+    }
+    .t5-auth-brand .t5-brand-mark { width: 32px; height: 32px; font-size: var(--fs-md); }
+    .t5-auth-foot {
+        text-align: center; margin-top: var(--s-5);
+        font-size: var(--fs-xs); color: var(--ink-500);
+    }
+</style>
+</head>
+<body>
+<div class="t5-auth">
+    <div class="t5-auth-box">
+        <div class="t5-auth-brand">
+            <span class="t5-brand-mark">5G</span> Tech5G
+        </div>
+<?php
+}
+
+/** Funga ukurasa wa kuingia. */
+function t5FootAuth(string $extra = ''): void
+{
+?>
+        <div class="t5-auth-foot">
+            &copy; <?= date('Y') ?> Tech5G Wi-Fi &middot; <?= te('haki_zote') ?>
+        </div>
+    </div>
+</div>
+<div class="t5-toasts" aria-live="polite"></div>
+<?= $extra ?>
+<script src="assets/tech5g.js"></script>
+</body>
+</html>
+<?php
+}
+
 /**
  * Toast ya seva: ujumbe uliotokana na POST.
  *

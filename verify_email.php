@@ -12,6 +12,7 @@
 session_start();
 include 'login_signup.php';
 require_once 'otp_helper.php';
+require_once 'layout.php';
 
 $pending_id = (int)($_SESSION['pending_verify_user_id'] ?? 0);
 if ($pending_id <= 0) {
@@ -68,86 +69,10 @@ $email_iliyofichwa = (function (string $e): string {
     return substr($e, 0, 2) . str_repeat('*', max(2, $at - 2)) . substr($e, $at);
 })((string)$mtumiaji['email']);
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Thibitisha Barua Pepe · Tech 5G Wi-Fi</title>
-<link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-    :root{
-        --surface: rgba(255,255,255,0.18);
-        --border2: rgba(255,255,255,0.20);
-        --accent: #07f793;
-        --text: #fff;
-        --text-dim: rgba(255,255,255,0.65);
-        --red: #ff3d57;
-        --radius: 14px;
-        --blur: blur(18px);
-    }
-    *{box-sizing:border-box;margin:0;padding:0;}
-    body{
-        font-family:'DM Sans',sans-serif;
-        background-color:#0d1b17;
-        background-image:linear-gradient(rgba(0,0,0,0.55),rgba(0,0,0,0.55)),url(beach5.jpg);
-        background-size:cover; background-position:center; background-attachment:fixed;
-        color:var(--text); min-height:100vh;
-        display:flex; align-items:center; justify-content:center; padding:24px 16px;
-    }
-    .card{
-        background:var(--surface);
-        backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur);
-        border:1px solid var(--border2); border-radius:var(--radius);
-        padding:30px 26px; max-width:440px; width:100%; text-align:center;
-    }
-    .icon{
-        width:60px; height:60px; margin:0 auto 16px;
-        background:linear-gradient(135deg,var(--accent),#00a86b);
-        border-radius:14px; display:grid; place-items:center;
-        font-size:26px; color:#04231a;
-        box-shadow:0 0 24px rgba(7,247,147,0.35);
-    }
-    h1{font-family:'Syne',sans-serif; font-size:21px; font-weight:800; margin-bottom:8px;}
-    .sub{font-size:13.5px; color:var(--text-dim); line-height:1.6; margin-bottom:22px;}
-    .sub b{color:var(--text); font-family:'Space Mono',monospace;}
-    .otp-input{
-        width:100%; padding:16px; text-align:center;
-        font-size:30px; font-family:'Space Mono',monospace; font-weight:700;
-        letter-spacing:12px; text-indent:12px;
-        border-radius:10px; border:1px solid rgba(255,255,255,0.22);
-        background:rgba(0,0,0,0.32); color:var(--text); outline:none;
-        margin-bottom:16px; transition:border-color .2s;
-    }
-    .otp-input:focus{border-color:var(--accent);}
-    .otp-input::placeholder{letter-spacing:8px; font-size:20px; color:rgba(255,255,255,0.25);}
-    .btn{
-        width:100%; padding:13px; border-radius:9px; border:none;
-        background:var(--accent); color:#04231a; font-weight:800; font-size:14.5px;
-        cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px;
-        transition:filter .2s, transform .2s;
-    }
-    .btn:hover{filter:brightness(1.08); transform:translateY(-1px);}
-    .btn-link{
-        background:none; border:none; color:var(--accent);
-        font-size:13px; font-weight:600; cursor:pointer; margin-top:16px;
-        text-decoration:underline; font-family:'DM Sans',sans-serif;
-    }
-    .btn-link[disabled]{color:var(--text-dim); cursor:not-allowed; text-decoration:none;}
-    .toast{
-        padding:12px 15px; border-radius:10px; font-size:13px;
-        margin-bottom:18px; line-height:1.5; text-align:left;
-    }
-    .toast.success{background:rgba(7,247,147,0.14); border:1px solid rgba(7,247,147,0.32); color:var(--accent);}
-    .toast.error{background:rgba(255,92,92,0.14); border:1px solid rgba(255,92,92,0.32); color:var(--red);}
-    .foot{margin-top:20px; font-size:11.5px; color:rgba(255,255,255,0.42); line-height:1.6;}
-    .foot a{color:var(--text-dim);}
-</style>
-<link rel="stylesheet" href="responsive.css">
-</head>
-<body>
+<?php
+// Ukurasa wa kabla ya kuingia: kadi moja katikati, bila sidebar.
+t5HeadAuth('Thibitisha barua pepe', ['css' => ['assets/tech5g-bridge.css']]);
+?>
 <div class="card">
     <div class="icon"><i class="fa-solid fa-envelope-circle-check"></i></div>
     <h1>Thibitisha Barua Pepe Yako</h1>
@@ -206,5 +131,4 @@ inp.addEventListener('input', () => {
     tick();
 })();
 </script>
-</body>
-</html>
+<?php t5FootAuth(); ?>

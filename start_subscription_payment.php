@@ -14,6 +14,7 @@ include 'login_signup.php';
 require_once 'subscription_helper.php';
 require_once 'snippe_client.php';   // Snippe (malipo halisi)
 require_once 'error_logger.php';
+require_once 'layout.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -84,22 +85,10 @@ if (!PAYMENT_MOCK_MODE) {
     $g->close();
 }
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Inasubiri Malipo ya Plan...</title>
-<style>
-    body{font-family:Arial,sans-serif;background:#0d1b17;color:#e8f5ee;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:20px;}
-    .card{background:#132a22;max-width:400px;width:100%;padding:34px 28px;border-radius:16px;text-align:center;border:1px solid #1f4438;}
-    h2{margin:0 0 10px;color:#07f793;}
-    p{color:#8fa89c;line-height:1.6;font-size:14px;}
-    .spinner{width:44px;height:44px;border:4px solid rgba(255,255,255,0.1);border-top-color:#07f793;border-radius:50%;margin:0 auto 16px;animation:spin 0.9s linear infinite;}
-    @keyframes spin{to{transform:rotate(360deg);}}
-</style>
-</head>
-<body>
+<?php
+// Ukurasa wa kabla ya kuingia: kadi moja katikati, bila sidebar.
+t5HeadAuth('Lipia usajili', ['css' => ['assets/tech5g-bridge.css']]);
+?>
 <div class="card" id="card">
     <div class="spinner" id="spinner"></div>
     <h2 id="title">Tafadhali Kamilisha Malipo</h2>
@@ -150,5 +139,4 @@ function onyeshaHitilafu(ujumbe) {
 
 setTimeout(angaliaHaliYaMalipo, 2000);
 </script>
-</body>
-</html>
+<?php t5FootAuth(); ?>
