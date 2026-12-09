@@ -159,24 +159,34 @@ define('KLIQO_SENDER', getenv('KLIQO_SENDER') ?: 'TECH5G WIFI');
 
 // Saini ya webhook. Inatoka console ya Kliqo (hakuna API ya kuisajili).
 define('KLIQO_WEBHOOK_SECRET', getenv('KLIQO_WEBHOOK_SECRET') ?: '');
-
-// Jina la header ya saini — HALIJULIKANI bado. Mfano wa kuweka baada ya
-// kuliona: 'HTTP_X_KLIQO_SIGNATURE'.
+// Majina ya header ya saini na ya muda: HAYAHITAJIKI TENA.
+// kliqoWebhookVerify() inachambua header ZOTE na kutambua saini kwa
+// muundo wake, hivyo hatuhitaji kujua jina mapema. Zimebaki hapa kwa
+// utangamano tu; hazitumiki.
 define('KLIQO_WEBHOOK_SIG_HEADER', getenv('KLIQO_WEBHOOK_SIG_HEADER') ?: '');
 define('KLIQO_WEBHOOK_TS_HEADER',  getenv('KLIQO_WEBHOOK_TS_HEADER')  ?: '');
 
-// Muundo wa saini. HAUJULIKANI bado; hizi ni chaguo tunazoweza kuwasha
-// mara tukijua. HATUKISII wakati wa kukimbia — kukisia kungemaanisha
-// kukubali saini yoyote inayotokea kufanana.
-//   'ts.body' = HMAC-SHA256(secret, "{timestamp}.{body}") kwa hex
-//   'body'    = HMAC-SHA256(secret, body) kwa hex
-//   'ts.body.b64' / 'body.b64' = zile zile kwa base64
-define('KLIQO_WEBHOOK_SIG_SCHEME', getenv('KLIQO_WEBHOOK_SIG_SCHEME') ?: 'ts.body');
+// MUUNDO ULIOBANWA, mfano 'id.ts.body|base64|base64'.
+//
+// Tupu = hali ya KUJIFUNZA: tunajaribu miundo 18. YOTE ni HMAC halisi
+// kwa siri yetu, hivyo hakuna udhaifu - mtu asiyekuwa na siri hawezi
+// kutoa saini sahihi kwa muundo wowote (ona kliqo_webhook_verify.php,
+// na majaribio ya 'siri ya mshambuliaji'). Tukio la kwanza
+// linaloingia linaandika muundo uliolingana kwenye error_logs; weka
+// thamani hiyo hapa.
+//
+// Kubana pia hubadilisha jibu kwa saini mbaya: ukiwa umebana, tunajua
+// muundo unafanya kazi, hivyo kushindwa ni jambo la kutiliwa shaka
+// -> 401. Bila kubana tunajibu 200 BILA KUTENDA, ili Kliqo wasizime
+// endpoint kabla tujifunze muundo.
+define('KLIQO_WEBHOOK_SIG_SCHEME', getenv('KLIQO_WEBHOOK_SIG_SCHEME') ?: '');
 
-// Webhook inaweza kuthibitisha TU kama vyote vitatu vipo. Bila hivyo
-// kliqo_webhook.php inaandika tukio LAKINI HAITENDI chochote.
-define('KLIQO_WEBHOOK_READY',
-    KLIQO_WEBHOOK_SECRET !== '' && KLIQO_WEBHOOK_SIG_HEADER !== '');
+// Webhook inaweza kuthibitisha mara SIRI ipo. Jina la header
+// haihitajiki - verifier inalitafuta yenyewe.
+define('KLIQO_WEBHOOK_READY', KLIQO_WEBHOOK_SECRET !== '');
+
+// Tumebana muundo? Ikiwa ndiyo, saini mbaya inapata 401.
+define('KLIQO_WEBHOOK_STRICT', KLIQO_WEBHOOK_SIG_SCHEME !== '');
 
 // Tukio la zamani linakataliwa (sekunde). Docs: "reject anything older
 // than a few minutes".

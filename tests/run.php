@@ -60,7 +60,7 @@ foreach (['test_payment_proof.php', 'test_no_unproofed_credit.php',
           'test_payout_hold_db.php', 'test_opening_baseline_db.php',
           'test_router_safety.php', 'test_ppp.php', 'test_ppp_db.php',
           'test_ppp_gateway.php', 'test_kliqo_sms.php',
-          'test_sms_campaigns.php'] as $f) {
+          'test_sms_campaigns.php', 'test_kliqo_webhook.php'] as $f) {
     require $dir . '/' . $f;
 }
 

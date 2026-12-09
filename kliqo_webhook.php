@@ -14,44 +14,48 @@
  *     https://tech5g.co.tz/kliqo_webhook.php
  *
  * ══════════════════════════════════════════════════════════════════
- *  JAMBO MUHIMU KULIKO YOTE: SAINI HAIJAANDIKWA KWENYE DOCS
+ *  SAINI: SIRI TUNAYO, MUUNDO HATUJUI (BADO)
  * ══════════════════════════════════════════════════════════════════
  *
- * Docs ya Kliqo inasema, kwa maneno yao: "Every delivery is signed and
- * carries an event id and a timestamp. Verify the signature before
- * acting, reject anything older than a few minutes, and de-duplicate
- * on the event id - delivery is at-least-once, so the same event can
- * arrive twice."
+ * Docs ya Kliqo inaagiza, kwa maneno yao: "Every delivery is signed
+ * and carries an event id and a timestamp. Verify the signature
+ * before acting, reject anything older than a few minutes, and
+ * de-duplicate on the event id - delivery is at-least-once, so the
+ * same event can arrive twice."
  *
- * Wanaagiza kuthibitisha saini — LAKINI HAWATAJI jina la header wala
- * algorithm. Nilitafuta kwenye bundle yote ya docs yao: hakuna 'hmac',
- * 'signing', 'whsec', 'sha256=', 'X-Kliqo-Signature' — kitu chochote.
- * Maneno 'kliqo-' matatu yaliyopo ni njia ya logo na ufunguo wa theme.
+ * Wanaagiza kuthibitisha - LAKINI HAWATAJI jina la header wala
+ * algorithm. Nilitafuta bundle yote ya docs yao: hakuna 'hmac',
+ * 'signing', 'whsec', 'sha256=', 'X-Kliqo-Signature'.
  *
- * Hivyo faili hii ina hali MBILI:
+ * Tunayo siri (`whsec_...`). Hivyo kliqoWebhookVerify() inachambua
+ * header ZOTE na kujaribu miundo 18 (payload x ufunguo x usimbaji).
  *
- *  1. SAINI HAIJASANIDIWA (KLIQO_WEBHOOK_READY = false) — hali ya sasa.
- *     Tunaandika tukio, tunaandika HEADER ZOTE zilizofika kwenye
- *     error_logs, na HATUTENDI CHOCHOTE. Tukio moja halisi linatosha
- *     kutufichua jina la header na muundo wake (hex au base64, urefu
- *     wake unasema sha1 au sha256). Kisha tunaweka KLIQO_WEBHOOK_SECRET,
- *     KLIQO_WEBHOOK_SIG_HEADER na scheme — na hali ya 2 inaanza.
+ * ── KUJARIBU MIUNDO MINGI *SI* KUDHOOFISHA USALAMA ──
  *
- *  2. SAINI IMESANIDIWA — tunathibitisha KABLA ya kutenda, na tukio
- *     lenye saini mbaya linakataliwa kwa 401.
+ * Kila muundo ni HMAC HALISI kwa siri yetu. Mtu asiyekuwa na siri
+ * HAWEZI kutoa saini sahihi kwa muundo WOWOTE - majaribio ya 'siri
+ * ya mshambuliaji' kwenye tests/test_kliqo_webhook.php yanathibitisha
+ * hili kwa miundo sita. Udhaifu ungekuwa KUKUBALI ombi
+ * tusiloweza kuthibitisha, na hilo HATUFANYI kamwe.
  *
- * ── KWA NINI TUNAJIBU 200 TUSIPOWEZA KUTHIBITISHA ──
+ * ── HALI TATU ──
  *
- * Docs: "An endpoint that keeps failing is disabled, and you are told."
- * Kama tungejibu 401 kwa kila tukio wakati hatujui saini, Kliqo
- * wangeizima endpoint — na tungepoteza NJIA YENYEWE ya kujifunza
- * muundo wa saini. Hivyo tunakubali kupokea, tunakataa KUTENDA.
+ *  1. Siri haipo       -> andika header, HAITENDI, jibu 200.
+ *  2. Siri ipo, muundo haujabanwa:
+ *       - umelingana   -> TENDA, na andika muundo ili ubanwe.
+ *       - haukulingana -> andika header, HAITENDI, jibu 200.
+ *  3. Muundo UMEBANWA  -> umelingana: tenda. Haukulingana: 401.
  *
- * Hii inakubalika HAPA kwa sababu MOJA tu, na ni muhimu kuitaja:
- * matukio haya ni TAARIFA. Thamani yao kubwa ni kugeuza 'sent' kuwa
- * 'delivered' kwenye safu ya hali. Kupoteza tukio HAKUGHARIMU pesa,
- * hakumnyimi mteja intaneti, na hakutoi vocha. Kama hii ingekuwa
- * webhook ya MALIPO, jibu lingekuwa 500 — ili wajaribu tena hadi
+ * ── KWA NINI 200 NA SIYO 401 KABLA YA KUBANA ──
+ *
+ * Docs: "An endpoint that keeps failing is disabled, and you are
+ * told." Kujibu 401 kwa kila tukio wakati bado tunajifunza muundo
+ * kungesababisha Kliqo kuizima endpoint - na hiyo ndiyo NJIA YENYEWE
+ * ya kujifunza muundo. Tunakubali kupokea, tunakataa KUTENDA.
+ *
+ * Hii inakubalika kwa sababu MOJA: matukio haya ni TAARIFA. Kupoteza
+ * tukio hakughalimu pesa, hakumnyimi mteja intaneti, hakutoi vocha.
+ * Kwa webhook ya MALIPO jibu lingekuwa 500 - ili wajaribu tena hadi
  * tuweze kuthibitisha. Tofauti hiyo ndiyo inayofanya 200 kuwa sahihi
  * hapa na kuwa kosa kubwa huko.
  * ------------------------------------------------------------------
@@ -59,6 +63,7 @@
 
 include 'login_signup.php';
 require_once 'sms_helper.php';
+require_once 'kliqo_webhook_verify.php';
 require_once 'error_logger.php';
 
 header('Content-Type: application/json');
@@ -100,43 +105,20 @@ function kliqoKusanyaHeaders(): array
     return $out;
 }
 
-/**
- * Thibitisha saini kwa muundo ULIOSANIDIWA.
- *
- * HAIKISII. Kama scheme haijulikani, inarudisha false — siyo true.
- * Validator inayokubali kwa kutokuwa na uhakika si validator.
- */
-function kliqoVerifyWebhook(string $raw, string $saini, string $timestamp): bool
-{
-    if (!KLIQO_WEBHOOK_READY || $saini === '') {
-        return false;
-    }
+$hdrs = kliqoKusanyaHeaders();
 
-    // Baadhi ya langos wanatanguliza 'sha256='. Tunaiondoa kama ipo.
-    $saini = trim($saini);
-    if (($p = strpos($saini, '=')) !== false && $p <= 8) {
-        $saini = substr($saini, $p + 1);
-    }
-
-    $scheme = KLIQO_WEBHOOK_SIG_SCHEME;
-    $data   = (strpos($scheme, 'ts.') === 0) ? ($timestamp . '.' . $raw) : $raw;
-    $b64    = (substr($scheme, -4) === '.b64');
-
-    $hesabu = hash_hmac('sha256', $data, KLIQO_WEBHOOK_SECRET, $b64);
-    if ($b64) {
-        $hesabu = base64_encode($hesabu);
-    }
-
-    return hash_equals($hesabu, $saini);
-}
-
-$hdrs      = kliqoKusanyaHeaders();
-$sig_key   = KLIQO_WEBHOOK_SIG_HEADER;
-$ts_key    = KLIQO_WEBHOOK_TS_HEADER;
-$signature = $sig_key !== '' ? (string) ($_SERVER[$sig_key] ?? '') : '';
-$timestamp = $ts_key  !== '' ? (string) ($_SERVER[$ts_key]  ?? '') : '';
-
-$imethibitishwa = kliqoVerifyWebhook($rawBody, $signature, $timestamp);
+// Thibitisha. kliqoWebhookVerify() inachambua header zote yenyewe -
+// hatuhitaji kujua jina la saini mapema, na inatuambia MUUNDO
+// uliolingana ili tuubane baadaye.
+$uth = kliqoWebhookVerify(
+    $rawBody,
+    $_SERVER,
+    KLIQO_WEBHOOK_SECRET,
+    KLIQO_WEBHOOK_MAX_AGE,
+    KLIQO_WEBHOOK_SIG_SCHEME ?: null
+);
+$imethibitishwa = $uth['ok'];
+$timestamp      = $uth['ts'] !== null ? (string) $uth['ts'] : '';
 
 // ── 2. Soma tukio (tunahitaji event id ili ku-dedupe, hata
 //       tusipotenda) ──
@@ -149,44 +131,75 @@ $aina     = (string) ($event['type'] ?? $event['event'] ?? '');
 $data     = is_array($event['data'] ?? null) ? $event['data'] : $event;
 $event_id = (string) ($event['id'] ?? $event['event_id'] ?? $data['event_id'] ?? '');
 
-// ── 3. SAINI HAIJAJULIKANA: andika, fichua, SIMAMA ──
-if (!KLIQO_WEBHOOK_READY) {
-    logSystemError($conn, 'kliqo_webhook.php',
-        'Tukio la Kliqo limefika LAKINI saini haijasanidiwa - HAKUNA kilichotendwa. '
-      . 'Header zilizo hapa chini zinaonyesha jina la saini; weka '
-      . 'KLIQO_WEBHOOK_SIG_HEADER + KLIQO_WEBHOOK_SECRET kwenye secrets.env.', [
-        'context' => [
-            'aina'     => mb_substr($aina, 0, 60),
-            'event_id' => mb_substr($event_id, 0, 80),
-            'headers'  => $hdrs,
-            'body'     => mb_substr($rawBody, 0, 1500),
-        ],
-    ]);
-    // 200 kwa makusudi — angalia maelezo juu ya faili.
-    kliqoJibu(200, ['received' => true,
-                    'message'  => 'Imepokelewa; uthibitishaji wa saini haujasanidiwa.']);
-}
-
-// ── 4. Saini ipo lakini si sahihi: KATAA ──
+// ── 3. HAIJATHIBITISHWA ──
 if (!$imethibitishwa) {
-    logSystemError($conn, 'kliqo_webhook.php', 'Webhook ya Kliqo yenye saini isiyo sahihi imekataliwa.', [
-        'context' => [
-            'ip'        => $_SERVER['REMOTE_ADDR'] ?? '',
-            'ina_saini' => $signature !== '',
-            'aina'      => mb_substr($aina, 0, 60),
-        ],
+
+    // (a) Hakuna siri kabisa: hali ya awali ya kusanidi.
+    if (!KLIQO_WEBHOOK_READY) {
+        logSystemError($conn, 'kliqo_webhook.php',
+            'Tukio la Kliqo limefika LAKINI KLIQO_WEBHOOK_SECRET haipo - HAKUNA kilichotendwa.', [
+            'context' => ['aina' => mb_substr($aina, 0, 60),
+                          'event_id' => mb_substr($event_id, 0, 80),
+                          'headers' => $hdrs, 'body' => mb_substr($rawBody, 0, 1500)],
+        ]);
+        kliqoJibu(200, ['received' => true,
+                        'message'  => 'Imepokelewa; siri ya webhook haijasanidiwa.']);
+    }
+
+    // (b) Siri ipo na muundo UMEBANWA: hii ni jambo la kutiliwa shaka.
+    //     Tunajua muundo unafanya kazi, hivyo kushindwa kunamaanisha
+    //     saini si sahihi kweli -> kataa.
+    if (KLIQO_WEBHOOK_STRICT) {
+        logSystemError($conn, 'kliqo_webhook.php',
+            'Webhook ya Kliqo yenye saini ISIYO SAHIHI imekataliwa (muundo umebanwa).', [
+            'context' => ['ip' => $_SERVER['REMOTE_ADDR'] ?? '',
+                          'sababu' => $uth['sababu'],
+                          'saini_zilizoonekana' => $uth['saini_zilizoonekana'],
+                          'aina' => mb_substr($aina, 0, 60)],
+        ]);
+        kliqoJibu(401, ['received' => false, 'message' => 'Saini si sahihi.']);
+    }
+
+    // (c) Siri ipo lakini muundo HAUJABANWA bado, na hakuna muundo
+    //     uliolingana. Mbili zinawezekana: saini ya uongo, AU Kliqo
+    //     wanatumia muundo usiomo kwenye 18 yetu.
+    //
+    //     HATUTENDI CHOCHOTE - hiyo ni sehemu ya usalama na
+    //     haibadiliki. Lakini tunajibu 200, kwa sababu docs yao
+    //     wanasema endpoint inayoshindikana INAZIMWA, na hiyo
+    //     ingetunyima njia ya kujifunza muundo. Header zote
+    //     zinaandikwa ili tuone muundo halisi.
+    logSystemError($conn, 'kliqo_webhook.php',
+        'Tukio la Kliqo HALIKUTHIBITISHWA kwa muundo wowote wa 18 - HAKUNA kilichotendwa. '
+      . 'Header zipo hapa chini; kama hili ni tukio halisi, muundo wao hauko kwenye '
+      . 'orodha yetu na unahitaji kuongezwa.', [
+        'context' => ['aina' => mb_substr($aina, 0, 60),
+                      'sababu' => $uth['sababu'],
+                      'saini_zilizoonekana' => $uth['saini_zilizoonekana'],
+                      'headers' => $hdrs, 'body' => mb_substr($rawBody, 0, 1500)],
     ]);
-    kliqoJibu(401, ['received' => false, 'message' => 'Saini si sahihi.']);
+    kliqoJibu(200, ['received' => true,
+                    'message'  => 'Imepokelewa; saini haijathibitishwa.']);
 }
 
-// ── 5. Tukio la zamani: kataa (docs: "reject anything older than a
-//       few minutes") ──
-if ($timestamp !== '') {
-    $ts = is_numeric($timestamp) ? (int) $timestamp : (int) strtotime($timestamp);
-    if ($ts > 0 && abs(time() - $ts) > KLIQO_WEBHOOK_MAX_AGE) {
-        kliqoJibu(400, ['received' => false, 'message' => 'Tukio ni la zamani sana.']);
-    }
+// ── 4. IMETHIBITISHWA. Andika MUUNDO mara ya kwanza ──
+// Hii ndiyo kusudi la hali ya kujifunza: tukio HALISI linatuambia
+// muundo wao. Baada ya kuona hii, weka KLIQO_WEBHOOK_SIG_SCHEME na
+// kuanzia hapo muundo mmoja pekee unakaguliwa (na saini mbaya
+// inapata 401).
+if (!KLIQO_WEBHOOK_STRICT) {
+    logSystemError($conn, 'kliqo_webhook.php',
+        'MUUNDO WA SAINI YA KLIQO UMEJULIKANA: ' . $uth['scheme']
+      . ' -- weka KLIQO_WEBHOOK_SIG_SCHEME="' . $uth['scheme'] . '" kwenye secrets.env '
+      . 'na FPM pool, kisha reload. Baada ya hapo saini mbaya itapata 401.', [
+        'context' => ['scheme' => $uth['scheme'], 'aina' => mb_substr($aina, 0, 60)],
+    ]);
 }
+
+// Ukaguzi wa muda umefanywa NDANI ya kliqoWebhookVerify() - baada ya
+// saini kuthibitishwa, siyo kabla. Mpangilio huo ni wa makusudi: mtu
+// asiyekuwa na siri hapaswi kuwa na njia ya kujua kwamba muda wake
+// ulikataliwa.
 
 if ($aina === '') {
     kliqoJibu(400, ['received' => false, 'message' => 'Aina ya tukio haipo.']);
