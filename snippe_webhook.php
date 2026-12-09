@@ -30,6 +30,7 @@ include 'login_signup.php';
 require_once 'snippe_client.php';
 require_once 'payment_helper.php';
 require_once 'subscription_helper.php';
+require_once 'ppp_payment_helper.php';   // PPPoE - rejea zinaanza 'PPP-'
 require_once 'payout_helper.php';
 require_once 'error_logger.php';
 
@@ -136,6 +137,73 @@ if (strncmp($aina, 'payment.', 8) === 0) {
             "Webhook ya malipo haikutambulika (hakuna metadata wala reference inayolingana).",
             ['context' => ['tukio' => $aina, 'snippe_ref' => $snippe_ref]]);
         webhookJibu(200, ['received' => true, 'message' => 'Rejea haitambuliki hapa.']);
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    //  PPPoE  —  rejea zetu zinaanza 'PPP-'
+    // ══════════════════════════════════════════════════════════════
+    // Inakaa KABLA ya kuhifadhi reference na kabla ya njia ya vocha
+    // kwa sababu PPPoE haitumii payment_transactions kabisa: UPDATE
+    // ya chini ingekuwa ya bure, na completeVoucherPayment() haina
+    // mteja wa kumpa siku.
+    //
+    // HII NDIYO NJIA PEKEE ambayo malipo ya lango huongeza siku za
+    // PPPoE. Hakuna ukurasa unaoweza kuifanya - somo la
+    // retry_payment.php, pale kukamilisha malipo yasiyolipwa kwa
+    // mkono kulizalisha TSh 2.24M ya hewa.
+    if (strncmp($external_id, 'PPP-', 4) === 0) {
+
+        if (!$ni_mafanikio) {
+            // 'failed' hapa ina maana moja: MTEJA HAKULIPA.
+            $m = pppPataMalipoKwaRef($conn, $external_id);
+            if ($m) {
+                pppMarkMalipoFailed($conn, (int) $m['user_id'], (int) $m['id'],
+                    mb_substr('Malipo hayakukamilika: '
+                        . ($data['failure_reason'] ?? $aina), 0, 255));
+            }
+            webhookJibu(200, ['received' => true]);
+        }
+
+        // Kiasi kinapitishwa kama lango lilivyosema; pppKamilishaKwaLango()
+        // inaukaguzi. Saini inathibitisha CHANZO, siyo KIASI.
+        $kiasi_cha_gateway = isset($data['amount']['value'])
+            ? (float) $data['amount']['value']
+            : (isset($data['amount']) && is_numeric($data['amount'])
+                ? (float) $data['amount'] : null);
+        $sarafu = strtoupper((string) ($data['amount']['currency'] ?? $data['currency'] ?? 'TZS'));
+
+        try {
+            $r = pppKamilishaKwaLango($conn, $external_id, $snippe_ref,
+                                      $kiasi_cha_gateway, $sarafu);
+        } catch (\Throwable $e) {
+            // Lisitupe 500: webhook isiyojibu 2xx huanzisha mzunguko
+            // wa Snippe wa kujaribu tena, na jaribio la pili
+            // litakutana na hali ileile.
+            logSystemError($conn, 'snippe_webhook.php',
+                'PPPoE: kukamilisha kumeshindikana: ' . $e->getMessage(),
+                ['context' => ['order_ref' => $external_id, 'snippe_ref' => $snippe_ref]]);
+            webhookJibu(200, ['received' => true, 'message' => 'Imeandikwa kwa ukaguzi.']);
+        }
+
+        // amount_mismatch: pesa IMEINGIA lakini kiasi kinatofautiana.
+        // Haikukamilishwa (siku zingekuwa za bure) wala haikuitwa
+        // 'failed' (mteja ALILIPA). Mtu LAZIMA aiangalie.
+        if ($r['hali'] === 'amount_mismatch' || $r['hali'] === 'failed'
+            || $r['hali'] === 'not_found') {
+            logSystemError($conn, 'snippe_webhook.php',
+                'PPPoE: ' . $r['hali'] . ' - ' . $r['ujumbe'],
+                ['context' => ['order_ref' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        } elseif ($r['hali'] === 'completed' && !empty($r['ujumbe'])
+                  && $r['ujumbe'] !== 'Siku zimeongezwa.'
+                  && $r['ujumbe'] !== 'Yalikwisha kamilika.') {
+            // Siku zimeongezwa lakini router haijarekebishwa. Mteja
+            // AMELIPA - hili ni onyo la kusawazisha, siyo hasara.
+            logSystemError($conn, 'snippe_webhook.php',
+                'PPPoE: siku zimeongezwa lakini router haijarekebishwa: ' . $r['ujumbe'],
+                ['context' => ['order_ref' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        }
+
+        webhookJibu(200, ['received' => true, 'hali' => $r['hali']]);
     }
 
     // Hifadhi reference ya Snippe (ya kunukuu kwa support yao)

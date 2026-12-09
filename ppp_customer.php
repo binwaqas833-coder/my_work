@@ -63,20 +63,6 @@ function pppPataMteja($conn, int $user_id, int $id): ?array
     return $r ?: null;
 }
 
-function pppApi3($conn, int $user_id, int $router_id)
-{
-    $st = $conn->prepare("SELECT mikrotik_ip, api_port, api_user, api_pass
-                            FROM mikrotik_configs WHERE router_id = ? AND user_id = ?");
-    $st->bind_param('ii', $router_id, $user_id);
-    $st->execute();
-    $r = $st->get_result()->fetch_assoc();
-    if (!$r) return null;
-    $API = new RouterosAPI();
-    $API->port = (int)($r['api_port'] ?: 8728);
-    $API->attempts = 1; $API->timeout = 5; $API->delay = 0;
-    return $API->connect($r['mikrotik_ip'], $r['api_user'], mt_decrypt($r['api_pass'])) ? $API : null;
-}
-
 // ─────────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token'])
@@ -146,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Router ni hiari: malipo yanakamilika hata router ikiwa chini.
-                $API = pppApi3($conn, $user_id, (int)$mteja['router_id']);
+                $API = pppRouterApi($conn, $user_id, (int)$mteja['router_id']);
                 $r = pppCompletePayment($conn, $user_id, $pay_id, '', $API);
                 if ($API !== null) $API->disconnect();
 
@@ -223,6 +209,9 @@ foreach ($historia as $hh) {
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
             <span class="pill <?= $cls ?>"><i class="fas fa-<?= $ic ?>"></i><?= h($lbl) ?></span>
+            <a href="ppp_lipia.php?id=<?= (int)$mteja_id ?>" class="btn btn-main">
+                <i class="fas fa-mobile-screen"></i> Lipia kwa simu
+            </a>
             <a href="ppp_customers.php" class="btn"><i class="fas fa-arrow-left"></i> Wateja</a>
         </div>
     </div>

@@ -47,20 +47,6 @@ if ($router_id > 0) {
 }
 if ($router_id === 0 && $routers) $router_id = (int) $routers[0]['router_id'];
 
-function pppApi2($conn, int $user_id, int $router_id)
-{
-    $st = $conn->prepare("SELECT mikrotik_ip, api_port, api_user, api_pass
-                            FROM mikrotik_configs WHERE router_id = ? AND user_id = ?");
-    $st->bind_param('ii', $router_id, $user_id);
-    $st->execute();
-    $r = $st->get_result()->fetch_assoc();
-    if (!$r) return null;
-    $API = new RouterosAPI();
-    $API->port = (int)($r['api_port'] ?: 8728);
-    $API->attempts = 1; $API->timeout = 5; $API->delay = 0;
-    return $API->connect($r['mikrotik_ip'], $r['api_user'], mt_decrypt($r['api_pass'])) ? $API : null;
-}
-
 // ─────────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!isset($_POST['csrf_token'])
@@ -103,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pid = $conn->insert_id;
 
                 $toast = "Profile {$jina} imeandikwa. ";
-                $API = pppApi2($conn, $user_id, $router_id);
+                $API = pppRouterApi($conn, $user_id, $router_id);
                 if ($API === null) {
                     $toast .= 'Router haipatikani - bonyeza Sawazisha baadaye.';
                     $toast_ni = 'tahadhari';
@@ -131,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $prof = $st->get_result()->fetch_assoc();
                 if (!$prof) throw new RuntimeException('Profile haipatikani.');
 
-                $API = pppApi2($conn, $user_id, (int)$prof['router_id']);
+                $API = pppRouterApi($conn, $user_id, (int)$prof['router_id']);
                 if ($API === null) throw new RuntimeException('Router haipatikani.');
                 $kosa = null;
                 $ok = pppSyncProfile($conn, $user_id, $prof, $API, $kosa);

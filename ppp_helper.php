@@ -452,6 +452,56 @@ function pppActivateCustomer($conn, int $user_id, array $mteja, $API, ?string &$
     return true;
 }
 
+/**
+ * Hufungua muunganisho wa router kwa reseller huyu, au null.
+ *
+ * Imo hapa na siyo kwenye kurasa kwa sababu walaji wake ni WANNE:
+ * kurasa tatu na webhook. Nakala nne za kitu kimoja zinamaanisha
+ * mabadiliko ya nne kila mara router_id inapobadilika mahali.
+ *
+ * Kurudi null KUNAMAANISHA "router haipatikani" - siyo kosa la mteja,
+ * na siyo sababu ya kuacha kuandika kwenye database.
+ */
+function pppRouterApi($conn, int $user_id, int $router_id)
+{
+    static $cache = [];
+    $ufunguo = $user_id . ':' . $router_id;
+    if (array_key_exists($ufunguo, $cache)) return $cache[$ufunguo];
+    $cache[$ufunguo] = null;
+
+    // try/catch kwa makusudi: mlaji mkuu wa hii ni njia ya MALIPO.
+    // Kosa lolote la database au la mtandao hapa LAZIMA liwe "router
+    // haipatikani", siyo exception - vinginevyo mteja angeweza kulipa
+    // na kutopata siku kwa sababu router ilikuwa chini.
+    try {
+        $st = $conn->prepare("SELECT mikrotik_ip, api_port, api_user, api_pass
+                                FROM mikrotik_configs
+                               WHERE router_id = ? AND user_id = ?");
+        $st->bind_param('ii', $router_id, $user_id);
+        $st->execute();
+        $r = $st->get_result()->fetch_assoc();
+        $st->close();
+    } catch (Throwable $e) {
+        return null;
+    }
+    if (!$r) return null;
+
+    $API = new RouterosAPI();
+    $API->port     = (int) ($r['api_port'] ?: 8728);
+    $API->attempts = 1;
+    $API->timeout  = 5;
+    $API->delay    = 0;
+    try {
+        if (!$API->connect($r['mikrotik_ip'], $r['api_user'], mt_decrypt($r['api_pass']))) {
+            return null;
+        }
+    } catch (Throwable $e) {
+        return null;
+    }
+    $cache[$ufunguo] = $API;
+    return $API;
+}
+
 /* =====================================================================
  * MALIPO
  * ===================================================================*/
@@ -536,6 +586,48 @@ function pppCompletePayment($conn, int $user_id, int $payment_id,
 
     return ['ok' => true, 'kosa' => null, 'mpya' => true,
             'paid_until' => $baada, 'onyo' => $onyo];
+}
+
+/**
+ * HUMKATA mteja mmoja aliyekwisha muda.
+ *
+ * ── KANUNI: 'expired' HAIANDIKWI MPAKA ROUTER IKUBALI ──
+ * Router ikiwa chini hatuwezi kumkata. Kuandika hali='expired' hapo
+ * kungekuwa UONGO unaoonekana kwenye kila ripoti: database ingesema
+ * amekatwa wakati bado anatumia intaneti bila kulipa. Badala yake
+ * anabaki 'active' na anajaribiwa tena mzunguko ujao.
+ *
+ * Imo hapa na siyo kwenye ppp_expire.php ili iwe inajaribiwa. Kanuni
+ * hii ni rahisi kuivunja kwa bahati mbaya - UPDATE moja iliyohamishwa
+ * juu ya ukaguzi inatosha - kwa hiyo inahitaji jaribio, siyo nia.
+ *
+ * @return string imekatwa | router_haipatikani | lango_limekataa
+ */
+function pppKataMtejaAliyeisha($conn, array $mteja, $API, ?string &$maelezo = null): string
+{
+    $maelezo = null;
+
+    if ($API === null) {
+        $maelezo = 'Muunganisho wa router umeshindikana.';
+        return 'router_haipatikani';
+    }
+
+    $kosa = null;
+    if (!pppSuspendCustomer($conn, (int) $mteja['user_id'], $mteja, $API, $kosa)) {
+        $maelezo = $kosa;
+        return 'lango_limekataa';
+    }
+
+    // Router imekubali. SASA tu database inaweza kusema 'expired'.
+    $st = $conn->prepare("UPDATE ppp_customers SET hali = 'expired'
+                           WHERE id = ? AND user_id = ? AND hali = 'active'");
+    $cid = (int) $mteja['id'];
+    $uid = (int) $mteja['user_id'];
+    $st->bind_param('ii', $cid, $uid);
+    $st->execute();
+    $st->close();
+
+    return 'imekatwa';
 }
 
 /** Wateja waliokwisha muda na bado wanaonekana hai. */

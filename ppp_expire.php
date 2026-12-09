@@ -1,0 +1,165 @@
+<?php
+/**
+ * ppp_expire.php  —  CRON, kila dakika 5
+ * -------------------------------------------------------------
+ * Mteja wa PPPoE muda wake ukiisha, intaneti LAZIMA ikatike.
+ *
+ * KWA NINI CRON NA SIYO ROUTER: RouterOS haina dhana ya "tarehe ya
+ * mwisho" kwa /ppp/secret. `limit-uptime` inahesabu muda ULIOUNGANA,
+ * siyo kalenda - mteja anayetumia saa 2 kwa siku angeishi miezi.
+ * Hili ndilo somo lile lile la vocha (ona expire_vouchers.php).
+ *
+ * ── HAIANDIKI 'expired' MPAKA ROUTER IKUBALI ──
+ * Router ikiwa chini, hatuwezi kumkata. Kuandika hali='expired'
+ * hapo kungekuwa UONGO: database ingesema amekatwa wakati bado
+ * anatumia intaneti. Badala yake tunamwacha 'active', tunaandika
+ * kwenye ppp_expiry_runs, na tunajaribu tena mzunguko ujao - mpaka
+ * router ipatikane. Idadi ya majaribio inaonekana, kwa hiyo router
+ * iliyokaa chini siku tatu haijifichi.
+ *
+ * ── KUKATA KIPINDI NI LAZIMA, SIYO ZIADA ──
+ * pppSuspendCustomer() huzima secret NA kukata kipindi hai. Kuzima
+ * secret pekee humwacha mteja aliye ndani akiendelea mpaka ajikate
+ * mwenyewe - kwa router iliyoachwa wazi, siku nyingi.
+ *
+ * ENDESHA:
+ *   set -a; . /var/www/tech5g/private/secrets.env; set +a
+ *   php /var/www/tech5g/app/ppp_expire.php
+ *
+ * MUHIMU: `php ppp_expire.php` BILA kusoma secrets.env hutumia
+ * secrets.local.php yenye funguo YALIYOKUFA. Utaona "imeshindikana"
+ * kila mahali na utatafuta tatizo lisilokuwepo.
+ * -------------------------------------------------------------
+ */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("ppp_expire.php ni ya CLI pekee.\n");
+}
+
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/routeros_api.class.php';
+require_once __DIR__ . '/error_logger.php';
+require_once __DIR__ . '/router_safety.php';
+require_once __DIR__ . '/ppp_helper.php';
+
+/** Kikomo cha wateja kwa mzunguko mmoja. Kuzuia mzunguko usiomalizika. */
+const PPP_EXPIRE_KIKOMO = 300;
+
+function pppLog(string $ujumbe): void
+{
+    echo '[' . date('Y-m-d H:i:s') . '] ' . $ujumbe . PHP_EOL;
+}
+
+$conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+if ($conn->connect_error) {
+    pppLog('DATABASE HAIPATIKANI: ' . $conn->connect_error);
+    exit(1);
+}
+$conn->set_charset('utf8mb4');
+
+// ── Wateja wote waliokwisha muda, wa resellers WOTE ──
+// Tunauliza mara moja kwa wote badala ya kuzungusha kwa kila reseller:
+// query moja badala ya 12, na mpangilio wa paid_until unamaanisha
+// aliyekwisha muda zamani zaidi anakatwa kwanza.
+try {
+    $st = $conn->prepare(
+        "SELECT c.*, mc.router_label, mc.mikrotik_ip
+           FROM ppp_customers c
+      LEFT JOIN mikrotik_configs mc
+                 ON mc.router_id = c.router_id AND mc.user_id = c.user_id
+          WHERE c.hali = 'active'
+            AND c.paid_until IS NOT NULL
+            AND c.paid_until <= NOW()
+       ORDER BY c.paid_until ASC
+          LIMIT ?");
+    $kikomo = PPP_EXPIRE_KIKOMO;
+    $st->bind_param('i', $kikomo);
+    $st->execute();
+    $wateja = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+} catch (Throwable $e) {
+    pppLog('KUSOMA WATEJA KUMESHINDIKANA: ' . $e->getMessage());
+    logSystemError($conn, 'ppp_expire.php', 'Kusoma wateja kumeshindikana: ' . $e->getMessage());
+    exit(1);
+}
+
+if (!$wateja) {
+    pppLog('Hakuna mteja aliyekwisha muda.');
+    exit(0);
+}
+
+$imekatwa = 0; $router_chini = 0; $lango_kataa = 0; $makosa = 0;
+
+/** Huandika matokeo ya jaribio. Bila hii, "mara 47" na "mara 1" zinafanana. */
+function pppAndikaJaribio($conn, array $m, string $matokeo, ?string $maelezo): void
+{
+    try {
+        $st = $conn->prepare(
+            "INSERT INTO ppp_expiry_runs
+                (customer_id, user_id, router_id, paid_until, matokeo, maelezo)
+             VALUES (?,?,?,?,?,?)");
+        $cid = (int) $m['id'];
+        $uid = (int) $m['user_id'];
+        $rid = (int) $m['router_id'];
+        $pu  = $m['paid_until'];
+        $mz  = $maelezo === null ? null : mb_substr($maelezo, 0, 255);
+        $st->bind_param('iiisss', $cid, $uid, $rid, $pu, $matokeo, $mz);
+        $st->execute();
+        $st->close();
+    } catch (Throwable $e) {
+        // Kumbukumbu ikishindikana HAIZUII kumkata mteja.
+    }
+}
+
+foreach ($wateja as $m) {
+    $jina   = $m['username'];
+    $router = $m['router_label'] ?: ($m['mikrotik_ip'] ?: ('router ' . $m['router_id']));
+    $siku   = (int) floor((time() - strtotime((string) $m['paid_until'])) / 86400);
+
+    try {
+        $API = pppRouterApi($conn, (int) $m['user_id'], (int) $m['router_id']);
+
+        // Kanuni nzima ("router ikubali kwanza") imo kwenye
+        // pppKataMtejaAliyeisha(), ambapo inajaribiwa.
+        $maelezo = null;
+        $matokeo = pppKataMtejaAliyeisha($conn, $m, $API, $maelezo);
+        if ($API !== null) $API->disconnect();
+
+        if ($matokeo === 'router_haipatikani') {
+            $router_chini++;
+            pppLog("  $jina ($router): ROUTER HAIPATIKANI - bado 'active', itajaribiwa tena.");
+        } elseif ($matokeo === 'lango_limekataa') {
+            $lango_kataa++;
+            pppLog("  $jina ($router): LANGO LIMEKATAA - $maelezo");
+        } else {
+            $imekatwa++;
+            pppLog("  $jina ($router): imekatwa (muda uliisha siku $siku zilizopita).");
+        }
+        pppAndikaJaribio($conn, $m, $matokeo, $maelezo);
+
+    } catch (Throwable $e) {
+        $makosa++;
+        pppLog("  $jina ($router): KOSA - " . $e->getMessage());
+        pppAndikaJaribio($conn, $m, 'kosa', $e->getMessage());
+        logSystemError($conn, 'ppp_expire.php',
+            "Kumkata $jina kumeshindikana: " . $e->getMessage(),
+            ['user_id' => (int) $m['user_id'], 'router_id' => (int) $m['router_id'],
+             'context' => ['customer_id' => (int) $m['id'], 'username' => $jina]]);
+    }
+}
+
+pppLog(sprintf('JUMLA: %d zimekatwa, %d router haipatikani, %d lango limekataa, %d makosa (kati ya %d).',
+    $imekatwa, $router_chini, $lango_kataa, $makosa, count($wateja)));
+
+// Router iliyokaa chini ni tatizo la kweli: mteja asiyelipa bado
+// anatumia intaneti. Baada ya kikomo, inaandikwa kwenye error_logs
+// ili ionekane kwenye ukurasa wa admin, siyo kwenye log ya maandishi
+// ambayo hakuna anayeisoma.
+if ($router_chini > 0) {
+    logSystemError($conn, 'ppp_expire.php',
+        "Wateja $router_chini waliokwisha muda HAWAKUKATWA - router haipatikani. "
+      . 'Wanaendelea kutumia intaneti bila kulipa.',
+        ['context' => ['router_haipatikani' => $router_chini, 'jumla' => count($wateja)]]);
+}
+
+exit(0);

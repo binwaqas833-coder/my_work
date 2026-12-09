@@ -54,36 +54,6 @@ if ($router_id > 0) {
 }
 if ($router_id === 0 && $routers) $router_id = (int) $routers[0]['router_id'];
 
-/**
- * Hufungua muunganisho wa router MARA MOJA kwa ombi, na huukumbuka.
- * Kurudi null kunamaanisha router haipatikani - siyo kosa la mteja.
- */
-function pppApi($conn, int $user_id, int $router_id)
-{
-    static $cache = [];
-    if (array_key_exists($router_id, $cache)) return $cache[$router_id];
-    $cache[$router_id] = null;
-
-    $st = $conn->prepare("SELECT mikrotik_ip, api_port, api_user, api_pass
-                            FROM mikrotik_configs
-                           WHERE router_id = ? AND user_id = ?");
-    $st->bind_param('ii', $router_id, $user_id);
-    $st->execute();
-    $r = $st->get_result()->fetch_assoc();
-    if (!$r) return null;
-
-    $API = new RouterosAPI();
-    $API->port     = (int) ($r['api_port'] ?: 8728);
-    $API->attempts = 1;
-    $API->timeout  = 5;
-    $API->delay    = 0;
-    if (!$API->connect($r['mikrotik_ip'], $r['api_user'], mt_decrypt($r['api_pass']))) {
-        return null;
-    }
-    $cache[$router_id] = $API;
-    return $API;
-}
-
 // ─────────────────────────────────────────────────────────────
 //  POST
 // ─────────────────────────────────────────────────────────────
@@ -151,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $toast_ni = 'ok';
 
                 // Sasa router - kama ikikataa, mteja HABAKI amepotea
-                $API = pppApi($conn, $user_id, $router_id);
+                $API = pppRouterApi($conn, $user_id, $router_id);
                 if ($API === null) {
                     $toast .= 'Router haipatikani - bonyeza Sawazisha baadaye.';
                     $toast_ni = 'tahadhari';
@@ -186,7 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $mteja = $st->get_result()->fetch_assoc();
                 if (!$mteja) throw new RuntimeException('Mteja hajapatikana.');
 
-                $API = pppApi($conn, $user_id, (int)$mteja['router_id']);
+                $API = pppRouterApi($conn, $user_id, (int)$mteja['router_id']);
                 if ($API === null) throw new RuntimeException('Router haipatikani.');
 
                 $kosa = null;
@@ -216,7 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $mteja = $st->get_result()->fetch_assoc();
                 if (!$mteja) throw new RuntimeException('Mteja hajapatikana.');
 
-                $API = pppApi($conn, $user_id, (int)$mteja['router_id']);
+                $API = pppRouterApi($conn, $user_id, (int)$mteja['router_id']);
                 if ($API === null) throw new RuntimeException('Router haipatikani.');
 
                 $kosa = null;
