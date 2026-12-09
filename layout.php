@@ -205,9 +205,14 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
  *
  * @param string $extra HTML inayokwenda KABLA ya </body> (modals, script)
  */
-function t5Foot(string $extra = ''): void
+function t5Foot(string $extra = '', bool $footer = true): void
 {
 ?>
+        <?php if ($footer): ?>
+        <footer class="t5-xs t5-dim" style="text-align:center;padding:var(--s-5) var(--s-4) var(--s-3)">
+            &copy; <?= date('Y') ?> Tech5G Wi-Fi Billing System &middot; Haki zote zimehifadhiwa
+        </footer>
+        <?php endif; ?>
         </main>
     </div>
 </div>

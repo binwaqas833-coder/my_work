@@ -218,14 +218,17 @@ function formatWA($phone) {
 //  MWONEKANO — umehamia layout.php (assets/tech5g.css)
 // ══════════════════════════════════════════════════════════════════
 //
-// Sehemu ya "Dashboard" imehamia mfumo mpya kikamilifu. Sehemu TATU
-// zilizobaki (Vocha Mfumo, Vocha Zilizotumika, Mipangilio) bado zina
-// markup ya zamani, hivyo zimefungwa ndani ya .t5-legacy na CSS yao
-// imehamia assets/legacy-dashboard.css. Hiyo inazuia selector zao za
-// jumla (body, table, h1, input) zisipigane na mfumo mpya.
+// SEHEMU ZOTE NNE zimehamia mfumo mpya (assets/tech5g.css):
+// Dashibodi, Vocha Mfumo, Vocha Zilizotumika, na Mipangilio.
 //
-// Zitahama moja baada ya nyingine. legacy-dashboard.css ikifika
-// tupu, ifutwe.
+// Kilichobaki cha zamani ni MODALS saba pekee. Markup yao haijaguswa
+// kwa sababu JS inazitegemea kwa ID, lakini rangi zao zimepakwa upya
+// kwa palette ya mwanga ndani ya assets/legacy-dashboard.css.
+//
+// Paneli mbili za Mipangilio (Madai ya Kurejesha Pesa, Msingi Mpya)
+// zina mantiki ya PESA ndani ya markup yao. Hazijaandikwa upya;
+// zimefungwa kwenye .t5-remap ambayo inaelekeza tokens zao za zamani
+// (var(--accent), var(--text-dim)) kwenye palette mpya.
 
 $tabs = [
     'dashboard'    => ['chart-pie',     'Dashibodi'],
@@ -504,374 +507,598 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 </div>
 
 
-<!-- ══ SEHEMU AMBAZO HAZIJAHAMA BADO ══════════════════════════════
-     Markup ya zamani, imefungwa ndani ya .t5-legacy. CSS yao iko
-     assets/legacy-dashboard.css. Zitahama moja baada ya nyingine. -->
-<div class="t5-legacy">
-    <div id="vocha" class="dashboard-section" data-sehemu hidden>
-        <div class="cards-grid vm-cards" style="grid-template-columns:repeat(4,1fr);margin-bottom:24px;">
-            <div class="stat-card c1">
-                <div class="stat-label">Vocha Zote</div>
-                <div class="stat-value"><?php echo number_format($vm_stats['total']); ?></div>
-                <div class="stat-sub">Zilizotengenezwa</div>
-                <i class="fa-solid fa-ticket stat-icon"></i>
+<!-- Sehemu zote tatu zimehama mfumo mpya. Kifuniko cha .t5-legacy
+     kimeondolewa: sheria zake za `table`, `th`, `input` zilikuwa
+     zinashinda zile za assets/tech5g.css. Kilichobaki cha zamani ni
+     MODALS pekee, na hizo zina sheria zao zisizo kwenye scope. -->
+    <!-- ══ VOCHA MFUMO ══════════════════════════════════════════════
+         ID/class/data-* ZOTE zimehifadhiwa kwa JS: vmFilter() inasoma
+         data-code/phone/pkg/status/sync; vmUpdateSelected() inasoma
+         .vm-check pamoja na data-code/pkg/price/days (vmPrintSelected
+         inazitumia); vmFutaMoja inaondoa #vmr-{id}. -->
+    <div id="vocha" class="t5-tab" data-sehemu hidden>
+
+        <div class="t5-grid t5-grid-4 t5-mb-5">
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
+                    Vocha zote
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vm_stats['total'])) ?></div>
             </div>
-            <div class="stat-card c2">
-                <div class="stat-label">Haijatumika</div>
-                <div class="stat-value"><?php echo number_format($vm_stats['unused']); ?></div>
-                <div class="stat-sub">Zinasubiri</div>
-                <i class="fa-solid fa-hourglass-half stat-icon"></i>
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span>
+                    Hazijatumika
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vm_stats['unused'])) ?></div>
+                <div class="t5-stat-meta">zinasubiri mteja</div>
             </div>
-            <div class="stat-card c4">
-                <div class="stat-label">Zilizotumika</div>
-                <div class="stat-value"><?php echo number_format($vm_stats['used']); ?></div>
-                <div class="stat-sub">Na wateja</div>
-                <i class="fa-solid fa-circle-check stat-icon"></i>
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
+                    Zimetumika
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vm_stats['used'])) ?></div>
             </div>
-            <div class="stat-card c5">
-                <div class="stat-label">MikroTik Sync</div>
-                <div class="stat-value"><?php echo number_format($vm_stats['synced']); ?></div>
-                <div class="stat-sub">Zilizopanda router</div>
-                <i class="fa-brands fa-connectdevelop stat-icon"></i>
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i></span>
+                    Zipo routerni
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vm_stats['synced'])) ?></div>
+                <?php if ((int) $vm_stats['total'] > (int) $vm_stats['synced']): ?>
+                    <div class="t5-stat-meta" style="color:var(--warn-ink)">
+                        <?= h(number_format((int) $vm_stats['total'] - (int) $vm_stats['synced'])) ?> hazijapanda
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
 
-        <section class="panel">
-            <div class="panel-title">
-                <h3><i class="fa-solid fa-wand-magic-sparkles"></i> Vocha Mfumo</h3>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button class="btn-primary" onclick="vmFunguaGenModal()"><i class="fa-solid fa-plus"></i> Generate Vocha</button>
-                    <button class="btn-ghost-blue" onclick="vmPrintSelected()"><i class="fa-solid fa-print"></i> Print Zilizochaguliwa</button>
-                    <button class="btn-danger" onclick="vmFutaZilizochaguliwa()" id="vm-futa-btn" style="display:none;"><i class="fa-solid fa-trash-can"></i> Futa Zilizochaguliwa</button>
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Vocha mfumo</h3>
+                <div class="t5-row t5-wrap">
+                    <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="vmFunguaGenModal()">
+                        <i class="fa-solid fa-plus"></i> Tengeneza vocha
+                    </button>
+                    <button class="t5-btn t5-btn-sm" onclick="vmPrintSelected()">
+                        <i class="fa-solid fa-print"></i> Chapisha zilizochaguliwa
+                    </button>
+                    <button class="t5-btn t5-btn-danger t5-btn-sm" id="vm-futa-btn" hidden
+                            onclick="vmFutaZilizochaguliwa()">
+                        <i class="fa-solid fa-trash-can"></i> Futa zilizochaguliwa
+                    </button>
                 </div>
             </div>
-            <div class="search-bar" style="margin-bottom:16px;">
-                <input type="text" class="search-input" id="vmSearch" placeholder="Tafuta code au namba ya simu..." oninput="vmFilter()">
-                <select class="filter-select" id="vmFilterPkg" onchange="vmFilter()">
-                    <option value="">Vifurushi Vyote</option>
-                    <option value="siku">Siku</option>
-                    <option value="wiki">Wiki</option>
-                    <option value="mwezi">Mwezi</option>
-                </select>
-                <select class="filter-select" id="vmFilterStatus" onchange="vmFilter()">
-                    <option value="">Hali Zote</option>
-                    <option value="unused">Haijatumika</option>
-                    <option value="used">Imetumika</option>
-                    <option value="expired">Imeisha</option>
-                </select>
-                <select class="filter-select" id="vmFilterSync" onchange="vmFilter()">
-                    <option value="">Sync Zote</option>
-                    <option value="1">MikroTik ✓</option>
-                    <option value="0">Haijapanda</option>
-                </select>
+
+            <div class="t5-card-body" style="padding-bottom:0">
+                <div class="t5-filters">
+                    <div class="t5-search">
+                        <i class="fa-solid fa-magnifying-glass t5-search-icon" aria-hidden="true"></i>
+                        <input class="t5-input" type="text" id="vmSearch"
+                               placeholder="Tafuta kodi au namba ya simu..." oninput="vmFilter()">
+                    </div>
+                    <select class="t5-select" id="vmFilterPkg" onchange="vmFilter()" style="width:auto">
+                        <option value="">Vifurushi vyote</option>
+                        <option value="siku">Siku</option>
+                        <option value="wiki">Wiki</option>
+                        <option value="mwezi">Mwezi</option>
+                    </select>
+                    <select class="t5-select" id="vmFilterStatus" onchange="vmFilter()" style="width:auto">
+                        <option value="">Hali zote</option>
+                        <option value="unused">Haijatumika</option>
+                        <option value="used">Imetumika</option>
+                        <option value="expired">Imeisha</option>
+                    </select>
+                    <select class="t5-select" id="vmFilterSync" onchange="vmFilter()" style="width:auto">
+                        <option value="">Sync zote</option>
+                        <option value="1">Ipo routerni</option>
+                        <option value="0">Haijapanda</option>
+                    </select>
+
+                    <div class="t5-spacer"></div>
+                    <span class="t5-xs t5-dim">
+                        Inaonyesha: <strong id="vm-visible"><?= (int) $vm_stats['total'] ?></strong>
+                    </span>
+                    <span class="t5-xs" id="vm-sel-count" style="color:var(--blue-700)" hidden>
+                        <i class="fa-solid fa-check-double"></i>
+                        <strong id="vm-sel-num">0</strong> zimechaguliwa
+                    </span>
+                </div>
             </div>
-            <div class="table-wrap">
-                <table id="vmTable">
+
+            <div class="t5-table-scroll">
+                <table class="t5-table t5-table-stack" id="vmTable">
                     <thead>
                         <tr>
-                            <th style="width:40px;"><input type="checkbox" id="vmSelectAll" onchange="vmSelectAllFn(this)" style="cursor:pointer;accent-color:var(--accent);width:15px;height:15px;"></th>
-                            <th>#</th><th>Kodi ya Vocha</th><th>Kifurushi</th><th>Bei (Tsh)</th><th>Muda</th>
-                            <th>Namba ya Simu</th><th>Hali</th><th>MikroTik</th><th>Tarehe</th><th>Vitendo</th>
+                            <th style="width:36px">
+                                <input type="checkbox" id="vmSelectAll" onchange="vmSelectAllFn(this)"
+                                       aria-label="Chagua zote" style="width:15px;height:15px;cursor:pointer">
+                            </th>
+                            <th>Kodi</th><th>Kifurushi</th><th class="t5-num">Bei</th>
+                            <th class="t5-num">Siku</th><th>Simu</th><th>Hali</th>
+                            <th>Routerni</th><th>Tarehe</th><th></th>
                         </tr>
                     </thead>
                     <tbody id="vm-tbody">
                     <?php
-                    $no = 1;
                     if ($vm_list && $vm_list->num_rows > 0):
                         while ($row = $vm_list->fetch_assoc()):
                             $pb = packageBadge($row['package_type'] ?? '');
-                            $status_map = [
-                                'unused'  => ['class'=>'unused', 'label'=>'Haijatumika'],
-                                'used'    => ['class'=>'used',   'label'=>'Imetumika'],
-                                'expired' => ['class'=>'expired','label'=>'Imeisha'],
-                            ];
-                            $st = $status_map[$row['status']] ?? ['class'=>'unused','label'=>$row['status']];
-                            $synced_html = $row['mikrotik_synced']
-                                ? '<span style="color:var(--accent);font-size:11px;font-weight:700;font-family:\'Space Mono\',monospace;">✓ SYNCED</span>'
-                                : '<span style="color:var(--text-muted);font-size:11px;">— local</span>';
+                            $sb = [
+                                'unused'  => ['info',   'hourglass-half', 'Haijatumika'],
+                                'used'    => ['good',   'circle-check',   'Imetumika'],
+                                'expired' => ['muted',  'clock',          'Imeisha'],
+                            ][$row['status']] ?? ['muted', 'question', $row['status']];
                     ?>
-                    <tr id="vmr-<?php echo $row['id']; ?>"
-                        data-code="<?php echo strtolower(htmlspecialchars($row['voucher_code']??'')); ?>"
-                        data-phone="<?php echo strtolower(htmlspecialchars($row['phone']??'')); ?>"
-                        data-pkg="<?php echo $pb['class']; ?>"
-                        data-status="<?php echo htmlspecialchars($row['status']); ?>"
-                        data-sync="<?php echo $row['mikrotik_synced']; ?>">
-                        <td><input type="checkbox" class="vm-check" value="<?php echo $row['id']; ?>"
-                               data-code="<?php echo htmlspecialchars($row['voucher_code']??''); ?>"
-                               data-pkg="<?php echo htmlspecialchars($row['package_type']??''); ?>"
-                               data-price="<?php echo $row['price']??0; ?>"
-                               data-days="<?php echo $row['duration_days']??1; ?>"
-                               onchange="vmUpdateSelected()" style="cursor:pointer;accent-color:var(--accent);width:15px;height:15px;"></td>
-                        <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:11px;"><?php echo $no++; ?></td>
-                        <td>
-                            <code style="font-size:13px;letter-spacing:1px;"><?php echo htmlspecialchars($row['voucher_code']??'—'); ?></code>
-                            <button onclick="vmCopyCode('<?php echo htmlspecialchars($row['voucher_code']??'',ENT_QUOTES); ?>')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:11px;margin-left:4px;"><i class="fa-regular fa-copy"></i></button>
-                        </td>
-                        <td><span class="badge <?php echo $pb['class']; ?>"><?php echo $pb['label']; ?></span></td>
-                        <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);"><?php echo number_format($row['price']??0); ?></td>
-                        <td style="font-size:12px;color:var(--text-dim);">Siku <?php echo $row['duration_days']??'—'; ?></td>
-                        <td style="font-size:12px;"><?php echo $row['phone'] ? htmlspecialchars($row['phone']) : '<span style="color:var(--text-muted);">—</span>'; ?></td>
-                        <td><span class="badge <?php echo $st['class']; ?>"><?php echo $st['label']; ?></span></td>
-                        <td><?php echo $synced_html; ?></td>
-                        <td style="font-size:11px;color:var(--text-dim);white-space:nowrap;"><?php echo date('d M Y, H:i',strtotime($row['created_at'])); ?></td>
-                        <td style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                            <?php if (!$row['phone']): ?>
-                            <button class="btn-edit" style="font-size:10px;padding:4px 8px;" onclick="vmAssignPhone(<?php echo $row['id']; ?>,'<?php echo htmlspecialchars($row['voucher_code']??'',ENT_QUOTES); ?>')"><i class="fa-solid fa-user-plus"></i> Assign</button>
-                            <?php endif; ?>
-                            <button class="btn-ghost-red" onclick="vmFutaMoja(<?php echo $row['id']; ?>)"><i class="fa-solid fa-trash-can"></i></button>
-                        </td>
-                    </tr>
+                        <tr id="vmr-<?= (int) $row['id'] ?>"
+                            data-code="<?= h(strtolower($row['voucher_code'] ?? '')) ?>"
+                            data-phone="<?= h(strtolower($row['phone'] ?? '')) ?>"
+                            data-pkg="<?= h($pb['class']) ?>"
+                            data-status="<?= h($row['status']) ?>"
+                            data-sync="<?= (int) $row['mikrotik_synced'] ?>">
+                            <td data-label="">
+                                <input type="checkbox" class="vm-check" value="<?= (int) $row['id'] ?>"
+                                       data-code="<?= h($row['voucher_code'] ?? '') ?>"
+                                       data-pkg="<?= h($row['package_type'] ?? '') ?>"
+                                       data-price="<?= h($row['price'] ?? 0) ?>"
+                                       data-days="<?= h($row['duration_days'] ?? 1) ?>"
+                                       onchange="vmUpdateSelected()" aria-label="Chagua vocha"
+                                       style="width:15px;height:15px;cursor:pointer">
+                            </td>
+                            <td data-label="Kodi">
+                                <span class="t5-mono t5-strong"><?= h($row['voucher_code'] ?? '—') ?></span>
+                                <button class="t5-btn t5-btn-ghost t5-btn-sm"
+                                        onclick="vmCopyCode('<?= h($row['voucher_code'] ?? '') ?>')"
+                                        aria-label="Nakili kodi" title="Nakili">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                            </td>
+                            <td data-label="Kifurushi"><?= t5Badge('info', 'ticket', $pb['label']) ?></td>
+                            <td data-label="Bei" class="t5-num t5-mono"><?= h(number_format($row['price'] ?? 0)) ?></td>
+                            <td data-label="Siku" class="t5-num t5-mono t5-dim"><?= h($row['duration_days'] ?? '—') ?></td>
+                            <td data-label="Simu" class="t5-mono t5-sm">
+                                <?= $row['phone'] ? h($row['phone']) : '<span class="t5-dim">&mdash;</span>' ?>
+                            </td>
+                            <td data-label="Hali"><?= t5Badge($sb[0], $sb[1], $sb[2]) ?></td>
+                            <td data-label="Routerni">
+                                <?= $row['mikrotik_synced']
+                                    ? t5Badge('good', 'circle-check', 'ipo')
+                                    : t5Badge('muted', 'minus', 'local') ?>
+                            </td>
+                            <td data-label="Tarehe" class="t5-xs t5-dim t5-nowrap">
+                                <?= h(date('d/m/Y H:i', strtotime($row['created_at']))) ?>
+                            </td>
+                            <td data-label="">
+                                <div class="t5-row">
+                                    <?php if (!$row['phone']): ?>
+                                    <button class="t5-btn t5-btn-sm"
+                                            onclick="vmAssignPhone(<?= (int) $row['id'] ?>,'<?= h($row['voucher_code'] ?? '') ?>')">
+                                        <i class="fa-solid fa-user-plus"></i> Kabidhi
+                                    </button>
+                                    <?php endif; ?>
+                                    <button class="t5-btn t5-btn-danger t5-btn-sm"
+                                            onclick="vmFutaMoja(<?= (int) $row['id'] ?>)" aria-label="Futa vocha">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
                     <?php endwhile; else: ?>
-                    <tr id="vm-empty">
-                        <td colspan="11">
-                            <div style="text-align:center;padding:50px 20px;color:var(--text-dim);">
-                                <i class="fa-solid fa-ticket-simple" style="font-size:48px;opacity:0.15;display:block;margin-bottom:16px;"></i>
-                                <div style="font-size:14px;font-weight:600;margin-bottom:6px;">Hakuna vocha bado</div>
-                                <div style="font-size:12px;opacity:0.6;">Bonyeza "Generate Vocha" kuanza</div>
-                            </div>
-                        </td>
-                    </tr>
+                        <tr id="vm-empty">
+                            <td colspan="10">
+                                <div class="t5-empty" style="padding:var(--s-5) 0">
+                                    <div class="t5-empty-icon">
+                                        <i class="fa-solid fa-ticket-simple" aria-hidden="true"></i>
+                                    </div>
+                                    <h3>Hakuna vocha bado</h3>
+                                    <p>Bonyeza "Tengeneza vocha" kuanza.</p>
+                                    <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="vmFunguaGenModal()">
+                                        <i class="fa-solid fa-plus"></i> Tengeneza vocha
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap;gap:8px;">
-                <span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--text-dim);">Inaonyesha: <strong id="vm-visible"><?php echo $vm_stats['total']; ?></strong> vocha</span>
-                <span id="vm-sel-count" style="font-size:12px;color:var(--accent2);display:none;"><i class="fa-solid fa-check-double"></i> <strong id="vm-sel-num">0</strong> zimechaguliwa</span>
-            </div>
-        </section>
+        </div>
     </div><!-- END #vocha -->
 
 
     <!-- ══ SECTION 3: VOCHA ZILIZOTUMIKA ══ -->
-    <div id="voucher-used" class="dashboard-section" data-sehemu hidden>
-        <div class="vu-cards">
-            <div class="stat-card c1">
-                <div class="stat-label">Jumla Zilizotumika</div>
-                <div class="stat-value"><?php echo number_format($vu_total); ?></div>
-                <div class="stat-sub">Vocha zote za used</div>
-                <i class="fa-solid fa-circle-check stat-icon"></i>
+    <!-- ══ VOCHA ZILIZOTUMIKA ═══════════════════════════════════════
+         ID na data-* ZOTE zimehifadhiwa: vuFilter() inasoma
+         data-phone/code/pkg/exp, vuSelectAll/vuUpdateSelected
+         zinasoma .vu-check, na vuFutaMoja inaondoa #vur-{id}. -->
+    <div id="voucher-used" class="t5-tab" data-sehemu hidden>
+
+        <div class="t5-grid t5-grid-4 t5-mb-5">
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
+                    Jumla zilizotumika
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vu_total)) ?></div>
             </div>
-            <div class="stat-card c2">
-                <div class="stat-label">Zilizotumika Leo</div>
-                <div class="stat-value"><?php echo number_format($vu_leo); ?></div>
-                <div class="stat-sub">Tarehe ya leo</div>
-                <i class="fa-solid fa-calendar-day stat-icon"></i>
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-calendar-day" aria-hidden="true"></i></span>
+                    Zilizotumika leo
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vu_leo)) ?></div>
             </div>
-            <div class="stat-card c3">
-                <div class="stat-label">Mapato ya Used</div>
-                <div class="stat-value"><?php echo number_format($vu_mapato); ?></div>
-                <div class="stat-sub">Tsh · Jumla</div>
-                <i class="fa-solid fa-coins stat-icon"></i>
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-coins" aria-hidden="true"></i></span>
+                    Mapato ya used
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vu_mapato)) ?></div>
+                <div class="t5-stat-meta">TSh</div>
             </div>
-            <div class="stat-card c4">
-                <div class="stat-label">Bado Active</div>
-                <div class="stat-value"><?php echo number_format($vu_active); ?></div>
-                <div class="stat-sub">Hazijaisha muda</div>
-                <i class="fa-solid fa-wifi stat-icon"></i>
+            <div class="t5-stat">
+                <div class="t5-stat-top">
+                    <span class="t5-stat-icon"><i class="fa-solid fa-wifi" aria-hidden="true"></i></span>
+                    Bado hai
+                </div>
+                <div class="t5-stat-value"><?= h(number_format($vu_active)) ?></div>
+                <div class="t5-stat-meta">hazijaisha muda</div>
             </div>
         </div>
-        <section class="panel">
-            <div class="panel-title"><h3><i class="fa-solid fa-list-check"></i> Orodha ya Vocha Zilizotumika</h3></div>
-            <div class="vu-toolbar">
-                <div class="search-bar" style="margin-bottom:0;flex:1;">
-                    <input type="text" class="search-input" id="vuSearch" placeholder="Saka namba ya simu au kodi..." oninput="vuFilter()">
-                    <select class="filter-select" id="vuFilterPkg" onchange="vuFilter()">
-                        <option value="">Vifurushi Vyote</option><option value="siku">Siku</option><option value="wiki">Wiki</option><option value="mwezi">Mwezi</option>
+
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-list-check" aria-hidden="true"></i> Vocha zilizotumika</h3>
+                <span class="t5-xs t5-dim">
+                    Zinaonyeshwa: <strong id="vuVisible"><?= (int) $vu_total ?></strong>
+                </span>
+            </div>
+
+            <div class="t5-card-body" style="padding-bottom:0">
+                <div class="t5-filters">
+                    <div class="t5-search">
+                        <i class="fa-solid fa-magnifying-glass t5-search-icon" aria-hidden="true"></i>
+                        <input class="t5-input" type="text" id="vuSearch"
+                               placeholder="Saka namba ya simu au kodi..." oninput="vuFilter()">
+                    </div>
+                    <select class="t5-select" id="vuFilterPkg" onchange="vuFilter()" style="width:auto">
+                        <option value="">Vifurushi vyote</option>
+                        <option value="siku">Siku</option>
+                        <option value="wiki">Wiki</option>
+                        <option value="mwezi">Mwezi</option>
                     </select>
-                    <select class="filter-select" id="vuFilterExp" onchange="vuFilter()">
-                        <option value="">Hali Zote</option><option value="active">Bado Active</option><option value="expired">Zimeisha</option>
+                    <select class="t5-select" id="vuFilterExp" onchange="vuFilter()" style="width:auto">
+                        <option value="">Hali zote</option>
+                        <option value="active">Bado hai</option>
+                        <option value="expired">Zimeisha</option>
                     </select>
-                </div>
-                <div class="vu-selected-info" id="vuSelectedInfo">
-                    <span id="vuSelNum">0</span> zimechaguliwa
-                    <button class="btn-danger" onclick="vuFutaNyingi()"><i class="fa-solid fa-trash-can"></i> Futa</button>
+
+                    <div class="t5-spacer"></div>
+
+                    <div id="vuSelectedInfo" class="t5-row" hidden>
+                        <span class="t5-sm t5-dim"><span id="vuSelNum">0</span> zimechaguliwa</span>
+                        <button class="t5-btn t5-btn-danger t5-btn-sm" onclick="vuFutaNyingi()">
+                            <i class="fa-solid fa-trash-can"></i> Futa
+                        </button>
+                    </div>
                 </div>
             </div>
-            <div class="table-wrap">
-                <table id="vuTable">
+
+            <div class="t5-table-scroll">
+                <table class="t5-table t5-table-stack" id="vuTable">
                     <thead>
                         <tr>
-                            <th style="width:40px;"><input type="checkbox" id="vuSelectAll" onchange="vuSelectAll(this)" style="cursor:pointer;accent-color:var(--accent);width:15px;height:15px;"></th>
-                            <th>#</th><th>Namba ya Simu</th><th>Kifurushi</th><th>Kodi ya Vocha</th>
-                            <th>Bei (Tsh)</th><th>Muamala</th><th>Ilianzishwa</th><th>Inaisha</th><th>Hali</th><th></th>
+                            <th style="width:36px">
+                                <input type="checkbox" id="vuSelectAll" onchange="vuSelectAll(this)"
+                                       aria-label="Chagua zote" style="width:15px;height:15px;cursor:pointer">
+                            </th>
+                            <th>Simu</th><th>Kifurushi</th><th>Kodi</th>
+                            <th class="t5-num">Bei</th><th>Muamala</th>
+                            <th>Ilianzishwa</th><th>Inaisha</th><th></th>
                         </tr>
                     </thead>
                     <tbody id="vu-tbody">
                     <?php
-                    $no=1;
-                    if($vu_query&&mysqli_num_rows($vu_query)>0):
-                        while($row=mysqli_fetch_assoc($vu_query)):
-                            $b=packageBadge($row['package_type']??'');
-                            $et=strtotime($row['expiry_date']??'');
-                            $df=$et-time();
-                            if($et&&$df>86400){$ecls='exp-ok';$eico='✅';}
-                            elseif($et&&$df>0){$ecls='exp-soon';$eico='⚠️';}
-                            else{$ecls='exp-expired';$eico='❌';}
-                            $elabel=$et?date('d M Y, H:i',$et):'—';
-                            $clabel=date('d M Y, H:i',strtotime($row['created_at']));
-                            $exp_data=($df>0)?'active':'expired';
+                    if ($vu_query && mysqli_num_rows($vu_query) > 0):
+                        while ($row = mysqli_fetch_assoc($vu_query)):
+                            $b  = packageBadge($row['package_type'] ?? '');
+                            $et = strtotime($row['expiry_date'] ?? '');
+                            $df = $et - time();
+                            // Beji ya kuisha: rangi + IKONI + maandishi
+                            if     ($et && $df > 86400) { $eb = ['good',  'circle-check']; }
+                            elseif ($et && $df > 0)     { $eb = ['warn',  'clock']; }
+                            else                        { $eb = ['danger','circle-xmark']; }
+                            $elabel   = $et ? date('d/m/Y H:i', $et) : '—';
+                            $clabel   = date('d/m/Y H:i', strtotime($row['created_at']));
+                            $exp_data = ($df > 0) ? 'active' : 'expired';
                     ?>
-                    <tr id="vur-<?php echo $row['id']; ?>"
-                        data-phone="<?php echo strtolower(htmlspecialchars($row['phone']??'')); ?>"
-                        data-code="<?php echo strtolower(htmlspecialchars($row['voucher_code']??'')); ?>"
-                        data-pkg="<?php echo $b['class']; ?>"
-                        data-exp="<?php echo $exp_data; ?>">
-                        <td><input type="checkbox" class="vu-check" value="<?php echo $row['id']; ?>" onchange="vuUpdateSelected()" style="cursor:pointer;accent-color:var(--accent);width:15px;height:15px;"></td>
-                        <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:11px;"><?php echo $no++; ?></td>
-                        <td><strong><?php echo htmlspecialchars($row['phone']??'—'); ?></strong></td>
-                        <td><span class="badge <?php echo $b['class']; ?>"><?php echo $b['label']; ?></span></td>
-                        <td><code><?php echo htmlspecialchars($row['voucher_code']??'—'); ?></code></td>
-                        <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);"><?php echo number_format($row['price']??0); ?></td>
-                        <td style="font-size:12px;color:var(--text-dim);"><?php echo htmlspecialchars($row['payment_method']??'—'); ?></td>
-                        <td style="font-size:11px;color:var(--text-dim);white-space:nowrap;"><?php echo $clabel; ?></td>
-                        <td style="white-space:nowrap;"><span class="<?php echo $ecls; ?>"><?php echo $eico.' '.$elabel; ?></span></td>
-                        <td><span class="badge used">USED</span></td>
-                        <td><button class="btn-ghost-red" onclick="vuFutaMoja(<?php echo $row['id']; ?>)"><i class="fa-solid fa-trash-can"></i></button></td>
-                    </tr>
+                        <tr id="vur-<?= (int) $row['id'] ?>"
+                            data-phone="<?= h(strtolower($row['phone'] ?? '')) ?>"
+                            data-code="<?= h(strtolower($row['voucher_code'] ?? '')) ?>"
+                            data-pkg="<?= h($b['class']) ?>"
+                            data-exp="<?= h($exp_data) ?>">
+                            <td data-label="">
+                                <input type="checkbox" class="vu-check" value="<?= (int) $row['id'] ?>"
+                                       onchange="vuUpdateSelected()" aria-label="Chagua vocha"
+                                       style="width:15px;height:15px;cursor:pointer">
+                            </td>
+                            <td data-label="Simu" class="t5-mono t5-strong"><?= h($row['phone'] ?? '—') ?></td>
+                            <td data-label="Kifurushi"><?= t5Badge('info', 'ticket', $b['label']) ?></td>
+                            <td data-label="Kodi" class="t5-mono t5-sm"><?= h($row['voucher_code'] ?? '—') ?></td>
+                            <td data-label="Bei" class="t5-num t5-mono"><?= h(number_format($row['price'] ?? 0)) ?></td>
+                            <td data-label="Muamala" class="t5-sm t5-dim"><?= h($row['payment_method'] ?? '—') ?></td>
+                            <td data-label="Ilianzishwa" class="t5-xs t5-dim t5-nowrap"><?= h($clabel) ?></td>
+                            <td data-label="Inaisha" class="t5-nowrap">
+                                <?= t5Badge($eb[0], $eb[1], $elabel) ?>
+                            </td>
+                            <td data-label="">
+                                <button class="t5-btn t5-btn-danger t5-btn-sm"
+                                        onclick="vuFutaMoja(<?= (int) $row['id'] ?>)"
+                                        aria-label="Futa vocha">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </td>
+                        </tr>
                     <?php endwhile; else: ?>
-                    <tr id="vu-empty-row"><td colspan="11"><div style="text-align:center;padding:40px;color:var(--text-dim);"><i class="fa-solid fa-ticket-simple" style="font-size:36px;opacity:0.2;display:block;margin-bottom:12px;"></i>Hakuna vocha zilizotumika kwa sasa.</div></td></tr>
+                        <tr id="vu-empty-row">
+                            <td colspan="9">
+                                <div class="t5-empty" style="padding:var(--s-5) 0">
+                                    <div class="t5-empty-icon">
+                                        <i class="fa-solid fa-ticket-simple" aria-hidden="true"></i>
+                                    </div>
+                                    <h3>Hakuna vocha zilizotumika</h3>
+                                    <p>Vocha zitakapotumika na wateja, zitaonekana hapa.</p>
+                                </div>
+                            </td>
+                        </tr>
                     <?php endif; ?>
                     </tbody>
                 </table>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:8px;">
-                <span class="vu-records">Zinaonyeshwa: <strong id="vuVisible"><?php echo $vu_total; ?></strong></span>
-                <span style="color:var(--text-muted);font-size:11px;font-family:'Space Mono',monospace;"><?php echo htmlspecialchars($_SESSION['username']??''); ?> · Data yako binafsi</span>
-            </div>
-        </section>
+        </div>
     </div><!-- END #voucher-used -->
 
 
     <!-- ══ SECTION 4: MIPANGILIO ══ -->
-    <div id="mipangilio" class="dashboard-section" data-sehemu hidden>
+    <!-- ══ MIPANGILIO ═══════════════════════════════════════════════
+         ID za vipengele vya fomu ZIMEHIFADHIWA: acc_email, acc_phone,
+         new_password, confirm_password, alert_email, notify_enabled,
+         allowed_ips, mp-tariff-grid, mp-empty-tariffs, mp-tariff-{id}.
+         JS (mpSaveAccount, mpChangePassword, mpSaveAlertSettings,
+         mpSaveWhitelist, mpFutaTariff, mpFunguaEditTariff) inazitegemea. -->
+    <div id="mipangilio" class="t5-tab" data-sehemu hidden>
 
-        <!-- 1) BEI ZA VIFURUSHI (CRUD) -->
-        <section class="panel">
-            <div class="panel-title">
-                <h3><i class="fa-solid fa-tags"></i> Bei za Vifurushi Vyangu</h3>
-                <button class="btn-primary" onclick="mpFunguaAddTariff()"><i class="fa-solid fa-plus"></i> Tengeza Kifurushi</button>
+        <!-- 1) VIFURUSHI -->
+        <div class="t5-card t5-mb-5">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> Bei za vifurushi vyangu</h3>
+                <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="mpFunguaAddTariff()">
+                    <i class="fa-solid fa-plus"></i> Tengeneza kifurushi
+                </button>
             </div>
-            <div class="tariff-grid" id="mp-tariff-grid">
-            <?php if ($mp_tariffs->num_rows > 0): ?>
-                <?php while ($row = $mp_tariffs->fetch_assoc()):
-                    $rangi='o'; $icon='fa-calendar-plus';
-                    if(stripos($row['package_type'],'siku')!==false||stripos($row['package_type'],'daily')!==false){$rangi='g';$icon='fa-clock';}
-                    elseif(stripos($row['package_type'],'wiki')!==false||stripos($row['package_type'],'weekly')!==false){$rangi='b';$icon='fa-calendar-days';}
+            <div class="t5-card-body">
+                <div class="t5-grid t5-grid-3" id="mp-tariff-grid">
+                <?php
+                $mp_tariffs->data_seek(0);
+                if ($mp_tariffs->num_rows > 0):
+                    while ($row = $mp_tariffs->fetch_assoc()):
+                        $ikoni = 'calendar-plus';
+                        $p = strtolower($row['package_type']);
+                        if (strpos($p,'siku') !== false || strpos($p,'daily') !== false)  { $ikoni = 'clock'; }
+                        elseif (strpos($p,'wiki') !== false || strpos($p,'weekly') !== false) { $ikoni = 'calendar-days'; }
                 ?>
-                    <div class="tariff-card" id="mp-tariff-<?php echo $row['id']; ?>">
-                        <div class="tariff-top">
-                            <div class="tariff-ico <?php echo $rangi; ?>"><i class="fa-solid <?php echo $icon; ?>"></i></div>
-                            <div>
-                                <div class="tariff-name"><?php echo htmlspecialchars($row['package_type']); ?></div>
-                                <div class="tariff-meta">Tsh <?php echo number_format($row['price']); ?> · Siku <?php echo $row['duration_days']; ?></div>
+                    <div class="t5-card" id="mp-tariff-<?= (int) $row['id'] ?>" style="box-shadow:none">
+                        <div class="t5-card-body">
+                            <div class="t5-row" style="align-items:flex-start;gap:var(--s-3)">
+                                <span class="t5-stat-icon"><i class="fa-solid fa-<?= h($ikoni) ?>" aria-hidden="true"></i></span>
+                                <div style="flex:1;min-width:0">
+                                    <div class="t5-strong"><?= h($row['package_type']) ?></div>
+                                    <div class="t5-xs t5-dim">
+                                        TSh <?= h(number_format($row['price'])) ?> &middot;
+                                        siku <?= (int) $row['duration_days'] ?>
+                                    </div>
+                                    <?php if (!empty($row['speed'])): ?>
+                                        <div style="margin-top:var(--s-2)">
+                                            <?= t5Badge('info', 'gauge-high', $row['speed']) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
-                        <div class="tariff-bottom">
-                            <span class="speed-tag <?php echo $rangi; ?>"><?php echo htmlspecialchars($row['speed']); ?></span>
-                            <div style="display:flex;gap:6px;">
-                                <button class="btn-edit" onclick='mpFunguaEditTariff(<?php echo json_encode($row); ?>)'><i class="fa-solid fa-pen"></i></button>
-                                <button class="btn-ghost-red" onclick="mpFutaTariff(<?php echo $row['id']; ?>,'<?php echo htmlspecialchars($row['package_type'],ENT_QUOTES); ?>')"><i class="fa-solid fa-trash-can"></i></button>
+                        <div class="t5-card-foot">
+                            <div class="t5-row" style="justify-content:flex-end">
+                                <button class="t5-btn t5-btn-sm"
+                                        onclick='mpFunguaEditTariff(<?= json_encode($row) ?>)'>
+                                    <i class="fa-solid fa-pen"></i> Hariri
+                                </button>
+                                <button class="t5-btn t5-btn-danger t5-btn-sm"
+                                        onclick="mpFutaTariff(<?= (int) $row['id'] ?>,'<?= h($row['package_type']) ?>')"
+                                        aria-label="Futa kifurushi">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
-                <?php endwhile; ?>
-            <?php else: ?>
-                <p class="empty-msg" id="mp-empty-tariffs">Hujaongeza kifurushi chochote bado. Bonyeza "Tengeza Kifurushi" kuanza.</p>
-            <?php endif; ?>
+                <?php endwhile; else: ?>
+                    <p class="t5-dim t5-sm" id="mp-empty-tariffs" style="grid-column:1/-1;margin:0">
+                        Hujaongeza kifurushi chochote bado. Bonyeza "Tengeneza kifurushi" kuanza.
+                    </p>
+                <?php endif; ?>
+                </div>
             </div>
-        </section>
+        </div>
 
-        <!-- 2) TAARIFA ZA AKAUNTI -->
-        <section class="panel">
-            <div class="panel-title"><h3><i class="fa-solid fa-user-gear"></i> Taarifa za Akaunti</h3></div>
-            <form onsubmit="mpSaveAccount(event)">
-                <div class="field-row-2">
-                    <div>
-                        <div class="modal-label">Username</div>
-                        <input type="text" class="modal-input" value="<?php echo htmlspecialchars($account['username']); ?>" disabled style="opacity:0.5;cursor:not-allowed;">
-                    </div>
-                    <div>
-                        <div class="modal-label">Tarehe ya Kujiunga</div>
-                        <input type="text" class="modal-input" value="<?php echo date('d M Y', strtotime($account['created_at'])); ?>" disabled style="opacity:0.5;cursor:not-allowed;">
-                    </div>
+        <div class="t5-grid t5-grid-2 t5-mb-5">
+            <!-- 2) AKAUNTI -->
+            <div class="t5-card">
+                <div class="t5-card-head">
+                    <h3><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Taarifa za akaunti</h3>
                 </div>
-                <div class="field-row-2">
-                    <div>
-                        <div class="modal-label">Email</div>
-                        <input type="email" id="acc_email" class="modal-input" value="<?php echo htmlspecialchars($account['email']??''); ?>" placeholder="email@example.com">
+                <form onsubmit="mpSaveAccount(event)">
+                    <div class="t5-card-body">
+                        <div class="t5-grid t5-grid-2">
+                            <div class="t5-field">
+                                <label class="t5-label">Jina la mtumiaji</label>
+                                <input class="t5-input" type="text" disabled
+                                       value="<?= h($account['username']) ?>">
+                            </div>
+                            <div class="t5-field">
+                                <label class="t5-label">Tarehe ya kujiunga</label>
+                                <input class="t5-input" type="text" disabled
+                                       value="<?= h(date('d M Y', strtotime($account['created_at']))) ?>">
+                            </div>
+                            <div class="t5-field">
+                                <label class="t5-label" for="acc_email">Barua pepe</label>
+                                <input class="t5-input" type="email" id="acc_email"
+                                       value="<?= h($account['email'] ?? '') ?>" placeholder="email@example.com">
+                            </div>
+                            <div class="t5-field t5-mb-0">
+                                <label class="t5-label" for="acc_phone">Namba ya simu</label>
+                                <input class="t5-input" type="tel" id="acc_phone"
+                                       value="<?= h($account['phone'] ?? '') ?>" placeholder="0712345678">
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="modal-label">Namba ya Simu</div>
-                        <input type="tel" id="acc_phone" class="modal-input" value="<?php echo htmlspecialchars($account['phone']??''); ?>" placeholder="0712 345 678">
+                    <div class="t5-card-foot" style="text-align:right">
+                        <button class="t5-btn t5-btn-primary t5-btn-sm" type="submit">
+                            <i class="fa-solid fa-floppy-disk"></i> Hifadhi taarifa
+                        </button>
                     </div>
-                </div>
-                <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Hifadhi Taarifa</button>
-            </form>
-            <div class="divider"></div>
-            <h4 style="font-size:13px;font-weight:700;margin-bottom:14px;color:#fff;"><i class="fa-solid fa-lock" style="color:var(--accent3);"></i> Badilisha Password</h4>
-            <form onsubmit="mpChangePassword(event)">
-                <div class="field-row-2">
-                    <div>
-                        <div class="modal-label">Password Mpya</div>
-                        <input type="password" id="new_password" class="modal-input" placeholder="••••••••" minlength="6" required>
-                    </div>
-                    <div>
-                        <div class="modal-label">Thibitisha Password</div>
-                        <input type="password" id="confirm_password" class="modal-input" placeholder="••••••••" minlength="6" required>
-                    </div>
-                </div>
-                <button type="submit" class="btn-save"><i class="fa-solid fa-key"></i> Badilisha Password</button>
-            </form>
-        </section>
+                </form>
 
-        <!-- 3) MIKROTIK STATUS (READ-ONLY) -->
-        <section class="panel">
-            <div class="panel-title"><h3><i class="fa-solid fa-tower-broadcast"></i> Hali ya MikroTik</h3></div>
-            <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-                <div style="width:44px;height:44px;border-radius:10px;background:rgba(7,247,147,0.12);display:grid;place-items:center;font-size:18px;color:var(--accent);flex-shrink:0;"><i class="fa-solid fa-wifi"></i></div>
-                <div style="flex:1;min-width:200px;">
-                    <?php if ($mikrotik_online): ?>
-                        <div style="font-weight:700;font-size:14px;margin-bottom:4px;"><i class="fa-solid fa-circle" style="color:var(--accent);font-size:8px;"></i> Imeunganishwa (Online)</div>
-                        <div style="font-size:12px;color:var(--text-dim);font-family:'Space Mono',monospace;">IP: <?php echo htmlspecialchars($mikrotik_info['mikrotik_ip']); ?></div>
-                    <?php elseif (!empty($mikrotik_info['mikrotik_ip'])): ?>
-                        <div style="font-weight:700;font-size:14px;margin-bottom:4px;color:var(--accent3);"><i class="fa-solid fa-circle" style="color:var(--accent3);font-size:8px;"></i> Offline (IP ipo, haifikiki sasa)</div>
-                        <div style="font-size:12px;color:var(--text-dim);font-family:'Space Mono',monospace;">IP: <?php echo htmlspecialchars($mikrotik_info['mikrotik_ip']); ?></div>
-                        <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">Router haijibu kwa sasa. Hakikisha iko mtandaoni au wasiliana na Msimamizi.</div>
-                    <?php else: ?>
-                        <div style="font-weight:700;font-size:14px;margin-bottom:4px;color:var(--accent3);"><i class="fa-solid fa-circle" style="color:var(--accent3);font-size:8px;"></i> Bado Hujaunganishwa</div>
-                        <div style="font-size:12px;color:var(--text-dim);">Wasiliana na Msimamizi (Admin) kuunganisha MikroTik yako.</div>
-                    <?php endif; ?>
-                </div>
-                <div style="background:rgba(255,255,255,0.05);border-radius:8px;padding:8px 14px;font-size:11px;color:var(--text-dim);"><i class="fa-solid fa-circle-info"></i> Mipangilio hii inasimamiwa na Msimamizi</div>
+                <form onsubmit="mpChangePassword(event)">
+                    <div class="t5-card-body" style="border-top:1px solid var(--ink-100)">
+                        <h4 class="t5-mb-3">
+                            <i class="fa-solid fa-lock" style="color:var(--warn)" aria-hidden="true"></i>
+                            Badilisha nywila
+                        </h4>
+                        <div class="t5-grid t5-grid-2">
+                            <div class="t5-field t5-mb-0">
+                                <label class="t5-label" for="new_password">Nywila mpya</label>
+                                <input class="t5-input" type="password" id="new_password"
+                                       placeholder="••••••••" minlength="6" required>
+                            </div>
+                            <div class="t5-field t5-mb-0">
+                                <label class="t5-label" for="confirm_password">Thibitisha</label>
+                                <input class="t5-input" type="password" id="confirm_password"
+                                       placeholder="••••••••" minlength="6" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="t5-card-foot" style="text-align:right">
+                        <button class="t5-btn t5-btn-sm" type="submit">
+                            <i class="fa-solid fa-key"></i> Badilisha nywila
+                        </button>
+                    </div>
+                </form>
             </div>
-        </section>
 
-        <!-- 4) ALERT EMAIL -->
-        <section class="panel">
-            <div class="panel-title"><h3><i class="fa-solid fa-envelope"></i> Mipangilio ya Alert (Station Offline)</h3></div>
-            <form onsubmit="mpSaveAlertSettings(event)">
-                <div class="modal-label">Email ya Kupokea Alert</div>
-                <input type="email" id="alert_email" class="modal-input" placeholder="wewe@gmail.com" value="<?php echo htmlspecialchars($account['alert_email'] ?? ''); ?>">
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-dim);margin-bottom:18px;">
-                    <input type="checkbox" id="notify_enabled" <?php echo ($account['notify_station_offline'] ?? 1) ? 'checked' : ''; ?> style="accent-color:var(--accent);width:16px;height:16px;">
-                    Tuma email pale station inapokuwa OFFLINE au inaporudi ONLINE
-                </label>
-                <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Hifadhi Mipangilio</button>
-            </form>
-        </section>
+            <!-- 3) MIKROTIK + 4) ALERT + 5) WHITELIST -->
+            <div>
+                <div class="t5-card t5-mb-4">
+                    <div class="t5-card-head">
+                        <h3><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> Hali ya MikroTik</h3>
+                    </div>
+                    <div class="t5-card-body">
+                        <?php if ($mikrotik_online): ?>
+                            <div class="t5-alert t5-alert-good t5-mb-0">
+                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                                <div>
+                                    <strong>Imeunganishwa</strong>
+                                    IP: <span class="t5-mono"><?= h($mikrotik_info['mikrotik_ip']) ?></span>
+                                </div>
+                            </div>
+                        <?php elseif (!empty($mikrotik_info['mikrotik_ip'])): ?>
+                            <div class="t5-alert t5-alert-warn t5-mb-0">
+                                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                                <div>
+                                    <strong>Haifikiki sasa</strong>
+                                    IP: <span class="t5-mono"><?= h($mikrotik_info['mikrotik_ip']) ?></span><br>
+                                    Hakikisha router iko mtandaoni, au wasiliana na msimamizi.
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <div class="t5-alert t5-alert-info t5-mb-0">
+                                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                                <div>
+                                    <strong>Bado hujaunganishwa</strong>
+                                    Wasiliana na msimamizi kuunganisha MikroTik yako.
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <div class="t5-xs t5-dim" style="margin-top:var(--s-3)">
+                            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                            Mipangilio hii inasimamiwa na msimamizi.
+                        </div>
+                    </div>
+                </div>
 
-        <!-- 5) IP WHITELIST -->
-        <section class="panel">
-            <div class="panel-title"><h3><i class="fa-solid fa-shield-halved"></i> IP Whitelist kwa MikroTik API</h3></div>
-            <p style="font-size:12px;color:var(--text-dim);margin-bottom:14px;line-height:1.6;">Weka IP zinazoruhusiwa kufikia huduma yako (tenganisha kwa comma). Acha wazi kuruhusu IP yoyote.</p>
-            <form onsubmit="mpSaveWhitelist(event)">
-                <input type="text" id="allowed_ips" class="modal-input" placeholder="41.78.12.5, 102.213.44.10" value="<?php echo htmlspecialchars($mikrotik_info['allowed_ips'] ?? ''); ?>">
-                <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Hifadhi Whitelist</button>
-            </form>
-        </section>
+                <div class="t5-card t5-mb-4">
+                    <div class="t5-card-head">
+                        <h3><i class="fa-solid fa-envelope" aria-hidden="true"></i> Arifa ya router kuzima</h3>
+                    </div>
+                    <form onsubmit="mpSaveAlertSettings(event)">
+                        <div class="t5-card-body">
+                            <div class="t5-field">
+                                <label class="t5-label" for="alert_email">Barua pepe ya arifa</label>
+                                <input class="t5-input" type="email" id="alert_email"
+                                       value="<?= h($account['alert_email'] ?? '') ?>"
+                                       placeholder="<?= h($account['email'] ?? 'email@example.com') ?>">
+                                <div class="t5-hint">Wacha wazi kutumia barua pepe yako ya akaunti.</div>
+                            </div>
+                            <div class="t5-field t5-mb-0">
+                                <label class="t5-row" style="cursor:pointer;gap:var(--s-2)">
+                                    <input type="checkbox" id="notify_enabled" style="width:auto;margin:0"
+                                           <?= ((int) ($account['notify_station_offline'] ?? 1) === 1) ? 'checked' : '' ?>>
+                                    <span class="t5-sm">Nitumie arifa router ikizima</span>
+                                </label>
+                                <div class="t5-hint">
+                                    Inatumwa kwa barua pepe NA SMS, mara moja kwa kila mabadiliko ya hali.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="t5-card-foot" style="text-align:right">
+                            <button class="t5-btn t5-btn-primary t5-btn-sm" type="submit">
+                                <i class="fa-solid fa-floppy-disk"></i> Hifadhi
+                            </button>
+                        </div>
+                    </form>
+                </div>
 
-        <?php
+                <div class="t5-card">
+                    <div class="t5-card-head">
+                        <h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> IP whitelist ya API</h3>
+                    </div>
+                    <form onsubmit="mpSaveWhitelist(event)">
+                        <div class="t5-card-body">
+                            <div class="t5-field t5-mb-0">
+                                <label class="t5-label" for="allowed_ips">IP zinazoruhusiwa</label>
+                                <input class="t5-input t5-mono" type="text" id="allowed_ips"
+                                       value="<?= h($mikrotik_info['allowed_ips'] ?? '') ?>"
+                                       placeholder="10.64.0.0/22">
+                                <div class="t5-hint">
+                                    Tenganisha kwa koma. Hizi pekee ndizo zinazoruhusiwa kufikia API ya router.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="t5-card-foot" style="text-align:right">
+                            <button class="t5-btn t5-btn-primary t5-btn-sm" type="submit">
+                                <i class="fa-solid fa-floppy-disk"></i> Hifadhi whitelist
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6) MADAI  7) MSINGI — mantiki ya PESA haijaguswa.
+             Zimefungwa kwenye .t5-remap ili tokens zao za zamani
+             (var(--accent), var(--text-dim)) zielekee palette MPYA
+             bila kuandika upya hesabu zilizo ndani. -->
+        <div class="t5-remap">
+<?php
         // ── 6) MADAI YA KUREJESHA PESA (KUSOMA PEKEE) ──
         // Inaonekana TU kama reseller huyu ana dai. Hesabu zinafanyika
         // kwenye SQL (DECIMAL ni sahihi kabisa), hivyo ukurasa huu hauhitaji
@@ -1116,11 +1343,12 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         </section>
         <?php endif; ?>
 
-    </div><!-- END #mipangilio -->
+        </div><!-- END .t5-remap -->
+    <!-- (kifuniko cha legacy kimeondolewa) --><!-- END #mipangilio -->
 
 
 
-</main>
+<!-- </main> ya zamani imeondolewa: t5Foot() ndiyo inafunga <main> sasa -->
 <!-- ══════════════════════════════════════
      MODALS
 ══════════════════════════════════════ -->
@@ -1396,10 +1624,6 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 
 </div>
 
-<footer class="t5-xs t5-dim" style="text-align:center;padding:var(--s-5) 0 var(--s-3)">
-    &copy; <?= date('Y') ?> Tech5G Wi-Fi Billing System &middot; Haki zote zimehifadhiwa
-</footer>
-
 <?php
 ob_start();
 ?>
@@ -1424,10 +1648,9 @@ function nakiliRouterId(routerId) {
 
 // ══ SECTIONS ══
 function onyeshaSection(id) {
-    // Sehemu NNE: moja mpya (.t5-tab) na tatu za zamani (.t5-legacy).
-    // Tunatumia `hidden` kwa zote ili mifumo miwili isipigane -
-    // CSS ya zamani ya `.dashboard-section.active` imefungwa chini ya
-    // .t5-legacy, hivyo haiwezi kulazimisha display:block hapa.
+    // Sehemu NNE, zote kwenye mfumo mpya. `hidden` ndiyo mamlaka
+    // PEKEE ya kuonyesha/kuficha - hakuna class inayolazimisha
+    // display, hivyo hakuna mifumo miwili inayoweza kupigana.
     document.querySelectorAll('[data-sehemu]').forEach(function (el) {
         el.hidden = (el.id !== id);
         el.classList.toggle('active', el.id === id);
@@ -1714,7 +1937,7 @@ function vuFilter(){
     const nr=document.getElementById('vu-no-results');
     const ee=document.getElementById('vu-empty-row');
     if(visible===0&&!ee){
-        if(!nr){const tr=document.createElement('tr');tr.id='vu-no-results';tr.innerHTML='<td colspan="11"><div style="text-align:center;padding:30px;color:var(--text-dim);">Hakuna matokeo.</div></td>';document.getElementById('vu-tbody').appendChild(tr);}
+        if(!nr){const tr=document.createElement('tr');tr.id='vu-no-results';tr.innerHTML='<td colspan="9"><div class="t5-empty" style="padding:var(--s-5) 0"><div class="t5-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Hakuna matokeo</h3><p>Hakuna vocha inayolingana na utafutaji wako.</p></div></td>';document.getElementById('vu-tbody').appendChild(tr);}
     } else if(nr) nr.remove();
 }
 function vuSelectAll(cb){
@@ -1726,7 +1949,9 @@ function vuSelectAll(cb){
 function vuUpdateSelected(){
     const n=document.querySelectorAll('.vu-check:checked').length;
     const info=document.getElementById('vuSelectedInfo');
-    info.classList.toggle('visible',n>0);
+    // `hidden`, siyo class ya "visible": CSS iliyokuwa ikiifanya ionekane
+    // imeondoka pamoja na markup ya zamani.
+    info.hidden = (n === 0);
     document.getElementById('vuSelNum').textContent=n;
 }
 function vuFutaMoja(id){
@@ -1840,7 +2065,7 @@ function vmFilter(){
     const ex=document.getElementById('vm-no-results');
     const ee=document.getElementById('vm-empty');
     if(visible===0&&!ee){
-        if(!ex){const tr=document.createElement('tr');tr.id='vm-no-results';tr.innerHTML='<td colspan="11"><div style="text-align:center;padding:30px;color:var(--text-dim);">Hakuna matokeo yanayolingana.</div></td>';document.getElementById('vm-tbody').appendChild(tr);}
+        if(!ex){const tr=document.createElement('tr');tr.id='vm-no-results';tr.innerHTML='<td colspan="10"><div class="t5-empty" style="padding:var(--s-5) 0"><div class="t5-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Hakuna matokeo</h3><p>Hakuna vocha inayolingana na utafutaji wako.</p></div></td>';document.getElementById('vm-tbody').appendChild(tr);}
     } else if(ex) ex.remove();
 }
 function vmSelectAllFn(cb){
@@ -1851,8 +2076,10 @@ function vmSelectAllFn(cb){
 }
 function vmUpdateSelected(){
     const n=document.querySelectorAll('.vm-check:checked').length;
-    document.getElementById('vm-sel-count').style.display=n>0?'':'none';
-    document.getElementById('vm-futa-btn').style.display=n>0?'':'none';
+    // `hidden`, siyo style.display: vipengele hivi sasa vinaanza na
+    // sifa ya `hidden`, na style.display='' HAIIONDOI.
+    document.getElementById('vm-sel-count').hidden = (n === 0);
+    document.getElementById('vm-futa-btn').hidden  = (n === 0);
     document.getElementById('vm-sel-num').textContent=n;
 }
 function vmCopyCode(code){

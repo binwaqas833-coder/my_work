@@ -490,22 +490,22 @@ background:none;border:1px solid var(--border2);color:var(--text-dim);padding:5p
 .t5-legacy .btn-edit:hover {
 border-color:var(--accent);color:var(--accent)
 }
-.t5-legacy .btn-danger {
+.btn-danger {
 background:rgba(255,61,87,0.15);color:var(--red);border:1px solid rgba(255,61,87,0.30);padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s;font-family:'DM Sans',sans-serif
 }
-.t5-legacy .btn-danger:hover {
+.btn-danger:hover {
 background:rgba(255,61,87,0.25)
 }
-.t5-legacy .btn-save {
+.btn-save {
 background:var(--accent);color:#000;border:none;padding:9px 20px;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s
 }
-.t5-legacy .btn-save:hover {
+.btn-save:hover {
 filter:brightness(1.1)
 }
-.t5-legacy .btn-cancel {
+.btn-cancel {
 background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.70);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;transition:all 0.2s
 }
-.t5-legacy .btn-cancel:hover {
+.btn-cancel:hover {
 background:rgba(255,255,255,0.14);color:#fff
 }
 .t5-legacy .status-list {
@@ -553,17 +553,17 @@ display:flex
 .t5-legacy .vu-records {
 font-family:'Space Mono',monospace;font-size:12px;color:var(--text-dim)
 }
-.t5-legacy .vm-tab-btn {
+.vm-tab-btn {
 background:transparent;color:var(--text-dim);border:1px solid transparent
 }
-.t5-legacy .vm-tab-btn.active {
+.vm-tab-btn.active {
 background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)
 }
-.t5-legacy .field-row-2 {
+.field-row-2 {
 display:grid;grid-template-columns:1fr 1fr;gap:14px
 }
 @media(max-width:600px) {
-.t5-legacy .field-row-2 {
+.field-row-2 {
 grid-template-columns:1fr
 }
 
@@ -574,7 +574,7 @@ position:fixed;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);-we
 .t5-legacy .modal-overlay.active {
 display:flex
 }
-.t5-legacy .modal-content {
+.modal-content {
 background:rgba(15,30,50,0.90);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.15);box-shadow:0 8px 40px rgba(0,0,0,0.5);padding:28px;border-radius:16px;width:90%;max-width:420px;color:#fff;animation:modalIn 0.3s ease
 }
 @keyframes modalIn {
@@ -586,40 +586,40 @@ transform:translateY(0);opacity:1
 }
 
 }
-.t5-legacy .modal-header {
+.modal-header {
 display:flex;justify-content:space-between;align-items:center;margin-bottom:20px
 }
-.t5-legacy .modal-header h4 {
+.modal-header h4 {
 font-family:'Syne',sans-serif;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px
 }
-.t5-legacy .modal-header h4 i {
+.modal-header h4 i {
 color:var(--accent)
 }
-.t5-legacy .modal-close-x {
+.modal-close-x {
 background:none;border:none;color:rgba(255,255,255,0.6);font-size:22px;cursor:pointer;transition:color 0.2s
 }
-.t5-legacy .modal-close-x:hover {
+.modal-close-x:hover {
 color:#fff
 }
-.t5-legacy .modal-label {
+.modal-label {
 font-size:11px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px
 }
-.t5-legacy .modal-input, .t5-legacy .modal-select-field {
+.modal-input, .t5-legacy .modal-select-field {
 width:100%;padding:12px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.20);background:rgba(255,255,255,0.08);color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;margin-bottom:18px;outline:none;transition:border-color 0.2s
 }
-.t5-legacy .modal-input:focus, .t5-legacy .modal-select-field:focus {
+.modal-input:focus, .t5-legacy .modal-select-field:focus {
 border-color:var(--accent)
 }
-.t5-legacy .modal-input::placeholder {
+.modal-input::placeholder {
 color:rgba(255,255,255,0.35)
 }
-.t5-legacy .modal-select-field option {
+.modal-select-field option {
 background:#0f2030
 }
-.t5-legacy .modal-footer {
+.modal-footer {
 display:flex;justify-content:flex-end;gap:10px
 }
-.t5-legacy .renew-info-box {
+.renew-info-box {
 background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:10px
 }
 .t5-legacy #toastContainer {
@@ -823,3 +823,62 @@ margin-top:-50px;padding:8px;display:none!important
 
 /* Eneo la kuchapisha vocha - halipaswi kuonekana kamwe ukurasani. */
 #vmPrintArea { display: none !important; }
+
+/* ==========================================================================
+   MODALS: RANGI ZA MWANGA
+   --------------------------------------------------------------------------
+   Muundo wa modals za zamani umebaki (JS inazitegemea kwa ID), lakini rangi
+   zao zilikuwa za ukurasa wa GIZA - mandhari ya bluu-nyeusi, maandishi
+   meupe. Kwenye ukurasa wa mwanga hiyo ni kinyume kabisa.
+
+   Hapa tunazipaka rangi za palette mpya BILA kugusa markup wala JS. Modal
+   ikiandikwa upya kwa `.t5-modal`, ondoa sehemu hii.
+   ========================================================================== */
+.modal-overlay { background: rgba(20,27,35,.45) !important; backdrop-filter: none !important; }
+
+.modal-content {
+    background: var(--ink-0) !important;
+    border: 1px solid var(--ink-200) !important;
+    box-shadow: var(--sh-4) !important;
+    color: var(--ink-700) !important;
+    border-radius: var(--r-xl) !important;
+}
+.modal-content h4, .modal-header h4 { color: var(--ink-900) !important; }
+.modal-header { border-bottom: 1px solid var(--ink-100); padding-bottom: var(--s-3); }
+.modal-label { color: var(--ink-900) !important; font-size: var(--fs-sm); font-weight: 500; }
+
+.modal-input, .modal-select-field {
+    background: var(--ink-0) !important;
+    border: 1px solid var(--ink-300) !important;
+    color: var(--ink-900) !important;
+    border-radius: var(--r-md) !important;
+}
+.modal-input::placeholder { color: var(--ink-400) !important; }
+.modal-input:focus, .modal-select-field:focus {
+    border-color: var(--blue-500) !important;
+    box-shadow: 0 0 0 3px var(--blue-100) !important;
+    outline: none !important;
+}
+
+.btn-save {
+    background: var(--blue-600) !important; border-color: var(--blue-600) !important;
+    color: #fff !important; border-radius: var(--r-md) !important;
+}
+.btn-save:hover { background: var(--blue-700) !important; }
+.btn-cancel {
+    background: var(--ink-0) !important; border: 1px solid var(--ink-300) !important;
+    color: var(--ink-700) !important; border-radius: var(--r-md) !important;
+}
+.btn-cancel:hover { background: var(--ink-50) !important; }
+.btn-danger {
+    background: var(--danger) !important; border-color: var(--danger) !important;
+    color: #fff !important; border-radius: var(--r-md) !important;
+}
+.modal-close-x { color: var(--ink-400) !important; }
+.modal-close-x:hover { color: var(--ink-900) !important; }
+.renew-info-box {
+    background: var(--blue-50) !important; border: 1px solid var(--blue-200) !important;
+    color: var(--ink-700) !important;
+}
+.vm-tab-btn { color: var(--ink-500) !important; }
+.vm-tab-btn.active { color: var(--blue-700) !important; border-color: var(--blue-600) !important; }

@@ -781,3 +781,31 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
     .t5-card, .t5-table-wrap, .t5-btn, .t5-input { border: 1px solid ButtonBorder; }
     .t5-badge { border: 1px solid CanvasText; }
 }
+
+/* ==========================================================================
+   DARAJA KWA MARKUP YA ZAMANI ISIYOHAMA BADO
+   --------------------------------------------------------------------------
+   Baadhi ya vipengele vya zamani vina mitindo ya INLINE inayotaja tokens za
+   zamani moja kwa moja: style="color:var(--accent)". Kuviandika upya
+   kungemaanisha kugusa mantiki ya pesa iliyo ndani yake, hivyo badala yake
+   tunaelekeza tokens hizo kwenye palette MPYA.
+
+   Hii ni daraja la muda. Kipengele kikiandikwa upya, ondoa `.t5-remap` yake.
+   ========================================================================== */
+.t5-remap {
+    --accent:      var(--good);
+    --accent2:     var(--blue-600);
+    --accent3:     var(--warn);
+    --red:         var(--danger);
+    --text:        var(--ink-900);
+    --text-dim:    var(--ink-500);
+    --text-muted:  var(--ink-400);
+    --surface:     var(--ink-50);
+    --surface2:    var(--ink-100);
+    --border:      var(--ink-200);
+    --border2:     var(--ink-100);
+    color: var(--ink-700);
+}
+.t5-remap table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.t5-remap th { text-align: left; color: var(--ink-500); font-weight: 600; }
+.t5-remap td, .t5-remap th { border-bottom: 1px solid var(--ink-100); }
