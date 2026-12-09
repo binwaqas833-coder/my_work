@@ -110,6 +110,14 @@ foreach (['ip_allocations','transit_networks','network_events','ptp_links',
           'ptp_ospf','site_internet'] as $t) {
     $conn->query("DELETE FROM `$t`");
 }
+/* Safu ya jaribio ilitengenezwa ikiwa TINYINT yenye alama. RouterOS
+ * inakubali 1..255, hivyo lazima iwe unsigned - sawa na migration
+ * 2026-12-09_ptp_phase6_distance_unsigned.sql. */
+$r = $conn->query("SHOW COLUMNS FROM site_internet LIKE 'distance'");
+if ($r && ($row = $r->fetch_assoc()) && !str_contains(strtolower($row['Type']), 'unsigned'))
+    $conn->query("ALTER TABLE site_internet
+                  MODIFY COLUMN distance TINYINT UNSIGNED NOT NULL DEFAULT 20");
+
 $r = $conn->query("SHOW COLUMNS FROM router_endpoints LIKE 'routeros_version'");
 if ($r->num_rows === 0)
     $conn->query("ALTER TABLE router_endpoints ADD COLUMN routeros_version VARCHAR(32) NULL");
@@ -302,6 +310,17 @@ thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 0, null, tr
     'distance 0 inakataliwa');
 thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 256, null, true)['ok'] === false,
     'distance 256 inakataliwa');
+/* 128..255 ni HALALI kwa RouterOS. Safu ilikuwa TINYINT yenye alama
+ * (hadi 127), hivyo thamani hizi zilitupa mysqli_sql_exception badala
+ * ya kuhifadhiwa. Majaribio ya awali yalitumia 20 na 256 pekee, hivyo
+ * pengo la 128..255 halikujaribiwa KABISA. Migration
+ * 2026-12-09_ptp_phase6_distance_unsigned.sql inarekebisha safu. */
+foreach ([2, 127, 128, 200, 255] as $d) {
+    $jar = ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', null, $d, null, false);
+    thibitisha($jar['ok'] === true, "distance $d (halali kwa RouterOS) inahifadhiwa");
+}
+$conn->query("DELETE FROM site_internet WHERE node_id=3");
+
 thibitisha(ptpSetSiteInternet($conn, 3, 3, '192.168.50.1', 'ether1', 20, '8.8.8.8', true)['ok'] === true,
     'distance 20 inakubaliwa');
 

@@ -1509,7 +1509,12 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     </table></div>
     <?php endif; ?>
 
-    <?php if (!$mpango_rt['ok']): ?>
+    <?php if (!$nodes): ?>
+      <?php /* Grafu tupu haina hub, na ukaguzi huita hilo "critical".
+               Kwa reseller ambaye hajaanza, "topolojia ina matatizo
+               makubwa" ni ujumbe wa kutisha bure - hajavunja kitu. */ ?>
+      <p class="empty" style="margin-top:14px;">Hakuna node ya kupangia route bado.</p>
+    <?php elseif (!$mpango_rt['ok']): ?>
       <div class="warn" style="margin-top:14px;">
         <strong>Route hazijapangwa.</strong> <?= h($mpango_rt['kosa']) ?>
       </div>
@@ -1741,7 +1746,13 @@ function h($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
     <!-- ── Mpango wa failover ── -->
     <h3 style="margin:0 0 8px;font-size:.95rem;color:var(--text-dim);">
       Nini kinatokea link ya hub ikifa</h3>
-    <?php if (!$failover['ok']): ?>
+    <?php if (!$nodes): ?>
+      <?php /* Reseller asiye na node BADO hajavunja chochote. Kumwambia
+               "topolojia ina matatizo makubwa" - ndivyo ukaguzi unavyosema
+               kwa grafu tupu - kungemtisha bure. */ ?>
+      <p class="empty">Hakuna node bado. Ongeza site na link kwanza, kisha
+        ukurasa huu utakuonyesha kinachotokea link ya hub ikifa.</p>
+    <?php elseif (!$failover['ok']): ?>
       <p class="empty"><?= h($failover['kosa']) ?></p>
     <?php elseif (!$failover['safu']): ?>
       <p class="empty">Hakuna node yenye njia bado.</p>
