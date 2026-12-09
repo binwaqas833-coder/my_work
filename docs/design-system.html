@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tech5G — Design System</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/tech5g.css">
+<style>
+  /* Mitindo ya UKURASA HUU PEKEE - siyo sehemu ya design system */
+  .ref-sec { margin-bottom: var(--s-7); }
+  .ref-sec > h2 { padding-bottom: var(--s-2); border-bottom: 2px solid var(--ink-200); margin-bottom: var(--s-4); }
+  .ref-note { font-size: var(--fs-sm); color: var(--ink-500); margin-bottom: var(--s-4); max-width: 70ch; }
+  .ref-demo { background: var(--ink-0); border: 1px solid var(--ink-200); border-radius: var(--r-lg); padding: var(--s-5); margin-bottom: var(--s-3); }
+  .ref-demo.on-surface { background: var(--ink-50); }
+  .ref-label { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ink-500); margin-bottom: var(--s-3); }
+  .sw-row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+  .sw { width: 108px; }
+  .sw-chip { height: 56px; border-radius: var(--r-md); border: 1px solid rgba(0,0,0,.08); margin-bottom: 6px; }
+  .sw code { font-size: 11px; color: var(--ink-500); display: block; }
+  .sw b { font-size: var(--fs-xs); display: block; }
+</style>
+</head>
+<body>
+
+<div class="t5-shell" data-t5-shell data-nav="closed">
+
+  <!-- ══ SIDEBAR ══════════════════════════════════════════════════════ -->
+  <aside class="t5-sidebar">
+    <div class="t5-brand">
+      <span class="t5-brand-mark">5G</span> Tech5G
+    </div>
+
+    <nav class="t5-nav" aria-label="Menyu kuu">
+      <div class="t5-nav-group">
+        <div class="t5-nav-label">Muhtasari</div>
+        <a class="t5-nav-item" href="#" aria-current="page"><i class="fa-solid fa-gauge-high"></i> Dashibodi</a>
+      </div>
+
+      <div class="t5-nav-group">
+        <div class="t5-nav-label">Mtandao</div>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-server"></i> Routers</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-wave-square"></i> Hali ya mtandao</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-users-rectangle"></i> Wateja wa PPPoE</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-sliders"></i> PPP profiles</a>
+      </div>
+
+      <div class="t5-nav-group">
+        <div class="t5-nav-label">Hotspot</div>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-ticket"></i> Vocha</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-plus-minus"></i> Tengeneza vocha</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-tags"></i> Vifurushi</a>
+      </div>
+
+      <div class="t5-nav-group">
+        <div class="t5-nav-label">Biashara</div>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-credit-card"></i> Malipo</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-money-bill-transfer"></i> Cash-out</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-id-card"></i> Usajili</a>
+      </div>
+
+      <div class="t5-nav-group">
+        <div class="t5-nav-label">Mawasiliano</div>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-bullhorn"></i> Kampeni za SMS</a>
+        <a class="t5-nav-item" href="#"><i class="fa-solid fa-wallet"></i> Matumizi ya SMS</a>
+      </div>
+    </nav>
+
+    <div class="t5-nav-foot">
+      <a class="t5-nav-item" href="#"><i class="fa-solid fa-right-from-bracket"></i> Toka</a>
+    </div>
+  </aside>
+  <div class="t5-scrim" aria-hidden="true"></div>
+
+  <!-- ══ MAIN ═════════════════════════════════════════════════════════ -->
+  <div class="t5-main">
+
+    <header class="t5-topbar">
+      <button class="t5-burger" data-t5-burger aria-expanded="false" aria-label="Fungua menyu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <h1>Design System</h1>
+      <div class="t5-topbar-spacer"></div>
+
+      <div class="t5-dd">
+        <button class="t5-btn t5-btn-sm" data-t5-dd-toggle="dd-acct" aria-expanded="false" aria-haspopup="true">
+          <i class="fa-solid fa-user"></i> Amiri <i class="fa-solid fa-chevron-down t5-xs"></i>
+        </button>
+        <div class="t5-dd-menu" id="dd-acct" data-t5-dd-menu hidden role="menu">
+          <a class="t5-dd-item" href="#" role="menuitem"><i class="fa-solid fa-gear"></i> Mipangilio</a>
+          <a class="t5-dd-item" href="#" role="menuitem"><i class="fa-solid fa-language"></i> English</a>
+          <div class="t5-dd-sep"></div>
+          <a class="t5-dd-item t5-dd-item-danger" href="#" role="menuitem"><i class="fa-solid fa-right-from-bracket"></i> Toka</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="t5-page">
+
+      <div class="t5-alert t5-alert-info">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <div>
+          <strong>Ukurasa wa marejeo</strong>
+          Hii ni maktaba ya vipengele. Namba zote ni MIFANO ya kuonyesha muundo &mdash;
+          hakuna data halisi ya production hapa. Hatua ya 3 itaunganisha dashibodi na
+          data halisi.
+        </div>
+      </div>
+
+      <!-- ── RANGI ─────────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>1. Rangi</h2>
+        <p class="ref-note">
+          Chanzo kimoja: <code>assets/tech5g.css</code>. Kabla ya hii, tokens zilikuwa
+          zimekopiwa kwenye faili 16 na <code>#07f793</code> ilikuwa imo kwenye faili 17.
+        </p>
+
+        <div class="ref-demo">
+          <div class="ref-label">Tech5G Blue &mdash; utambulisho wa msingi</div>
+          <div class="sw-row">
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-50)"></div><b>50</b><code>#F0F5FF</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-100)"></div><b>100</b><code>#DEE9FD</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-300)"></div><b>300</b><code>#95B6F7</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-500)"></div><b>500</b><code>#3A6BE0</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-600)"></div><b>600 kitendo</b><code>#2450C4</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-700)"></div><b>700 hover</b><code>#1B3C9C</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--blue-950)"></div><b>950 sidebar</b><code>#0E1B40</code></div>
+          </div>
+        </div>
+
+        <div class="ref-demo">
+          <div class="ref-label">Ink &mdash; blue-grey neutrals (kila moja ina uwiano wa WCAG)</div>
+          <div class="sw-row">
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-900)"></div><b>900 vichwa</b><code>17.34:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-700)"></div><b>700 mwili</b><code>9.75:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-500)"></div><b>500 hafifu</b><code>5.18:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-400)"></div><b>400 SIYO text</b><code>2.55:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-200)"></div><b>200 mpaka</b><code>#DFE5EE</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--ink-50)"></div><b>50 surface</b><code>#F6F8FB</code></div>
+          </div>
+          <p class="t5-xs t5-dim t5-mb-0" style="margin-top:var(--s-3)">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <code>--ink-400</code> ni 2.55:1 &mdash; <strong>haitumiki kwa maandishi</strong>.
+            Icons, disabled na mipaka PEKEE.
+          </p>
+        </div>
+
+        <div class="ref-demo">
+          <div class="ref-label">Hali &mdash; ZIMEHIFADHIWA. Hazitumiki kama rangi ya mapambo.</div>
+          <div class="sw-row">
+            <div class="sw"><div class="sw-chip" style="background:var(--good)"></div><b>good</b><code>5.25:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--warn)"></div><b>warning</b><code>5.02:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--danger)"></div><b>danger</b><code>6.57:1</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--info)"></div><b>info</b><code>6.95:1</code></div>
+          </div>
+        </div>
+
+        <div class="ref-demo">
+          <div class="ref-label">Chati &mdash; mpangilio UMEPIMWA, usiubadilishe</div>
+          <div class="sw-row">
+            <div class="sw"><div class="sw-chip" style="background:var(--chart-1)"></div><b>1</b><code>#2450C4</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--chart-2)"></div><b>2</b><code>#C2410C</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--chart-3)"></div><b>3</b><code>#0D9488</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--chart-4)"></div><b>4</b><code>#7E22CE</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--chart-5)"></div><b>5</b><code>#65A30D</code></div>
+            <div class="sw"><div class="sw-chip" style="background:var(--chart-6)"></div><b>6</b><code>#BE185D</code></div>
+          </div>
+          <p class="t5-xs t5-dim t5-mb-0" style="margin-top:var(--s-3)">
+            Vipimo vyote vitano vimepita: lightness band, chroma floor, CVD separation
+            (mbaya zaidi &Delta;E 13.7 deutan), normal-vision floor (27.1), contrast.
+            Mpangilio ni wa makusudi &mdash; jozi za jirani zinatofautiana kwa macho ya CVD.
+          </p>
+        </div>
+      </section>
+
+      <!-- ── MAANDISHI ─────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>2. Maandishi</h2>
+        <div class="ref-demo">
+          <h1 style="margin-bottom:var(--s-2)">Dashibodi ya reseller</h1>
+          <h2 style="margin-bottom:var(--s-2)">Wateja wa PPPoE</h2>
+          <h3 style="margin-bottom:var(--s-2)">Vocha zilizotumika leo</h3>
+          <p>Maandishi ya mwili: Tech5G inasimamia routers, vocha na malipo kwa resellers
+             wa Tanzania. Ukubwa 14px, mstari 1.5.</p>
+          <p class="t5-dim t5-sm t5-mb-0">Maandishi hafifu 13px &mdash; kwa maelezo ya pili.</p>
+          <p class="t5-mono t5-sm" style="margin-top:var(--s-3);margin-bottom:0">
+            SK-609909 &middot; 255712345678 &middot; 10.60.0.7
+          </p>
+        </div>
+      </section>
+
+      <!-- ── STAT TILES ────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>3. Kadi za dashibodi</h2>
+        <p class="ref-note">
+          Thamani zinatumia <code>tabular-nums</code> hivyo namba hazicheza zikibadilika.
+        </p>
+        <div class="t5-grid t5-grid-4 t5-mb-4">
+          <div class="t5-stat">
+            <div class="t5-stat-top"><span class="t5-stat-icon"><i class="fa-solid fa-server"></i></span> Routers</div>
+            <div class="t5-stat-value">13</div>
+            <div class="t5-stat-meta"><span class="t5-dot t5-dot-good"></span> 9 hai &middot;
+              <span class="t5-dot t5-dot-danger"></span> 4 zimezima</div>
+          </div>
+          <div class="t5-stat">
+            <div class="t5-stat-top"><span class="t5-stat-icon"><i class="fa-solid fa-ticket"></i></span> Vocha leo</div>
+            <div class="t5-stat-value">73</div>
+            <div class="t5-stat-meta">wastani wa siku 30: 69</div>
+          </div>
+          <div class="t5-stat">
+            <div class="t5-stat-top"><span class="t5-stat-icon"><i class="fa-solid fa-coins"></i></span> Mapato (TSh)</div>
+            <div class="t5-stat-value">148,500</div>
+            <div class="t5-stat-meta">leo</div>
+          </div>
+          <div class="t5-stat">
+            <div class="t5-stat-top"><span class="t5-stat-icon"><i class="fa-solid fa-users-rectangle"></i></span> PPPoE</div>
+            <div class="t5-stat-value">0</div>
+            <div class="t5-stat-meta">hakuna mteja bado</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── BUTTONS ───────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>4. Vitufe</h2>
+        <div class="ref-demo">
+          <div class="ref-label">Aina</div>
+          <div class="sw-row" style="align-items:center">
+            <button class="t5-btn t5-btn-primary"><i class="fa-solid fa-plus"></i> Mteja mpya</button>
+            <button class="t5-btn">Ghairi</button>
+            <button class="t5-btn t5-btn-danger"><i class="fa-solid fa-trash"></i> Futa</button>
+            <button class="t5-btn t5-btn-ghost"><i class="fa-solid fa-rotate"></i> Sasisha</button>
+            <button class="t5-btn" disabled>Imezimwa</button>
+          </div>
+        </div>
+        <div class="ref-demo">
+          <div class="ref-label">Ukubwa</div>
+          <div class="sw-row" style="align-items:center">
+            <button class="t5-btn t5-btn-primary t5-btn-lg">Kubwa</button>
+            <button class="t5-btn t5-btn-primary">Kawaida</button>
+            <button class="t5-btn t5-btn-primary t5-btn-sm">Ndogo</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── FORMS ─────────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>5. Fomu</h2>
+        <div class="t5-grid t5-grid-2">
+          <div class="t5-card">
+            <div class="t5-card-head"><h3>Mteja mpya wa PPPoE</h3></div>
+            <div class="t5-card-body">
+              <div class="t5-field">
+                <label class="t5-label" for="f1">Jina kamili <span class="t5-req">*</span></label>
+                <input class="t5-input" id="f1" placeholder="Mfano: Amiri Mussa">
+              </div>
+              <div class="t5-field">
+                <label class="t5-label" for="f2">Namba ya simu <span class="t5-req">*</span></label>
+                <input class="t5-input" id="f2" value="0712 345" aria-invalid="true" aria-describedby="f2e">
+                <div class="t5-error" id="f2e">
+                  <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                  Namba ya simu inahitaji tarakimu 10 (mfano 0712345678).
+                </div>
+              </div>
+              <div class="t5-field">
+                <label class="t5-label" for="f3">Profile</label>
+                <select class="t5-select" id="f3">
+                  <option>5 Mbps &mdash; TSh 25,000/mwezi</option>
+                  <option>10 Mbps &mdash; TSh 40,000/mwezi</option>
+                </select>
+                <div class="t5-hint">Profile inaamua kasi ambayo router inatekeleza.</div>
+              </div>
+            </div>
+            <div class="t5-card-foot t5-row-between">
+              <span class="t5-xs t5-dim">Nywila hutengenezwa na mfumo</span>
+              <button class="t5-btn t5-btn-primary t5-btn-sm">Hifadhi</button>
+            </div>
+          </div>
+
+          <div class="t5-card">
+            <div class="t5-card-head"><h3>Hali za fomu</h3></div>
+            <div class="t5-card-body">
+              <div class="t5-field">
+                <label class="t5-label">Kawaida</label>
+                <input class="t5-input" placeholder="Bofya kuona focus ring">
+              </div>
+              <div class="t5-field">
+                <label class="t5-label">Utafutaji</label>
+                <div class="t5-search">
+                  <i class="fa-solid fa-magnifying-glass t5-search-icon" aria-hidden="true"></i>
+                  <input class="t5-input" placeholder="Tafuta kwa namba au kodi...">
+                </div>
+              </div>
+              <div class="t5-field t5-mb-0">
+                <label class="t5-label">Maandishi marefu</label>
+                <textarea class="t5-textarea" placeholder="Ujumbe wa kampeni..."></textarea>
+                <div class="t5-hint">Herufi 160 = SMS moja.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── BADGES ────────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>6. Beji za hali</h2>
+        <p class="ref-note">
+          Kila beji ina <strong>rangi + icon + maandishi</strong>. Rangi pekee haitoshi:
+          mtu mwenye CVD, karatasi nyeusi-nyeupe, na forced-colors mode wote wanahitaji
+          njia ya pili.
+        </p>
+        <div class="ref-demo">
+          <div class="sw-row">
+            <span class="t5-badge t5-badge-good"><i class="fa-solid fa-circle-check"></i> Hai</span>
+            <span class="t5-badge t5-badge-warn"><i class="fa-solid fa-clock"></i> Inasubiri</span>
+            <span class="t5-badge t5-badge-danger"><i class="fa-solid fa-circle-xmark"></i> Imezima</span>
+            <span class="t5-badge t5-badge-info"><i class="fa-solid fa-paper-plane"></i> Imetumwa</span>
+            <span class="t5-badge t5-badge-muted"><i class="fa-solid fa-minus"></i> Haitumiki</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── TABLE ─────────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>7. Jedwali</h2>
+        <p class="ref-note">
+          Kwenye simu (&lt;620px) jedwali linakuwa <strong>kadi</strong>, siyo scroll ya
+          mlalo. Hiyo inahitaji <code>data-label</code> kwenye kila <code>&lt;td&gt;</code> &mdash;
+          ndiyo gharama ya kutokuwa na overflow. Punguza upana wa dirisha kuona.
+        </p>
+
+        <div class="t5-filters">
+          <div class="t5-search">
+            <i class="fa-solid fa-magnifying-glass t5-search-icon" aria-hidden="true"></i>
+            <input class="t5-input" placeholder="Tafuta vocha...">
+          </div>
+          <select class="t5-select" style="width:auto"><option>Hali zote</option><option>Hai</option></select>
+          <select class="t5-select" style="width:auto"><option>Routers zote</option></select>
+          <button class="t5-btn t5-btn-sm"><i class="fa-solid fa-filter-circle-xmark"></i> Safisha</button>
+        </div>
+
+        <div class="t5-table-wrap">
+          <div class="t5-table-scroll">
+            <table class="t5-table t5-table-stack">
+              <thead>
+                <tr>
+                  <th class="t5-th-sort" aria-sort="descending">Kodi <i class="fa-solid fa-arrow-down"></i></th>
+                  <th>Namba</th><th>Kifurushi</th><th>Hali</th>
+                  <th class="t5-num">Bei</th><th>Inaisha</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Kodi" class="t5-mono">SK-609909</td>
+                  <td data-label="Namba" class="t5-mono">0712345678</td>
+                  <td data-label="Kifurushi">Mwezi 1</td>
+                  <td data-label="Hali"><span class="t5-badge t5-badge-good"><i class="fa-solid fa-circle-check"></i> Hai</span></td>
+                  <td data-label="Bei" class="t5-num">25,000</td>
+                  <td data-label="Inaisha">10/01</td>
+                  <td data-label=""><button class="t5-btn t5-btn-ghost t5-btn-sm"><i class="fa-solid fa-ellipsis"></i></button></td>
+                </tr>
+                <tr>
+                  <td data-label="Kodi" class="t5-mono">140474</td>
+                  <td data-label="Namba" class="t5-mono">0681496252</td>
+                  <td data-label="Kifurushi">Wiki 1</td>
+                  <td data-label="Hali"><span class="t5-badge t5-badge-warn"><i class="fa-solid fa-clock"></i> Inaisha leo</span></td>
+                  <td data-label="Bei" class="t5-num">7,000</td>
+                  <td data-label="Inaisha">09/12</td>
+                  <td data-label=""><button class="t5-btn t5-btn-ghost t5-btn-sm"><i class="fa-solid fa-ellipsis"></i></button></td>
+                </tr>
+                <tr>
+                  <td data-label="Kodi" class="t5-mono">302883</td>
+                  <td data-label="Namba" class="t5-mono">0786000742</td>
+                  <td data-label="Kifurushi">Siku 1</td>
+                  <td data-label="Hali"><span class="t5-badge t5-badge-danger"><i class="fa-solid fa-circle-xmark"></i> Imeisha</span></td>
+                  <td data-label="Bei" class="t5-num">1,000</td>
+                  <td data-label="Inaisha">08/12</td>
+                  <td data-label=""><button class="t5-btn t5-btn-ghost t5-btn-sm"><i class="fa-solid fa-ellipsis"></i></button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="t5-pager">
+            <span>Inaonyesha 1&ndash;3 kati ya 4,245</span>
+            <div class="t5-pager-btns">
+              <a class="t5-pager-btn" href="#" aria-disabled="true"><i class="fa-solid fa-chevron-left"></i></a>
+              <a class="t5-pager-btn" href="#" aria-current="true">1</a>
+              <a class="t5-pager-btn" href="#">2</a>
+              <a class="t5-pager-btn" href="#">3</a>
+              <span class="t5-pager-btn" style="border:0;background:none">&hellip;</span>
+              <a class="t5-pager-btn" href="#">142</a>
+              <a class="t5-pager-btn" href="#"><i class="fa-solid fa-chevron-right"></i></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── MESSAGES ──────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>8. Ujumbe</h2>
+        <div class="t5-alert t5-alert-good">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <div><strong>Imehifadhiwa</strong>Mteja ameongezwa na router imesawazishwa.</div>
+        </div>
+        <div class="t5-alert t5-alert-warn">
+          <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+          <div><strong>Router haipatikani</strong>Malipo yamehifadhiwa, lakini mteja hataingia mpaka asawazishwe.</div>
+        </div>
+        <div class="t5-alert t5-alert-danger">
+          <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+          <div><strong>Salio la SMS limeisha</strong>Kampeni imesimama. Wapokeaji 670 bado wanasubiri.</div>
+        </div>
+        <div class="ref-demo">
+          <div class="ref-label">Toast (inapotea &mdash; isipokuwa kosa, ambalo linabaki)</div>
+          <div class="sw-row">
+            <button class="t5-btn t5-btn-sm" onclick="T5.toast('Mteja ameongezwa.','good','Imefanikiwa')">Toast: ok</button>
+            <button class="t5-btn t5-btn-sm" onclick="T5.toast('Router haijajibu.','warn','Tahadhari')">Toast: tahadhari</button>
+            <button class="t5-btn t5-btn-sm" onclick="T5.toast('Salio halitoshi.','danger','Kosa')">Toast: kosa</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── MODAL ─────────────────────────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>9. Modal na uthibitisho</h2>
+        <div class="ref-demo">
+          <div class="sw-row">
+            <button class="t5-btn t5-btn-primary" data-t5-modal-open="m-form">Modal ya fomu</button>
+            <button class="t5-btn t5-btn-danger" data-t5-modal-open="m-confirm">Uthibitisho hatari</button>
+          </div>
+          <p class="t5-xs t5-dim" style="margin-top:var(--s-3);margin-bottom:0">
+            Esc inafunga, focus inarudi ilipotoka, na Tab haitoki nje (focus trap).
+          </p>
+        </div>
+      </section>
+
+      <!-- ── EMPTY / LOADING / ERROR ───────────────────────────────── -->
+      <section class="ref-sec">
+        <h2>10. Hali za ukurasa</h2>
+        <div class="t5-grid t5-grid-3">
+          <div class="t5-card">
+            <div class="t5-card-body">
+              <div class="t5-empty" style="padding:var(--s-5) 0">
+                <div class="t5-empty-icon"><i class="fa-solid fa-users-rectangle"></i></div>
+                <h3>Hakuna mteja wa PPPoE</h3>
+                <p>PPPoE inahitaji profile kwanza. Tengeneza profile, kisha ongeza mteja.</p>
+                <button class="t5-btn t5-btn-primary t5-btn-sm">Tengeneza profile</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="t5-card">
+            <div class="t5-card-head"><h3>Inapakia</h3></div>
+            <div class="t5-card-body">
+              <div class="t5-skel t5-skel-title"></div>
+              <div class="t5-skel t5-skel-text t5-skel-w-90"></div>
+              <div class="t5-skel t5-skel-text t5-skel-w-70"></div>
+              <div class="t5-skel t5-skel-text t5-skel-w-50"></div>
+            </div>
+          </div>
+
+          <div class="t5-card">
+            <div class="t5-card-body">
+              <div class="t5-empty t5-empty-error" style="padding:var(--s-5) 0">
+                <div class="t5-empty-icon"><i class="fa-solid fa-plug-circle-xmark"></i></div>
+                <h3>Router haipatikani</h3>
+                <p>Angalia umeme, intaneti ya router, na WireGuard.</p>
+                <button class="t5-btn t5-btn-sm"><i class="fa-solid fa-rotate"></i> Jaribu tena</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ══ MODALS ═════════════════════════════════════════════════════════ -->
+<div class="t5-modal" id="m-form" hidden role="dialog" aria-modal="true" aria-labelledby="m-form-t">
+  <div class="t5-modal-box">
+    <div class="t5-modal-head">
+      <h3 id="m-form-t">Tengeneza vocha</h3>
+      <button class="t5-btn t5-btn-ghost t5-btn-sm" data-t5-modal-close aria-label="Funga">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="t5-modal-body">
+      <div class="t5-field">
+        <label class="t5-label" for="m1">Kifurushi</label>
+        <select class="t5-select" id="m1" autofocus>
+          <option>Siku 1 &mdash; TSh 1,000</option>
+          <option>Wiki 1 &mdash; TSh 7,000</option>
+        </select>
+      </div>
+      <div class="t5-field t5-mb-0">
+        <label class="t5-label" for="m2">Idadi</label>
+        <input class="t5-input" id="m2" type="number" value="10">
+      </div>
+    </div>
+    <div class="t5-modal-foot">
+      <button class="t5-btn" data-t5-modal-close>Ghairi</button>
+      <button class="t5-btn t5-btn-primary">Tengeneza</button>
+    </div>
+  </div>
+</div>
+
+<div class="t5-modal" id="m-confirm" hidden role="dialog" aria-modal="true" aria-labelledby="m-c-t">
+  <div class="t5-modal-box" style="max-width:420px">
+    <div class="t5-modal-body">
+      <div class="t5-row" style="align-items:flex-start;gap:var(--s-4)">
+        <div class="t5-confirm-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div>
+          <h3 id="m-c-t" class="t5-mb-3">Tuma SMS 931?</h3>
+          <p class="t5-sm t5-mb-0">
+            Kadirio la gharama ni <strong>TSh 20,482</strong>. Hii <strong>inatumia pesa</strong>
+            na haiwezi kurudishwa.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="t5-modal-foot">
+      <button class="t5-btn" data-t5-modal-close>Ghairi</button>
+      <button class="t5-btn t5-btn-primary" data-t5-modal-close>Tuma sasa</button>
+    </div>
+  </div>
+</div>
+
+<div class="t5-toasts" aria-live="polite"></div>
+<script src="../assets/tech5g.js"></script>
+</body>
+</html>
