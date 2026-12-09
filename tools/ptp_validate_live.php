@@ -15,6 +15,7 @@ foreach (file('/etc/php/8.3/fpm/pool.d/tech5g.conf', FILE_IGNORE_NEW_LINES) as $
     }
 }
 require_once '/var/www/tech5g/app/config.php';
+require_once '/var/www/tech5g/app/routeros_api.class.php';
 require_once '/var/www/tech5g/app/ptp_router_helper.php';
 
 $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
