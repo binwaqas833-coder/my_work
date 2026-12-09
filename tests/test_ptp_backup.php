@@ -227,3 +227,51 @@ jaribu('amri zote zilizoombwa ziko kwenye whitelist',
        count(array_diff($api2->zilizoombwa, PTP_READ_ONLY_COMMANDS)) === 0);
 jaribu('na zote zinaishia /print',
        count(array_filter($api2->zilizoombwa, fn($a) => substr($a, -6) !== '/print')) === 0);
+
+kikundi('Backup: safu za dynamic haziingii kwenye snapshot');
+
+/* Kwenye router halisi (10.60.0.16) route ZOTE na queue ZOTE zilikuwa
+ * dynamic - queue za hotspot huzaliwa kila mteja anapoingia. Zikiingia
+ * kwenye snapshot, lango la andiko lingefunguka na kufungwa kila mteja
+ * anapoungana au kutoka. */
+$na_dynamic = [
+    '/system/identity/print' => [['name' => 'HUB-1']],
+    '/ip/address/print'      => [['.id' => '*1', 'address' => '10.64.1.1/30', 'dynamic' => 'false'],
+                                 ['.id' => '*9', 'address' => '192.168.1.50/24', 'dynamic' => 'true']],
+    '/ip/route/print'        => [['.id' => '*A', 'dst-address' => '10.0.0.0/8', 'dynamic' => 'false'],
+                                 ['.id' => '*B', 'dst-address' => '0.0.0.0/0', 'dynamic' => 'true']],
+    '/interface/print'       => [['.id' => '*1', 'name' => 'wlan1', 'dynamic' => 'false'],
+                                 ['.id' => '*2', 'name' => 'ether1', 'dynamic' => 'false'],
+                                 ['.id' => '*3', 'name' => 'ether2', 'dynamic' => 'false']],
+    '/queue/simple/print'    => [['.id' => '*Q', 'name' => 'site-a-3', 'dynamic' => 'false'],
+                                 ['.id' => '*R', 'name' => 'hotspot-mteja-1', 'dynamic' => 'true']],
+];
+$sn = ptpConfigSnapshot(new ApiYaSnapshot($na_dynamic));
+jaribu('snapshot imetengenezwa', is_string($sn));
+jaribu('anwani ya static ipo',   str_contains($sn, '10.64.1.1/30'));
+jaribu('anwani ya DHCP HAIPO',   !str_contains($sn, '192.168.1.50/24'));
+jaribu('route ya static ipo',    str_contains($sn, '10.0.0.0/8'));
+jaribu('route ya dynamic HAIPO', !str_contains($sn, 'dst-address=0.0.0.0/0'));
+jaribu('queue yetu ipo',         str_contains($sn, 'site-a-3'));
+jaribu('queue ya hotspot HAIPO', !str_contains($sn, 'hotspot-mteja-1'));
+
+/* Mteja akiingia au kutoka, snapshot HAIPASWI kubadilika. */
+$mteja_ameingia = $na_dynamic;
+$mteja_ameingia['/queue/simple/print'][] =
+    ['.id' => '*S', 'name' => 'hotspot-mteja-2', 'dynamic' => 'true'];
+$mteja_ameingia['/ip/route/print'][] =
+    ['.id' => '*C', 'dst-address' => '10.5.5.0/24', 'dynamic' => 'true'];
+jaribu('mteja akiingia snapshot HAIBADILIKI',
+       ptpConfigSnapshot(new ApiYaSnapshot($mteja_ameingia)) === $sn);
+
+$mteja_ametoka = $na_dynamic;
+array_pop($mteja_ametoka['/queue/simple/print']);
+array_pop($mteja_ametoka['/ip/route/print']);
+jaribu('mteja akitoka snapshot HAIBADILIKI',
+       ptpConfigSnapshot(new ApiYaSnapshot($mteja_ametoka)) === $sn);
+
+// Lakini queue YETU ikibadilika, LAZIMA ionekane
+$yetu_imebadilika = $na_dynamic;
+$yetu_imebadilika['/queue/simple/print'][0]['max-limit'] = '10M/20M';
+jaribu('mabadiliko ya queue YETU yanaonekana',
+       ptpConfigSnapshot(new ApiYaSnapshot($yetu_imebadilika)) !== $sn);

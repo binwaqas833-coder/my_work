@@ -67,32 +67,51 @@ foreach ($hai as $ip) {
            $kataa === null ? 'NDIYO' : 'HAPANA(!!)',
            $kataa2 === null ? 'NDIYO' : 'HAPANA(!!)', PHP_EOL);
 
-    // 4. /export - mtihani halisi wa parser ya backup
+    // 4. /export - inathibitisha tu kwamba HAIFANYI KAZI kupitia API
+    $ex = $API->comm('/export');
+    printf("  /export kupitia API: %s%s",
+        (is_array($ex) && count($ex) === 0) ? 'tupu (kama inavyotarajiwa)'
+            : ('umbo lisilotarajiwa: ' . gettype($ex) . ' ' . (is_array($ex) ? count($ex) : '')),
+        PHP_EOL);
+
+    // 5. ptpConfigSnapshot() - NJIA HALISI ya backup, lango la andiko
     $t0 = microtime(true);
-    $txt = ptpExportConfig($API);
-    $ms  = round((microtime(true) - $t0) * 1000);
-    if ($txt === null) {
-        echo "  /export: IMESHINDIKANA (parser imerudisha null)" . PHP_EOL;
-        $mistari = 0;
+    $s1 = ptpConfigSnapshot($API);
+    $ms = round((microtime(true) - $t0) * 1000);
+    if ($s1 === null) {
+        echo "  SNAPSHOT IMESHINDIKANA (null)" . PHP_EOL;
+        $mistari = 0; $thabiti = false;
     } else {
-        $mistari = substr_count($txt, "\n") + 1;
-        $kwanza  = strtok($txt, "\n");
-        printf("  /export: mistari=%d  baiti=%d  (%dms)%s", $mistari, strlen($txt), $ms, PHP_EOL);
-        printf("    mstari wa kwanza: %.70s%s", $kwanza, PHP_EOL);
-        printf("    ina '# ' header: %s | ina 'add ': %s | ina 'set ': %s%s",
-            str_contains($txt, '# ') ? 'ndiyo' : 'hapana',
-            str_contains($txt, 'add ') ? 'ndiyo' : 'hapana',
-            str_contains($txt, 'set ') ? 'ndiyo' : 'hapana', PHP_EOL);
-        // 5. Je, diff inaona export mbili mfululizo kuwa SAWA?
-        $txt2 = ptpExportConfig($API);
-        if ($txt2 !== null) {
-            $d = ptpConfigDiff($txt, $txt2);
-            printf("    export mbili mfululizo: imebadilika=%s (timestamp lazima ipuuzwe)%s",
-                   $d['imebadilika'] ? 'NDIYO (!!)' : 'hapana', PHP_EOL);
+        $mistari = substr_count($s1, "\n") + 1;
+        printf("  snapshot: mistari=%d baiti=%d (%dms)%s", $mistari, strlen($s1), $ms, PHP_EOL);
+        $kwa_sehemu = [];
+        foreach (explode("\n", $s1) as $m2) {
+            $sk = strtok($m2, ' ');
+            $kwa_sehemu[$sk] = ($kwa_sehemu[$sk] ?? 0) + 1;
         }
+        $vip = [];
+        foreach ($kwa_sehemu as $k => $v) $vip[] = basename(dirname($k)) . "=$v";
+        echo "    sehemu: " . implode(' ', $vip) . PHP_EOL;
+
+        $mbaya = [];
+        foreach (['rx-byte=', 'tx-byte=', 'fp-rx-byte=', 'uptime='] as $k)
+            if (str_contains($s1, $k)) $mbaya[] = $k;
+        printf("    kaunta zimeondolewa: %s%s",
+               $mbaya ? ('HAPANA - ' . implode(' ', $mbaya)) : 'ndiyo', PHP_EOL);
+
+        // MTIHANI MKUU: je, lango lingebaki wazi?
+        sleep(3);
+        $s2 = ptpConfigSnapshot($API);
+        $d  = ($s2 === null) ? null : ptpConfigDiff($s1, $s2);
+        $thabiti = ($d !== null && $d['imebadilika'] === false);
+        printf("    snapshot mbili (sek 3): %s%s",
+               $thabiti ? 'ZINAFANANA - lango liko salama'
+                        : 'ZINATOFAUTIANA (!! lango lingefungwa milele)', PHP_EOL);
     }
+
     $muhtasari[$ip] = ['ok' => true, 'toleo' => $toleo, 'board' => $board,
-                       'mistari' => $mistari, 'label' => $r['router_label']];
+                       'mistari' => $mistari, 'thabiti' => $thabiti,
+                       'label' => $r['router_label']];
     $API->disconnect();
 }
 
@@ -100,8 +119,9 @@ echo PHP_EOL . str_repeat('=', 62) . PHP_EOL . "MUHTASARI" . PHP_EOL;
 $matoleo = [];
 foreach ($muhtasari as $ip => $m) {
     if (!$m['ok']) { printf("  %-13s IMESHINDIKANA%s", $ip, PHP_EOL); continue; }
-    printf("  %-13s %-22s v%-12s export=%d mistari%s",
-           $ip, $m['label'], $m['toleo'], $m['mistari'], PHP_EOL);
+    printf("  %-13s %-22s v%-18s snapshot=%-3d %s%s",
+           $ip, $m['label'], $m['toleo'], $m['mistari'],
+           $m['thabiti'] ? 'thabiti' : 'SI THABITI', PHP_EOL);
     $matoleo[explode('.', $m['toleo'])[0]] = ($matoleo[explode('.', $m['toleo'])[0]] ?? 0) + 1;
 }
 echo "  matoleo makuu: ";

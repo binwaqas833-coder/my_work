@@ -967,6 +967,25 @@ function ptpConfigSnapshot($API): ?string
         $za_sehemu = [];
         foreach ($out as $safu) {
             if (!is_array($safu)) continue;
+
+            /* Safu za DYNAMIC haziwezi kuingia kwenye snapshot.
+             *
+             * Hizi hazikuwekwa na mtu - RouterOS inazitengeneza yenyewe:
+             * route za DHCP, anwani za DHCP client, na - muhimu zaidi -
+             * queue za hotspot zinazozaliwa kila mteja anapoingia na
+             * kufa anapotoka. Kwenye router halisi (10.60.0.16) route
+             * ZOTE 5 na queue ZOTE 4 zilikuwa dynamic.
+             *
+             * Zikiingia, snapshot inabadilika kila mteja anapoungana,
+             * na lango la andiko lingefungwa kwa sababu isiyohusiana
+             * KABISA na config. Hii ndiyo sababu ya tatu ya mtego
+             * uleule - baada ya sha256 ghafi na kaunta za trafiki.
+             *
+             * `/export` ya RouterOS yenyewe huziacha nje kwa sababu
+             * hiyohiyo: siyo config, ni hali ya sasa.
+             */
+            if (isset($safu['dynamic']) && $safu['dynamic'] === 'true') continue;
+
             $safi = [];
             foreach ($safu as $k => $v) {
                 if (in_array($k, PTP_SNAPSHOT_IGNORE, true)) continue;
