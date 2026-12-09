@@ -91,9 +91,11 @@ try {
     exit(1);
 }
 
+// HAKUNA exit() hapa. Awamu ya pili (kusawazisha waliolipa) HAITEGEMEI
+// kuwa na mtu aliyekwisha muda - na "hakuna aliyekwisha muda" ni hali
+// ya KAWAIDA, kwa hiyo exit hapa ilizuia awamu ya pili karibu kila mara.
 if (!$wateja) {
     pppLog('Hakuna mteja aliyekwisha muda.');
-    exit(0);
 }
 
 $imekatwa = 0; $router_chini = 0; $lango_kataa = 0; $makosa = 0;
@@ -156,8 +158,10 @@ foreach ($wateja as $m) {
     }
 }
 
-pppLog(sprintf('JUMLA: %d zimekatwa, %d router haipatikani, %d lango limekataa, %d makosa (kati ya %d).',
-    $imekatwa, $router_chini, $lango_kataa, $makosa, count($wateja)));
+if ($wateja) {
+    pppLog(sprintf('JUMLA: %d zimekatwa, %d router haipatikani, %d lango limekataa, %d makosa (kati ya %d).',
+        $imekatwa, $router_chini, $lango_kataa, $makosa, count($wateja)));
+}
 
 // ══════════════════════════════════════════════════════════════════
 //  AWAMU YA PILI: wateja WALIOLIPA ambao router haiwajui
