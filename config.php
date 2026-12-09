@@ -189,6 +189,20 @@ define('KLIQO_ENABLED', KLIQO_API_KEY !== '');
 // Swichi ya mkono: inaweza kuzima SMS zote bila kuondoa key.
 define('SMS_ENABLED', strtolower((string)(getenv('SMS_ENABLED') ?: '1')) !== '0');
 
+// Bei ya SEHEMU MOJA ya SMS, kwa TSh.
+//
+// KWA NINI HII IMEWEKWA KWA MKONO NA HAIULIZWI: key yetu haina scope
+// ya `wallet.view` wala `usage.view`, na POST /v1/sms/quote inarudisha
+// 404 kwa business keys. Zote zimejaribiwa. Hivyo HAKUNA njia ya
+// kuuliza bei kwa API - kadirio la kampeni lingekuwa sifuri bila
+// thamani hii.
+//
+// 0 inamaanisha "hatujui": UI itasema "bei haijulikani" badala ya
+// kuonyesha TSh 0 ambayo ni uongo. Weka thamani halisi kutoka
+// console ya Kliqo (Billing -> Pricing) ili kadirio la kampeni liwe
+// na maana.
+define('SMS_BEI_KWA_SEHEMU', (float)(getenv('SMS_BEI_KWA_SEHEMU') ?: 0));
+
 // MOCK: bila API key (mfano PC yako ya development) mfumo unaiga malipo
 // yanayofanikiwa baada ya sekunde chache, ili uweze kutest bila pesa halisi.
 // Hakuna njia ya kuwasha mock pale API key ilipo — production KAMWE

@@ -519,3 +519,90 @@ function smsPppMalipo($conn, array $mteja, $kiasi, ?string $paid_until,
         (int) $mteja['user_id']
     );
 }
+
+// ══════════════════════════════════════════════════════════════════
+//  7. LEDGER YETU WENYEWE
+// ══════════════════════════════════════════════════════════════════
+//
+// Hii ndiyo chanzo CHETU cha ukweli kuhusu matumizi ya SMS, na kwa
+// sasa ndiyo chanzo PEKEE: GET /v1/wallet na GET /v1/usage zinarudisha
+// 403 kwa key yetu (hakuna wallet.view wala usage.view).
+//
+// `price_tzs` inatoka KWA KLIQO kwenye kila jibu la kutuma, hivyo
+// jumla yake ni gharama HALISI waliyotuambia - siyo kadirio letu.
+// Ikiwa 0 kila mahali, hiyo yenyewe ni taarifa (kifurushi cha bure,
+// au bei inapangwa baadaye), siyo bug.
+
+/** Muhtasari wa SMS zote: hesabu, sehemu, na gharama kwa hali. */
+function smsLedger($conn, ?int $user_id = null, int $siku = 30): array
+{
+    $kifungo = $user_id !== null ? ' AND user_id = ?' : '';
+
+    $sql = "SELECT hali,
+                   COUNT(*)            AS hesabu,
+                   SUM(segments)       AS sehemu,
+                   SUM(COALESCE(price_tzs,0)) AS gharama
+              FROM sms_messages
+             WHERE created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)" . $kifungo . "
+          GROUP BY hali";
+
+    $st = $conn->prepare($sql);
+    if ($user_id !== null) { $st->bind_param('ii', $siku, $user_id); }
+    else                   { $st->bind_param('i', $siku); }
+    $st->execute();
+    $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+
+    $out = ['kwa_hali' => [], 'jumla' => 0, 'sehemu' => 0, 'gharama' => 0.0];
+    foreach ($rows as $r) {
+        $out['kwa_hali'][$r['hali']] = [
+            'hesabu'  => (int) $r['hesabu'],
+            'sehemu'  => (int) $r['sehemu'],
+            'gharama' => (float) $r['gharama'],
+        ];
+        // 'skipped' HAIHESABIWI kwenye jumla: hakuna ombi lililotumwa,
+        // hivyo haikugharimu kitu.
+        if ($r['hali'] !== 'skipped') {
+            $out['jumla']   += (int) $r['hesabu'];
+            $out['sehemu']  += (int) $r['sehemu'];
+            $out['gharama'] += (float) $r['gharama'];
+        }
+    }
+    return $out;
+}
+
+/** Matumizi kwa aina ya ujumbe - kujua ni nini kinatumia pesa. */
+function smsLedgerKwaAina($conn, ?int $user_id = null, int $siku = 30): array
+{
+    $kifungo = $user_id !== null ? ' AND user_id = ?' : '';
+    $sql = "SELECT aina, COUNT(*) hesabu, SUM(segments) sehemu,
+                   SUM(COALESCE(price_tzs,0)) gharama
+              FROM sms_messages
+             WHERE hali <> 'skipped'
+               AND created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)" . $kifungo . "
+          GROUP BY aina ORDER BY hesabu DESC";
+    $st = $conn->prepare($sql);
+    if ($user_id !== null) { $st->bind_param('ii', $siku, $user_id); }
+    else                   { $st->bind_param('i', $siku); }
+    $st->execute();
+    $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+    return $rows;
+}
+
+/** SMS za hivi karibuni, kwa ukurasa wa admin. */
+function smsZaKaribuni($conn, ?int $user_id = null, int $kikomo = 50): array
+{
+    $kifungo = $user_id !== null ? ' WHERE user_id = ?' : '';
+    $sql = "SELECT id, phone, aina, hali, outcome, segments, price_tzs,
+                   LEFT(message, 90) AS ujumbe, kosa, created_at
+              FROM sms_messages" . $kifungo . "
+          ORDER BY id DESC LIMIT ?";
+    $st = $conn->prepare($sql);
+    if ($user_id !== null) { $st->bind_param('ii', $user_id, $kikomo); }
+    else                   { $st->bind_param('i', $kikomo); }
+    $st->execute();
+    $rows = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+    return $rows;
+}

@@ -529,6 +529,12 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
         <li>
             <a href="ppp_customers.php"><div class="nav-icon"><i class="fa-solid fa-users-rectangle"></i></div>Wateja wa PPPoE</a>
         </li>
+        <li>
+            <a href="sms_campaigns.php"><div class="nav-icon"><i class="fa-solid fa-bullhorn"></i></div>Kampeni za SMS</a>
+        </li>
+        <li>
+            <a href="sms_wallet.php"><div class="nav-icon"><i class="fa-solid fa-wallet"></i></div>Pochi ya SMS</a>
+        </li>
         <li id="nav-mipangilio">
             <a onclick="onyeshaSection('mipangilio')"><div class="nav-icon"><i class="fa-solid fa-sliders"></i></div>Mipangilio</a>
         </li>

@@ -376,6 +376,35 @@ function kliqoSenders(): array
     return kliqoRequest('GET', 'sms/senders', null, [], 15);
 }
 
+/**
+ * Salio la pochi.
+ *
+ * ⚠️ Key yetu ya sasa INARUDISHA 403: haina scope ya `wallet.view`.
+ * Imejaribiwa 2026-12-09. Function hii ipo tayari ili ukurasa wa
+ * admin uwe sahihi mara scope ikiongezwa kwenye console ya Kliqo -
+ * bila kubadilisha code.
+ *
+ * Tunaiita na kushughulikia 403 kama jibu, siyo kama hitilafu:
+ * "hatuna ruhusa kuona salio" ni taarifa muhimu kwa admin, tofauti
+ * kabisa na "salio ni sifuri".
+ */
+function kliqoWallet(): array
+{
+    return kliqoRequest('GET', 'wallet', null, [], 15);
+}
+
+/** Matumizi na gharama. Pia inahitaji scope tusiyo nayo (`usage.view`). */
+function kliqoUsage(int $siku = 30): array
+{
+    return kliqoRequest('GET', 'usage?days=' . $siku, null, [], 15);
+}
+
+/** Kampeni za SMS zilizoundwa kwenye console yao (KUSOMA pekee). */
+function kliqoSmsCampaigns(): array
+{
+    return kliqoRequest('GET', 'sms/campaigns', null, [], 15);
+}
+
 /** Thibitisha key inafanya kazi (na uone scopes zake). */
 function kliqoMe(): array
 {
