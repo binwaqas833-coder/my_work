@@ -27,7 +27,7 @@ require_once 'error_logger.php';
 require_once 'mikrotik_helper.php';
 require_once 'router_safety.php';
 require_once 'ppp_helper.php';
-require_once 'ppp_ui.php';
+require_once 'layout.php';
 
 $user_id  = (int) $_SESSION['user_id'];
 $toast    = null;
@@ -215,328 +215,391 @@ if ($router_id > 0) {
     $plans = $st->get_result()->fetch_all(MYSQLI_ASSOC);
 }
 ?>
-<?php pppHead('Vifurushi vya PPPoE'); ?>
-<body>
-<div class="wrap">
+<?php
+$router_jina = '';
+if ($router_id > 0) {
+    foreach ($routers as $r) {
+        if ((int) $r['router_id'] === $router_id) {
+            $router_jina = $r['router_label'] ?? $r['mikrotik_ip'];
+        }
+    }
+}
 
-    <div class="card head">
-        <div>
-            <h1><i class="fas fa-layer-group"></i>Vifurushi vya PPPoE</h1>
-            <div class="sub">
-                <?php if ($router_id > 0):
-                    foreach ($routers as $r): if ((int)$r['router_id'] === $router_id): ?>
-                    Router: <strong><?= h($r['router_label'] ?? $r['mikrotik_ip']) ?></strong>
-                <?php endif; endforeach; else: ?>
-                    Hakuna router bado
-                <?php endif; ?>
-            </div>
-        </div>
-        <div style="display:flex;gap:8px;">
-            <a href="ppp_customers.php" class="btn"><i class="fas fa-users"></i> Wateja</a>
-            <a href="user_dashboard.php" class="btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
-        </div>
-    </div>
+t5Head('Vifurushi vya PPPoE', 'ppp_profiles.php', $is_admin ?? false, [
+    'sub' => $router_id > 0
+        ? 'Router: <strong>' . h($router_jina) . '</strong>'
+        : 'Hakuna router bado',
+    'vitendo' => '<a class="t5-btn" href="ppp_customers.php">'
+               . '<i class="fa-solid fa-users-rectangle"></i> Wateja</a>',
+]);
 
-    <?php if ($toast): ?>
-        <div class="toast t-<?= h($toast_ni) ?>">
-            <i class="fas fa-<?= $toast_ni === 'ok' ? 'circle-check'
-                : ($toast_ni === 'kosa' ? 'circle-exclamation' : 'triangle-exclamation') ?>"></i>
-            <div><?= h($toast) ?></div>
-        </div>
-    <?php endif; ?>
+t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' : 'warn'));
+?>
 
-    <?php if ($router_id === 0): ?>
-        <div class="card empty">
-            <i class="fas fa-router"></i>
-            <strong>Hakuna router</strong>
-            Ongeza router kwanza.
-            <div style="margin-top:14px;">
-                <a href="my_mikrotiks.php" class="btn btn-main">Ongeza router</a>
-            </div>
-        </div>
-    <?php else: ?>
+<?php if ($router_id === 0): ?>
+    <?php t5Empty('router', 'Hakuna router', 'Ongeza router kwanza.',
+        '<a class="t5-btn t5-btn-primary" href="my_mikrotiks.php">Ongeza router</a>'); ?>
 
-    <!-- ══ PROFILE ══ -->
-    <div class="card">
-        <div class="head" style="margin-bottom:16px;">
+<?php else: ?>
+
+    <!-- ══ PROFILE (kasi) ═══════════════════════════════════════════ -->
+    <div class="t5-card t5-mb-5">
+        <div class="t5-card-head">
             <div>
-                <h1 style="font-size:1.05rem;"><i class="fas fa-gauge-high"></i>Profile (kasi)</h1>
-                <div class="sub">Hiki ndicho router inachotekeleza. Hubadilisha kasi ya kila mteja aliyemo.</div>
+                <h3><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Profile (kasi)</h3>
+                <div class="t5-xs t5-dim" style="margin-top:4px">
+                    Hiki ndicho router inachotekeleza. Hubadilisha kasi ya kila mteja aliyemo.
+                </div>
             </div>
-            <button class="btn btn-main btn-sm" data-fungua="f-profile">
-                <i class="fas fa-plus"></i> Profile mpya
+            <button class="t5-btn t5-btn-primary t5-btn-sm" data-t5-modal-open="m-profile">
+                <i class="fa-solid fa-plus"></i> Profile mpya
             </button>
         </div>
 
         <?php if (!$profiles): ?>
-            <div class="empty" style="padding:24px;">
-                <i class="fas fa-gauge-high"></i>
-                <strong>Hakuna profile</strong>
-                Anza na moja - mfano <span class="mono">10M</span> yenye rate-limit
-                <span class="mono">10M/10M</span>.
+            <div class="t5-card-body">
+                <div class="t5-empty" style="padding:var(--s-5) 0">
+                    <div class="t5-empty-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></div>
+                    <h3>Hakuna profile</h3>
+                    <p>Anza na moja &mdash; mfano <span class="t5-mono">10M</span>
+                       yenye rate-limit <span class="t5-mono">10M/10M</span>.</p>
+                </div>
             </div>
         <?php else: ?>
-        <div class="scroll">
-        <table>
-            <thead><tr>
-                <th>Jina</th><th>Rate-limit</th><th class="hide-sm">Pool</th>
-                <th>Wateja</th><th>Routerni</th><th></th>
-            </tr></thead>
-            <tbody>
-            <?php foreach ($profiles as $p): ?>
-                <tr>
-                    <td><span class="uname mono"><?= h($p['jina']) ?></span>
-                        <?php if ((int)$p['idadi_plans'] > 0): ?>
-                            <div class="dim">plan <?= (int)$p['idadi_plans'] ?></div>
-                        <?php endif; ?>
-                    </td>
-                    <td class="mono"><?= h($p['rate_limit'] ?: '—') ?></td>
-                    <td class="hide-sm dim"><?= h($p['address_pool'] ?: '—') ?></td>
-                    <td class="mono"><?= (int)$p['wateja'] ?></td>
-                    <td>
-                        <?php if ((int)$p['imesawazishwa'] === 1): ?>
-                            <span class="pill p-active"><i class="fas fa-circle-check"></i>ndiyo</span>
-                        <?php else: ?>
-                            <span class="pill p-sync"><i class="fas fa-rotate"></i>hapana</span>
-                        <?php endif; ?>
-                    </td>
-                    <td><div class="vitendo">
-                        <form method="POST">
-                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                            <input type="hidden" name="kitendo" value="sync_profile">
-                            <input type="hidden" name="profile_id" value="<?= (int)$p['id'] ?>">
-                            <button class="btn btn-sm" title="Andika kwenye router">
-                                <i class="fas fa-rotate"></i>
-                            </button>
-                        </form>
-                    </div></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
+        <div class="t5-table-scroll">
+            <table class="t5-table t5-table-stack">
+                <thead>
+                    <tr><th>Jina</th><th>Rate-limit</th><th>Pool</th>
+                        <th class="t5-num">Wateja</th><th>Routerni</th><th></th></tr>
+                </thead>
+                <tbody>
+                <?php foreach ($profiles as $p): ?>
+                    <tr>
+                        <td data-label="Jina">
+                            <span class="t5-mono t5-strong"><?= h($p['jina']) ?></span>
+                            <?php if ((int) $p['idadi_plans'] > 0): ?>
+                                <div class="t5-xs t5-dim">plan <?= (int) $p['idadi_plans'] ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td data-label="Rate-limit" class="t5-mono t5-sm"><?= h($p['rate_limit'] ?: '—') ?></td>
+                        <td data-label="Pool" class="t5-sm t5-dim"><?= h($p['address_pool'] ?: '—') ?></td>
+                        <td data-label="Wateja" class="t5-num t5-mono"><?= (int) $p['wateja'] ?></td>
+                        <td data-label="Routerni">
+                            <?= ((int) $p['imesawazishwa'] === 1)
+                                ? t5Badge('good', 'circle-check', 'ndiyo')
+                                : t5Badge('warn', 'rotate', 'hapana') ?>
+                        </td>
+                        <td data-label="">
+                            <form method="POST" data-t5-lock style="display:inline">
+                                <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                <input type="hidden" name="kitendo" value="sync_profile">
+                                <input type="hidden" name="profile_id" value="<?= (int) $p['id'] ?>">
+                                <button class="t5-btn t5-btn-sm" type="submit"
+                                        title="Andika kwenye router" aria-label="Sawazisha">
+                                    <span class="t5-btn-label"><i class="fa-solid fa-rotate"></i></span>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
         <?php endif; ?>
     </div>
 
-    <form method="POST" class="add card<?= ($toast_ni === 'kosa' && $kitendo === 'profile') ? ' open' : '' ?>"
-          id="f-profile">
-        <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-        <input type="hidden" name="kitendo" value="profile">
-        <h1 style="font-size:1.05rem;margin-bottom:6px;"><i class="fas fa-plus"></i>Profile mpya</h1>
-        <div class="sub" style="margin-bottom:16px;">
-            Jina hili linaingia kwenye router kama lilivyo, kwa hiyo liwe rahisi:
-            <span class="mono">10M</span>, <span class="mono">20M</span>.
-        </div>
-        <div class="grid2">
+    <!-- ══ PLAN (bei) ═══════════════════════════════════════════════ -->
+    <div class="t5-card">
+        <div class="t5-card-head">
             <div>
-                <label>Jina *</label>
-                <input name="jina" required placeholder="10M">
-                <div class="hint">Herufi, namba, . _ - pekee</div>
-            </div>
-            <div>
-                <label>Rate-limit</label>
-                <input name="rate_limit" placeholder="10M/10M">
-                <div class="hint">upload/download</div>
-            </div>
-            <div>
-                <label>Address pool</label>
-                <input name="address_pool" placeholder="jina la pool">
-                <div class="hint">Pool ipo tayari routerni</div>
-            </div>
-            <div><label>Local address</label><input name="local_address" placeholder="10.10.0.1"></div>
-            <div><label>Remote address</label><input name="remote_address" placeholder="pool au IP"></div>
-            <div><label>DNS</label><input name="dns_server" placeholder="8.8.8.8,1.1.1.1"></div>
-            <div>
-                <label>Bei ya mwezi (kumbukumbu)</label>
-                <input name="bei_ya_mwezi" type="number" step="0.01" min="0" value="0">
-                <div class="hint">Bei halisi inatoka kwa plan</div>
-            </div>
-        </div>
-        <div style="display:flex;gap:9px;margin-top:18px;justify-content:flex-end;">
-            <button type="button" class="btn" data-funga="f-profile">Acha</button>
-            <button type="submit" class="btn btn-main"><i class="fas fa-check"></i> Hifadhi</button>
-        </div>
-    </form>
-
-    <!-- ══ PLAN ══ -->
-    <div class="card">
-        <div class="head" style="margin-bottom:16px;">
-            <div>
-                <h1 style="font-size:1.05rem;"><i class="fas fa-tags"></i>Plan (bei)</h1>
-                <div class="sub">Hiki ni cha kibiashara pekee. Router haikijui - kubadilisha bei hakubadilishi kasi.</div>
+                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> Plan (bei)</h3>
+                <div class="t5-xs t5-dim" style="margin-top:4px">
+                    Hiki ni cha kibiashara pekee. Router haikijui &mdash;
+                    kubadilisha bei hakubadilishi kasi.
+                </div>
             </div>
             <?php if ($profiles): ?>
-            <button class="btn btn-main btn-sm" data-fungua="f-plan">
-                <i class="fas fa-plus"></i> Plan mpya
-            </button>
+                <button class="t5-btn t5-btn-primary t5-btn-sm" data-t5-modal-open="m-plan">
+                    <i class="fa-solid fa-plus"></i> Plan mpya
+                </button>
             <?php endif; ?>
         </div>
 
         <?php if (!$profiles): ?>
-            <div class="empty" style="padding:24px;">
-                <i class="fas fa-arrow-up"></i>
-                <strong>Profile kwanza</strong>
-                Plan lazima iambatane na profile - tengeneza profile juu kwanza.
+            <div class="t5-card-body">
+                <div class="t5-empty" style="padding:var(--s-5) 0">
+                    <div class="t5-empty-icon"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></div>
+                    <h3>Profile kwanza</h3>
+                    <p>Plan lazima iambatane na profile &mdash; tengeneza profile juu kwanza.</p>
+                </div>
             </div>
         <?php elseif (!$plans): ?>
-            <div class="empty" style="padding:24px;">
-                <i class="fas fa-tags"></i>
-                <strong>Hakuna plan</strong>
-                Plan ndiyo mteja ananunua: bei na muda.
+            <div class="t5-card-body">
+                <div class="t5-empty" style="padding:var(--s-5) 0">
+                    <div class="t5-empty-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></div>
+                    <h3>Hakuna plan</h3>
+                    <p>Plan ndiyo mteja ananunua: bei na muda.</p>
+                </div>
             </div>
         <?php else: ?>
-        <div class="scroll">
-        <table>
-            <thead><tr>
-                <th>Plan</th><th>Kasi</th><th>Bei</th><th>Muda</th>
-                <th class="hide-sm">Kikomo</th><th>Wateja</th><th></th>
-            </tr></thead>
-            <tbody>
-            <?php foreach ($plans as $pl):
-                $ofa = $pl['bei_ya_ofa'] !== null;
-            ?>
-                <tr style="<?= (int)$pl['imewashwa'] === 0 ? 'opacity:.45;' : '' ?>">
-                    <td>
-                        <span class="uname"><?= h($pl['jina']) ?></span>
-                        <?php if ((int)$pl['ni_maarufu'] === 1): ?>
-                            <span class="pill p-active" style="margin-left:6px;">
-                                <i class="fas fa-star"></i>maarufu</span>
-                        <?php endif; ?>
-                        <?php if ($pl['maelezo']): ?>
-                            <div class="dim"><?= h($pl['maelezo']) ?></div>
-                        <?php endif; ?>
-                    </td>
-                    <td class="mono dim"><?= h($pl['rate_limit'] ?: $pl['profile_jina']) ?></td>
-                    <td>
-                        <?php if ($ofa): ?>
-                            <span class="mono" style="color:var(--accent);">
-                                <?= number_format((float)$pl['bei_ya_ofa'], 0) ?>/=</span>
-                            <div class="dim mono" style="text-decoration:line-through;">
-                                <?= number_format((float)$pl['bei'], 0) ?>/=</div>
-                            <?php if ($pl['lebo_ya_ofa']): ?>
-                                <div class="dim" style="color:var(--accent3);">
-                                    <?= h($pl['lebo_ya_ofa']) ?></div>
+        <div class="t5-table-scroll">
+            <table class="t5-table t5-table-stack">
+                <thead>
+                    <tr><th>Plan</th><th>Kasi</th><th class="t5-num">Bei</th><th>Muda</th>
+                        <th>Kikomo</th><th class="t5-num">Wateja</th><th></th></tr>
+                </thead>
+                <tbody>
+                <?php foreach ($plans as $pl):
+                    $ofa      = $pl['bei_ya_ofa'] !== null;
+                    $imewashwa = ((int) $pl['imewashwa'] === 1);
+                ?>
+                    <tr<?= $imewashwa ? '' : ' style="opacity:.5"' ?>>
+                        <td data-label="Plan">
+                            <span class="t5-strong"><?= h($pl['jina']) ?></span>
+                            <?php if ((int) $pl['ni_maarufu'] === 1): ?>
+                                <?= t5Badge('info', 'star', 'maarufu') ?>
                             <?php endif; ?>
-                        <?php else: ?>
-                            <span class="mono"><?= number_format((float)$pl['bei'], 0) ?>/=</span>
-                        <?php endif; ?>
-                    </td>
-                    <td>
-                        <div><?= h(PPP_MZUNGUKO_SW[$pl['mzunguko']] ?? $pl['mzunguko']) ?></div>
-                        <div class="dim mono">siku <?= (int)$pl['siku'] ?></div>
-                    </td>
-                    <td class="hide-sm mono dim">
-                        <?= $pl['kikomo_gb'] === null
-                            ? 'bila kikomo'
-                            : (rtrim(rtrim(number_format((float)$pl['kikomo_gb'], 2), '0'), '.') . ' GB') ?>
-                    </td>
-                    <td class="mono"><?= (int)$pl['wateja'] ?></td>
-                    <td><div class="vitendo">
-                        <form method="POST">
-                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                            <input type="hidden" name="kitendo" value="plan_toggle">
-                            <input type="hidden" name="plan_id" value="<?= (int)$pl['id'] ?>">
-                            <button class="btn btn-sm <?= (int)$pl['imewashwa'] === 1 ? 'btn-red' : '' ?>"
-                                    title="<?= (int)$pl['imewashwa'] === 1 ? 'Zima' : 'Washa' ?>">
-                                <i class="fas fa-<?= (int)$pl['imewashwa'] === 1 ? 'eye-slash' : 'eye' ?>"></i>
-                            </button>
-                        </form>
-                    </div></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
+                            <?php if (!$imewashwa): ?>
+                                <?= t5Badge('muted', 'eye-slash', 'imezimwa') ?>
+                            <?php endif; ?>
+                            <?php if ($pl['maelezo']): ?>
+                                <div class="t5-xs t5-dim"><?= h($pl['maelezo']) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td data-label="Kasi" class="t5-mono t5-sm t5-dim">
+                            <?= h($pl['rate_limit'] ?: $pl['profile_jina']) ?>
+                        </td>
+                        <td data-label="Bei" class="t5-num">
+                            <?php if ($ofa): ?>
+                                <span class="t5-mono t5-strong" style="color:var(--good-ink)">
+                                    <?= h(number_format((float) $pl['bei_ya_ofa'], 0)) ?>/=</span>
+                                <div class="t5-xs t5-mono t5-dim" style="text-decoration:line-through">
+                                    <?= h(number_format((float) $pl['bei'], 0)) ?>/=</div>
+                                <?php if ($pl['lebo_ya_ofa']): ?>
+                                    <div class="t5-xs" style="color:var(--warn-ink)">
+                                        <?= h($pl['lebo_ya_ofa']) ?></div>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                <span class="t5-mono"><?= h(number_format((float) $pl['bei'], 0)) ?>/=</span>
+                            <?php endif; ?>
+                        </td>
+                        <td data-label="Muda" class="t5-sm">
+                            <div><?= h(PPP_MZUNGUKO_SW[$pl['mzunguko']] ?? $pl['mzunguko']) ?></div>
+                            <div class="t5-xs t5-mono t5-dim">siku <?= (int) $pl['siku'] ?></div>
+                        </td>
+                        <td data-label="Kikomo" class="t5-mono t5-sm t5-dim">
+                            <?= $pl['kikomo_gb'] === null
+                                ? 'bila kikomo'
+                                : h(rtrim(rtrim(number_format((float) $pl['kikomo_gb'], 2), '0'), '.') . ' GB') ?>
+                        </td>
+                        <td data-label="Wateja" class="t5-num t5-mono"><?= (int) $pl['wateja'] ?></td>
+                        <td data-label="">
+                            <form method="POST" data-t5-lock style="display:inline">
+                                <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                <input type="hidden" name="kitendo" value="plan_toggle">
+                                <input type="hidden" name="plan_id" value="<?= (int) $pl['id'] ?>">
+                                <button class="t5-btn t5-btn-sm <?= $imewashwa ? 't5-btn-danger' : '' ?>"
+                                        type="submit"
+                                        title="<?= $imewashwa ? 'Zima' : 'Washa' ?>"
+                                        aria-label="<?= $imewashwa ? 'Zima plan' : 'Washa plan' ?>">
+                                    <span class="t5-btn-label">
+                                        <i class="fa-solid fa-<?= $imewashwa ? 'eye-slash' : 'eye' ?>"></i>
+                                    </span>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
         <?php endif; ?>
     </div>
 
-    <?php if ($profiles): ?>
-    <form method="POST" class="add card<?= ($toast_ni === 'kosa' && $kitendo === 'plan') ? ' open' : '' ?>"
-          id="f-plan">
-        <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-        <input type="hidden" name="kitendo" value="plan">
-        <h1 style="font-size:1.05rem;margin-bottom:16px;"><i class="fas fa-plus"></i>Plan mpya</h1>
-        <div class="grid2">
-            <div><label>Jina *</label><input name="jina" required placeholder="10 Mbps - Mwezi"></div>
-            <div>
-                <label>Profile *</label>
-                <select name="profile_id" required>
-                    <?php foreach ($profiles as $p): ?>
-                        <option value="<?= (int)$p['id'] ?>">
-                            <?= h($p['jina']) ?><?= $p['rate_limit'] ? ' — ' . h($p['rate_limit']) : '' ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="hint">Kasi ambayo router itatekeleza</div>
-            </div>
-            <div><label>Bei *</label><input name="bei" type="number" step="0.01" min="1" required placeholder="30000"></div>
-            <div>
-                <label>Bei ya ofa</label>
-                <input name="bei_ya_ofa" type="number" step="0.01" min="0" placeholder="hiari">
-                <div class="hint">Lazima iwe chini ya bei ya kawaida</div>
-            </div>
-            <div><label>Lebo ya ofa</label><input name="lebo_ya_ofa" placeholder="Punguzo la Desemba"></div>
-            <div>
-                <label>Mzunguko *</label>
-                <select name="mzunguko" id="mz" required>
-                    <?php foreach (PPP_MZUNGUKO_SW as $k => $v): ?>
-                        <option value="<?= h($k) ?>"<?= $k === 'monthly' ? ' selected' : '' ?>>
-                            <?= h($v) ?><?= $k === 'custom' ? '' : ' (siku ' . pppSikuZaMzunguko($k) . ')' ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div id="siku-box" style="display:none;">
-                <label>Siku *</label>
-                <input name="siku" type="number" min="1" max="3650" value="30">
-                <div class="hint">"Maalum" pekee ndiyo huru</div>
-            </div>
-            <div>
-                <label>Kikomo cha data (GB)</label>
-                <input name="kikomo_gb" type="number" step="0.01" min="0" placeholder="bila kikomo">
-            </div>
-            <div><label>Kasi ya download (maandishi)</label><input name="kasi_download" placeholder="10 Mbps"></div>
-            <div><label>Kasi ya upload (maandishi)</label><input name="kasi_upload" placeholder="10 Mbps"></div>
-            <div style="grid-column:1/-1;">
-                <label>Maelezo</label>
-                <textarea name="maelezo" rows="2" placeholder="Kinachoonekana kwa mteja"></textarea>
-            </div>
-            <div style="display:flex;align-items:center;gap:9px;">
-                <input type="checkbox" name="ni_maarufu" id="maarufu" style="width:auto;">
-                <label for="maarufu" style="margin:0;cursor:pointer;">Weka alama "maarufu"</label>
-            </div>
-        </div>
-        <div style="display:flex;gap:9px;margin-top:18px;justify-content:flex-end;">
-            <button type="button" class="btn" data-funga="f-plan">Acha</button>
-            <button type="submit" class="btn btn-main"><i class="fas fa-check"></i> Hifadhi</button>
-        </div>
-    </form>
-    <?php endif; ?>
+<?php endif; ?>
 
-    <?php endif; ?>
+<?php
+// ══ MODALS ════════════════════════════════════════════════════════════
+ob_start();
+if ($router_id > 0):
+?>
+
+<!-- Profile mpya -->
+<div class="t5-modal" id="m-profile" hidden role="dialog" aria-modal="true" aria-labelledby="m-profile-t">
+  <div class="t5-modal-box" style="max-width:680px">
+    <form method="POST" data-t5-lock>
+      <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+      <input type="hidden" name="kitendo" value="profile">
+      <div class="t5-modal-head">
+        <div>
+          <h3 id="m-profile-t"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Profile mpya</h3>
+          <div class="t5-xs t5-dim" style="margin-top:4px">
+            Jina linaingia routerni kama lilivyo &mdash; liwe rahisi:
+            <span class="t5-mono">10M</span>, <span class="t5-mono">20M</span>.
+          </div>
+        </div>
+        <button class="t5-btn t5-btn-ghost t5-btn-sm" type="button" data-t5-modal-close aria-label="Funga">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="t5-modal-body">
+        <div class="t5-grid t5-grid-2">
+          <div class="t5-field">
+            <label class="t5-label" for="p-jina">Jina <span class="t5-req">*</span></label>
+            <input class="t5-input t5-mono" id="p-jina" name="jina" required placeholder="10M" autofocus>
+            <div class="t5-hint">Herufi, namba, . _ - pekee</div>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="p-rate">Rate-limit</label>
+            <input class="t5-input t5-mono" id="p-rate" name="rate_limit" placeholder="10M/10M">
+            <div class="t5-hint">upload/download</div>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="p-pool">Address pool</label>
+            <input class="t5-input t5-mono" id="p-pool" name="address_pool" placeholder="jina la pool">
+            <div class="t5-hint">Pool ipo tayari routerni</div>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="p-local">Local address</label>
+            <input class="t5-input t5-mono" id="p-local" name="local_address" placeholder="10.10.0.1">
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="p-remote">Remote address</label>
+            <input class="t5-input t5-mono" id="p-remote" name="remote_address" placeholder="pool au IP">
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="p-dns">DNS</label>
+            <input class="t5-input t5-mono" id="p-dns" name="dns_server" placeholder="8.8.8.8,1.1.1.1">
+          </div>
+          <div class="t5-field t5-mb-0">
+            <label class="t5-label" for="p-bei">Bei ya mwezi (kumbukumbu)</label>
+            <input class="t5-input" id="p-bei" name="bei_ya_mwezi" type="number" step="0.01" min="0" value="0">
+            <div class="t5-hint">Bei halisi inatoka kwa plan</div>
+          </div>
+        </div>
+      </div>
+      <div class="t5-modal-foot">
+        <button class="t5-btn" type="button" data-t5-modal-close>Acha</button>
+        <button class="t5-btn t5-btn-primary" type="submit">
+          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> Hifadhi</span>
+        </button>
+      </div>
+    </form>
+  </div>
 </div>
+
+<?php if ($profiles): ?>
+<!-- Plan mpya -->
+<div class="t5-modal" id="m-plan" hidden role="dialog" aria-modal="true" aria-labelledby="m-plan-t">
+  <div class="t5-modal-box" style="max-width:720px">
+    <form method="POST" data-t5-lock>
+      <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+      <input type="hidden" name="kitendo" value="plan">
+      <div class="t5-modal-head">
+        <h3 id="m-plan-t"><i class="fa-solid fa-tags" aria-hidden="true"></i> Plan mpya</h3>
+        <button class="t5-btn t5-btn-ghost t5-btn-sm" type="button" data-t5-modal-close aria-label="Funga">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="t5-modal-body">
+        <div class="t5-grid t5-grid-2">
+          <div class="t5-field">
+            <label class="t5-label" for="pl-jina">Jina <span class="t5-req">*</span></label>
+            <input class="t5-input" id="pl-jina" name="jina" required placeholder="10 Mbps - Mwezi" autofocus>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-prof">Profile <span class="t5-req">*</span></label>
+            <select class="t5-select" id="pl-prof" name="profile_id" required>
+              <?php foreach ($profiles as $p): ?>
+                <option value="<?= (int) $p['id'] ?>">
+                  <?= h($p['jina']) ?><?= $p['rate_limit'] ? ' — ' . h($p['rate_limit']) : '' ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <div class="t5-hint">Kasi ambayo router itatekeleza</div>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-bei">Bei <span class="t5-req">*</span></label>
+            <input class="t5-input" id="pl-bei" name="bei" type="number" step="0.01" min="1" required placeholder="30000">
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-ofa">Bei ya ofa</label>
+            <input class="t5-input" id="pl-ofa" name="bei_ya_ofa" type="number" step="0.01" min="0" placeholder="hiari">
+            <div class="t5-hint">Lazima iwe chini ya bei ya kawaida</div>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-lebo">Lebo ya ofa</label>
+            <input class="t5-input" id="pl-lebo" name="lebo_ya_ofa" placeholder="Punguzo la Desemba">
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="mz">Mzunguko <span class="t5-req">*</span></label>
+            <select class="t5-select" id="mz" name="mzunguko" required>
+              <?php foreach (PPP_MZUNGUKO_SW as $k => $v): ?>
+                <option value="<?= h($k) ?>"<?= $k === 'monthly' ? ' selected' : '' ?>>
+                  <?= h($v) ?><?= $k === 'custom' ? '' : ' (siku ' . (int) pppSikuZaMzunguko($k) . ')' ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="t5-field" id="siku-box" hidden>
+            <label class="t5-label" for="pl-siku">Siku <span class="t5-req">*</span></label>
+            <input class="t5-input" id="pl-siku" name="siku" type="number" min="1" max="3650" value="30">
+            <div class="t5-hint">"Maalum" pekee ndiyo huru</div>
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-gb">Kikomo cha data (GB)</label>
+            <input class="t5-input" id="pl-gb" name="kikomo_gb" type="number" step="0.01" min="0" placeholder="bila kikomo">
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-dl">Kasi ya download (maandishi)</label>
+            <input class="t5-input" id="pl-dl" name="kasi_download" placeholder="10 Mbps">
+          </div>
+          <div class="t5-field">
+            <label class="t5-label" for="pl-ul">Kasi ya upload (maandishi)</label>
+            <input class="t5-input" id="pl-ul" name="kasi_upload" placeholder="10 Mbps">
+          </div>
+          <div class="t5-field" style="grid-column:1/-1">
+            <label class="t5-label" for="pl-mae">Maelezo</label>
+            <textarea class="t5-textarea" id="pl-mae" name="maelezo" rows="2"
+                      placeholder="Kinachoonekana kwa mteja"></textarea>
+          </div>
+          <div class="t5-field t5-mb-0" style="grid-column:1/-1">
+            <label class="t5-row" style="cursor:pointer;gap:var(--s-2)">
+              <input type="checkbox" name="ni_maarufu" id="maarufu" style="width:auto;margin:0">
+              <span class="t5-sm">Weka alama "maarufu"</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="t5-modal-foot">
+        <button class="t5-btn" type="button" data-t5-modal-close>Acha</button>
+        <button class="t5-btn t5-btn-primary" type="submit">
+          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> Hifadhi</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
 
 <script>
 (function () {
-    document.querySelectorAll('[data-fungua]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var f = document.getElementById(b.dataset.fungua);
-            if (!f) return;
-            f.classList.add('open');
-            f.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
-    });
-    document.querySelectorAll('[data-funga]').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var f = document.getElementById(b.dataset.funga);
-            if (f) f.classList.remove('open');
-        });
-    });
-    // Siku huru ni za "maalum" pekee - mzunguko mwingine umefungwa
+    // Siku huru ni za "maalum" pekee - mzunguko mwingine umefungwa.
     var mz = document.getElementById('mz'), box = document.getElementById('siku-box');
-    function sasisha() { if (box) box.style.display = (mz.value === 'custom') ? '' : 'none'; }
+    function sasisha() { if (box) box.hidden = (mz.value !== 'custom'); }
     if (mz) { mz.addEventListener('change', sasisha); sasisha(); }
+
+    // Fomu ilishindikana: fungua modal HUSIKA tena, ili mtumiaji
+    // asipoteze muktadha. Hapo awali ilikuwa class "open".
+    <?php if ($toast_ni === 'kosa' && in_array($kitendo ?? '', ['profile', 'plan'], true)): ?>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.T5) T5.openModal('m-<?= $kitendo === 'plan' ? 'plan' : 'profile' ?>');
+    });
+    <?php endif; ?>
 })();
 </script>
-</body>
-</html>
+
+<?php endif; ?>
+<?php
+t5Foot(ob_get_clean());
+?>

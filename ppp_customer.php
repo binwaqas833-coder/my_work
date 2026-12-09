@@ -32,7 +32,7 @@ require_once 'error_logger.php';
 require_once 'mikrotik_helper.php';
 require_once 'router_safety.php';
 require_once 'ppp_helper.php';
-require_once 'ppp_ui.php';
+require_once 'layout.php';
 
 $user_id  = (int) $_SESSION['user_id'];
 $toast    = null;
@@ -180,221 +180,291 @@ foreach ($historia as $hh) {
     if ($hh['hali'] === 'completed') { $jumla_kulipwa += (float)$hh['kiasi']; $idadi_malipo++; }
 }
 ?>
-<?php pppHead($mteja ? ('Mteja: ' . $mteja['username']) : 'Mteja hajapatikana'); ?>
-<body>
-<div class="wrap">
+<?php
+t5Head(
+    $mteja ? ('Mteja: ' . $mteja['username']) : 'Mteja hajapatikana',
+    'ppp_customers.php',
+    $is_admin ?? false,
+    $mteja ? [
+        'sub' => h($mteja['jina_kamili'] ?: 'bila jina kamili')
+               . ($mteja['simu'] ? ' &middot; ' . h($mteja['simu']) : '')
+               . ' &middot; ' . h($mteja['router_label'] ?: $mteja['mikrotik_ip']),
+        'vitendo' =>
+              '<a class="t5-btn t5-btn-primary" href="ppp_lipia.php?id=' . (int) $mteja_id . '">'
+            . '<i class="fa-solid fa-mobile-screen"></i> Lipia kwa simu</a>'
+            . '<a class="t5-btn" href="ppp_customers.php">'
+            . '<i class="fa-solid fa-arrow-left"></i> Wateja</a>',
+    ] : []
+);
+?>
 
 <?php if (!$mteja): ?>
-    <div class="card empty">
-        <i class="fas fa-user-slash"></i>
-        <strong>Mteja hajapatikana</strong>
-        Aidha hayupo, au si wako.
-        <div style="margin-top:14px;">
-            <a href="ppp_customers.php" class="btn btn-main">Rudi kwa wateja</a>
-        </div>
-    </div>
+    <?php t5Empty('user-slash', 'Mteja hajapatikana', 'Aidha hayupo, au si wako.',
+        '<a class="t5-btn t5-btn-primary" href="ppp_customers.php">Rudi kwa wateja</a>', true); ?>
+
 <?php else:
     $imeisha = pppAmeisha($mteja['paid_until']);
     $siku_b  = sikuZilizobaki($mteja['paid_until']);
-    [$cls, $ic, $lbl] = pppBejiYaHali($mteja['hali']);
 ?>
-    <div class="card head">
-        <div>
-            <h1><i class="fas fa-user"></i><span class="mono"><?= h($mteja['username']) ?></span></h1>
-            <div class="sub">
-                <?= h($mteja['jina_kamili'] ?: 'bila jina kamili') ?>
-                <?php if ($mteja['simu']): ?> · <?= h($mteja['simu']) ?><?php endif; ?>
-                · <?= h($mteja['router_label'] ?: $mteja['mikrotik_ip']) ?>
+    <?php t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' : 'warn')); ?>
+
+    <!-- ══ MUHTASARI ════════════════════════════════════════════════ -->
+    <div class="t5-grid t5-grid-4 t5-mb-5">
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span>
+                <?= $imeisha ? 'Siku zilizopita' : 'Siku zilizobaki' ?>
+            </div>
+            <div class="t5-stat-value" style="<?= $imeisha ? 'color:var(--danger-ink)'
+                : ($siku_b !== null && $siku_b <= 3 ? 'color:var(--warn-ink)' : '') ?>">
+                <?= $mteja['paid_until'] === null ? '&infin;' : (int) abs((int) $siku_b) ?>
+            </div>
+            <div class="t5-stat-meta"><?= t5BadgeHaliPpp($mteja['hali']) ?></div>
+        </div>
+
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
+                Mwisho wa malipo
+            </div>
+            <div class="t5-stat-value" style="font-size:var(--fs-xl)">
+                <?= $mteja['paid_until'] === null ? '&mdash;'
+                    : h(date('d/m/Y', strtotime($mteja['paid_until']))) ?>
             </div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-            <span class="pill <?= $cls ?>"><i class="fas fa-<?= $ic ?>"></i><?= h($lbl) ?></span>
-            <a href="ppp_lipia.php?id=<?= (int)$mteja_id ?>" class="btn btn-main">
-                <i class="fas fa-mobile-screen"></i> Lipia kwa simu
-            </a>
-            <a href="ppp_customers.php" class="btn"><i class="fas fa-arrow-left"></i> Wateja</a>
+
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-coins" aria-hidden="true"></i></span>
+                Jumla aliyolipa
+            </div>
+            <div class="t5-stat-value" style="font-size:var(--fs-xl)">
+                <?= h(number_format($jumla_kulipwa, 0)) ?>
+            </div>
+            <div class="t5-stat-meta">TSh</div>
+        </div>
+
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></span>
+                Malipo
+            </div>
+            <div class="t5-stat-value"><?= (int) $idadi_malipo ?></div>
         </div>
     </div>
 
-    <?php if ($toast): ?>
-        <div class="toast t-<?= h($toast_ni) ?>">
-            <i class="fas fa-<?= $toast_ni === 'ok' ? 'circle-check'
-                : ($toast_ni === 'kosa' ? 'circle-exclamation' : 'triangle-exclamation') ?>"></i>
-            <div><?= h($toast) ?></div>
+    <div class="t5-grid t5-grid-2 t5-mb-5">
+        <!-- ══ MAELEZO ══════════════════════════════════════════════ -->
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Maelezo</h3>
+            </div>
+            <div class="t5-table-scroll">
+                <table class="t5-table">
+                    <tbody>
+                    <?php
+                    $kasi = $mteja['rate_limit'] ?: $mteja['profile_jina'];
+                    $bei_sasa = pppBeiYaMteja(
+                        $mteja['bei_maalum'] === null ? null : (float) $mteja['bei_maalum'],
+                        $mteja['bei_ya_ofa'] === null ? null : (float) $mteja['bei_ya_ofa'],
+                        $mteja['plan_bei'] === null ? null : (float) $mteja['plan_bei']);
+                    $imesawazishwa = ((int) $mteja['imesawazishwa'] === 1);
+                    $safu = [
+                        'Profile (kasi)'  => $mteja['profile_jina'] . ' — ' . $kasi,
+                        'Plan'            => $mteja['plan_jina'] ?: 'hana plan',
+                        'Bei inayotumika' => $bei_sasa > 0
+                            ? number_format($bei_sasa, 0) . '/= '
+                              . ($mteja['bei_maalum'] !== null ? '(bei maalum)' : '')
+                            : '—',
+                        'Mzunguko'        => $mteja['mzunguko']
+                            ? (PPP_MZUNGUKO_SW[$mteja['mzunguko']] ?? $mteja['mzunguko']) : '—',
+                        'IP ya kudumu'    => $mteja['static_ip'] ?: 'pool: ' . ($mteja['address_pool'] ?: '—'),
+                        'MAC (caller-id)' => $mteja['mac_address'] ?: 'hana - kifaa chochote',
+                        'Mahali'          => $mteja['anwani'] ?: '—',
+                        'Barua pepe'      => $mteja['barua_pepe'] ?: '—',
+                        'Aliandikishwa'   => date('d/m/Y', strtotime($mteja['created_at'])),
+                    ];
+                    foreach ($safu as $k => $v): ?>
+                        <tr>
+                            <td class="t5-sm t5-dim t5-nowrap"><?= h($k) ?></td>
+                            <td class="t5-sm t5-strong"><?= h($v) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                        <tr>
+                            <td class="t5-sm t5-dim t5-nowrap">Ameandikwa routerni</td>
+                            <td>
+                                <?= $imesawazishwa
+                                    ? t5Badge('good', 'circle-check', 'Ndiyo')
+                                    : t5Badge('danger', 'triangle-exclamation', 'HAPANA') ?>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    <?php endif; ?>
 
-    <div class="card">
-        <div class="stats">
-            <div class="stat <?= $imeisha ? 'bad' : ($siku_b !== null && $siku_b <= 3 ? 'warn' : 'good') ?>">
-                <div class="n"><?= $mteja['paid_until'] === null ? '∞' : (int)$siku_b ?></div>
-                <div class="l"><?= $imeisha ? 'Siku zilizopita' : 'Siku zilizobaki' ?></div>
-            </div>
-            <div class="stat">
-                <div class="n" style="font-size:1.1rem;">
-                    <?= $mteja['paid_until'] === null ? '—'
-                        : h(date('d/m/Y', strtotime($mteja['paid_until']))) ?>
-                </div>
-                <div class="l">Mwisho wa malipo</div>
-            </div>
-            <div class="stat">
-                <div class="n" style="font-size:1.1rem;"><?= number_format($jumla_kulipwa, 0) ?></div>
-                <div class="l">Jumla aliyolipa</div>
-            </div>
-            <div class="stat"><div class="n"><?= $idadi_malipo ?></div><div class="l">Malipo</div></div>
-        </div>
-    </div>
-
-    <div class="card">
-        <h1 style="font-size:1.05rem;margin-bottom:14px;"><i class="fas fa-circle-info"></i>Maelezo</h1>
-        <div class="grid2">
-            <?php
-            $kasi = $mteja['rate_limit'] ?: $mteja['profile_jina'];
-            $bei_sasa = pppBeiYaMteja(
-                $mteja['bei_maalum'] === null ? null : (float)$mteja['bei_maalum'],
-                $mteja['bei_ya_ofa'] === null ? null : (float)$mteja['bei_ya_ofa'],
-                $mteja['plan_bei'] === null ? null : (float)$mteja['plan_bei']);
-            $safu = [
-                'Profile (kasi)'  => $mteja['profile_jina'] . ' — ' . $kasi,
-                'Plan'            => $mteja['plan_jina'] ?: 'hana plan',
-                'Bei inayotumika' => $bei_sasa > 0
-                    ? number_format($bei_sasa, 0) . '/= '
-                      . ($mteja['bei_maalum'] !== null ? '(bei maalum)' : '')
-                    : '—',
-                'Mzunguko'        => $mteja['mzunguko']
-                    ? (PPP_MZUNGUKO_SW[$mteja['mzunguko']] ?? $mteja['mzunguko']) : '—',
-                'IP ya kudumu'    => $mteja['static_ip'] ?: 'pool: ' . ($mteja['address_pool'] ?: '—'),
-                'MAC (caller-id)' => $mteja['mac_address'] ?: 'hana - anaweza kutumia kifaa chochote',
-                'Mahali'          => $mteja['anwani'] ?: '—',
-                'Barua pepe'      => $mteja['barua_pepe'] ?: '—',
-                'Ameandikwa routerni' => ((int)$mteja['imesawazishwa'] === 1) ? 'ndiyo' : 'HAPANA',
-                'Aliandikishwa'   => date('d/m/Y', strtotime($mteja['created_at'])),
-            ];
-            foreach ($safu as $k => $v): ?>
+        <!-- ══ MALIPO YA TASLIMU ════════════════════════════════════ -->
+        <div class="t5-card">
+            <div class="t5-card-head">
                 <div>
-                    <label><?= h($k) ?></label>
-                    <div style="font-size:.9rem;"><?= h($v) ?></div>
+                    <h3><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i> Rekodi malipo ya taslimu</h3>
+                    <div class="t5-xs t5-dim" style="margin-top:4px">
+                        Siku zinaongezwa <strong>juu ya</strong> mwisho uliopo, siyo kuanzia leo.
+                    </div>
                 </div>
-            <?php endforeach; ?>
+            </div>
+
+            <?php if (!$plans && $mteja['plan_id'] === null): ?>
+                <div class="t5-card-body">
+                    <div class="t5-empty" style="padding:var(--s-5) 0">
+                        <div class="t5-empty-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></div>
+                        <h3>Hakuna plan</h3>
+                        <p>Bei na siku zinatoka kwenye plan. Tengeneza moja kwanza.</p>
+                        <a class="t5-btn t5-btn-primary t5-btn-sm" href="ppp_profiles.php">Vifurushi</a>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="t5-card-body">
+                    <div class="t5-field t5-mb-0">
+                        <label class="t5-label" for="c-plan">Plan anayolipia</label>
+                        <select class="t5-select" id="c-plan" form="f-taslimu" name="plan_id">
+                            <?php if ($mteja['plan_id'] !== null): ?>
+                                <option value="0"><?= h($mteja['plan_jina']) ?> &mdash; plan yake ya sasa</option>
+                            <?php endif; ?>
+                            <?php foreach ($plans as $pl):
+                                if ((int) $pl['id'] === (int) $mteja['plan_id']) continue;
+                                $b = $pl['bei_ya_ofa'] ?? $pl['bei'];
+                                $sk = $pl['mzunguko'] === 'custom'
+                                    ? (int) $pl['siku'] : pppSikuZaMzunguko($pl['mzunguko']);
+                            ?>
+                                <option value="<?= (int) $pl['id'] ?>">
+                                    <?= h($pl['jina']) ?> &mdash; <?= h(number_format((float) $b, 0)) ?>/= &middot; siku <?= (int) $sk ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="t5-hint">Bei na siku zinatoka hapa &mdash; haziandikwi kwa mkono.</div>
+                    </div>
+                </div>
+                <div class="t5-card-foot">
+                    <div class="t5-row-between t5-wrap">
+                        <span class="t5-xs t5-dim" style="max-width:34ch">
+                            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                            Kwa fedha uliyoshika mkononi. Malipo ya M-Pesa/Airtel
+                            yanakamilika yenyewe yakithibitishwa na lango.
+                        </span>
+                        <button class="t5-btn t5-btn-primary" type="button"
+                                data-t5-modal-open="m-taslimu">
+                            <i class="fa-solid fa-check"></i> Rekodi malipo
+                        </button>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
-    <!-- ══ MALIPO MAPYA ══ -->
-    <div class="card">
-        <div class="head" style="margin-bottom:14px;">
-            <div>
-                <h1 style="font-size:1.05rem;"><i class="fas fa-money-bill-wave"></i>Rekodi malipo ya taslimu</h1>
-                <div class="sub">
-                    Siku zinaongezwa <strong>juu ya</strong> mwisho uliopo, siyo kuanzia leo.
-                </div>
-            </div>
+    <!-- ══ HISTORIA ═════════════════════════════════════════════════ -->
+    <div class="t5-card">
+        <div class="t5-card-head">
+            <h3><i class="fa-solid fa-receipt" aria-hidden="true"></i> Historia ya malipo</h3>
         </div>
 
-        <?php if (!$plans && $mteja['plan_id'] === null): ?>
-            <div class="empty" style="padding:22px;">
-                <i class="fas fa-tags"></i>
-                <strong>Hakuna plan</strong>
-                Bei na siku zinatoka kwenye plan. Tengeneza moja kwanza.
-                <div style="margin-top:12px;">
-                    <a href="ppp_profiles.php" class="btn btn-main btn-sm">Vifurushi</a>
-                </div>
-            </div>
-        <?php else: ?>
-        <form method="POST" onsubmit="return confirm('Rekodi malipo haya? Hii inaongeza siku mara moja na haiwezi kurudishwa nyuma hapa.');">
-            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-            <input type="hidden" name="kitendo" value="malipo_taslimu">
-            <input type="hidden" name="customer_id" value="<?= (int)$mteja_id ?>">
-            <div class="grid2">
-                <div>
-                    <label>Plan anayolipia</label>
-                    <select name="plan_id">
-                        <?php if ($mteja['plan_id'] !== null): ?>
-                            <option value="0">
-                                <?= h($mteja['plan_jina']) ?> — plan yake ya sasa
-                            </option>
-                        <?php endif; ?>
-                        <?php foreach ($plans as $pl):
-                            if ((int)$pl['id'] === (int)$mteja['plan_id']) continue;
-                            $b = $pl['bei_ya_ofa'] ?? $pl['bei'];
-                            $s = $pl['mzunguko'] === 'custom'
-                                ? (int)$pl['siku'] : pppSikuZaMzunguko($pl['mzunguko']);
-                        ?>
-                            <option value="<?= (int)$pl['id'] ?>">
-                                <?= h($pl['jina']) ?> — <?= number_format((float)$b, 0) ?>/= · siku <?= $s ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <div class="hint">Bei na siku zinatoka hapa - haziandikwi kwa mkono</div>
-                </div>
-                <div style="display:flex;align-items:flex-end;">
-                    <button type="submit" class="btn btn-main" style="width:100%;justify-content:center;">
-                        <i class="fas fa-check"></i> Rekodi malipo
-                    </button>
-                </div>
-            </div>
-            <div class="hint" style="margin-top:12px;">
-                <i class="fas fa-shield-halved"></i>
-                Hii ni kwa fedha uliyoshika mkononi. Malipo ya M-Pesa/Airtel
-                yanakamilika yenyewe yakithibitishwa na lango - hayarekodiwi hapa.
-            </div>
-        </form>
-        <?php endif; ?>
-    </div>
-
-    <!-- ══ HISTORIA ══ -->
-    <div class="card">
-        <h1 style="font-size:1.05rem;margin-bottom:14px;">
-            <i class="fas fa-receipt"></i>Historia ya malipo
-        </h1>
         <?php if (!$historia): ?>
-            <div class="empty" style="padding:22px;">
-                <i class="fas fa-receipt"></i>
-                <strong>Hakuna malipo bado</strong>
+            <div class="t5-card-body">
+                <div class="t5-empty" style="padding:var(--s-5) 0">
+                    <div class="t5-empty-icon"><i class="fa-solid fa-receipt" aria-hidden="true"></i></div>
+                    <h3>Hakuna malipo bado</h3>
+                    <p>Malipo ya kwanza yatakapoingia yataonekana hapa.</p>
+                </div>
             </div>
         <?php else: ?>
-        <div class="scroll">
-        <table>
-            <thead><tr>
-                <th>Tarehe</th><th>Kiasi</th><th>Siku</th>
-                <th class="hide-sm">Njia</th><th>Hali</th><th class="hide-sm">Mwisho ulifikia</th>
-            </tr></thead>
-            <tbody>
-            <?php foreach ($historia as $hh):
-                $hali_cls = [
-                    'completed' => 'p-active', 'pending' => 'p-sync',
-                    'failed'    => 'p-exp',    'expired' => 'p-dis',
-                ][$hh['hali']] ?? 'p-dis';
-                $hali_sw = [
-                    'completed' => 'imekamilika', 'pending' => 'inasubiri',
-                    'failed'    => 'hakulipa',    'expired' => 'imepitwa',
-                ][$hh['hali']] ?? $hh['hali'];
-                $ni_cash = str_starts_with((string)$hh['order_reference'], 'CASH-');
-            ?>
-                <tr>
-                    <td class="mono dim"><?= h(date('d/m/Y H:i', strtotime($hh['created_at']))) ?></td>
-                    <td class="mono"><?= number_format((float)$hh['kiasi'], 0) ?>/=</td>
-                    <td class="mono dim"><?= (int)$hh['siku'] ?></td>
-                    <td class="hide-sm dim">
-                        <?= $ni_cash ? 'taslimu' : h($hh['njia']) ?>
-                        <?php if (!empty($hh['payment_reference'])): ?>
-                            <div class="mono muted" style="font-size:.68rem;">
-                                <?= h($hh['payment_reference']) ?></div>
-                        <?php endif; ?>
-                    </td>
-                    <td><span class="pill <?= $hali_cls ?>"><?= h($hali_sw) ?></span></td>
-                    <td class="hide-sm mono dim">
-                        <?= $hh['paid_until_baada']
-                            ? h(date('d/m/Y', strtotime($hh['paid_until_baada']))) : '—' ?>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
+        <div class="t5-table-scroll">
+            <table class="t5-table t5-table-stack">
+                <thead>
+                    <tr>
+                        <th>Tarehe</th><th class="t5-num">Kiasi</th><th class="t5-num">Siku</th>
+                        <th>Njia</th><th>Hali</th><th>Mwisho ulifikia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($historia as $hh):
+                    $hb = [
+                        'completed' => ['good',   'circle-check', 'imekamilika'],
+                        'pending'   => ['warn',   'clock',        'inasubiri'],
+                        'failed'    => ['danger', 'circle-xmark', 'hakulipa'],
+                        'expired'   => ['muted',  'minus',        'imepitwa'],
+                    ][$hh['hali']] ?? ['muted', 'question', $hh['hali']];
+                    $ni_cash = str_starts_with((string) $hh['order_reference'], 'CASH-');
+                ?>
+                    <tr>
+                        <td data-label="Tarehe" class="t5-mono t5-sm t5-dim">
+                            <?= h(date('d/m/Y H:i', strtotime($hh['created_at']))) ?>
+                        </td>
+                        <td data-label="Kiasi" class="t5-num t5-mono">
+                            <?= h(number_format((float) $hh['kiasi'], 0)) ?>/=
+                        </td>
+                        <td data-label="Siku" class="t5-num t5-mono t5-dim"><?= (int) $hh['siku'] ?></td>
+                        <td data-label="Njia" class="t5-sm t5-dim">
+                            <?= $ni_cash ? 'taslimu' : h($hh['njia']) ?>
+                            <?php if (!empty($hh['payment_reference'])): ?>
+                                <div class="t5-mono t5-xs"><?= h($hh['payment_reference']) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td data-label="Hali"><?= t5Badge($hb[0], $hb[1], $hb[2]) ?></td>
+                        <td data-label="Mwisho ulifikia" class="t5-mono t5-sm t5-dim">
+                            <?= $hh['paid_until_baada']
+                                ? h(date('d/m/Y', strtotime($hh['paid_until_baada']))) : '&mdash;' ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
         <?php endif; ?>
     </div>
 
 <?php endif; ?>
-</div>
-</body>
-</html>
+
+<?php
+// ══ MODAL: uthibitisho wa malipo ya taslimu ═══════════════════════════
+// Modal, siyo confirm(). JS ikishindikana, confirm() HUTUMA bila
+// kuuliza (fail-open); modal HAIFUNGUKI (fail-closed). Kitendo hiki
+// kinaongeza SIKU na hakiwezi kurudishwa nyuma - fail-closed ndiyo
+// sahihi.
+$extra = '';
+if ($mteja && ($plans || $mteja['plan_id'] !== null)) {
+    ob_start(); ?>
+    <div class="t5-modal" id="m-taslimu" hidden role="dialog" aria-modal="true"
+         aria-labelledby="m-taslimu-t">
+      <div class="t5-modal-box" style="max-width:420px">
+        <div class="t5-modal-body">
+          <div class="t5-row" style="align-items:flex-start;gap:var(--s-4)">
+            <div class="t5-confirm-icon" style="background:var(--warn-soft);color:var(--warn)">
+              <i class="fa-solid fa-money-bill-wave"></i>
+            </div>
+            <div>
+              <h3 id="m-taslimu-t" class="t5-mb-3">Rekodi malipo haya?</h3>
+              <p class="t5-sm t5-mb-0">
+                Hii inaongeza siku <strong>mara moja</strong> na haiwezi
+                kurudishwa nyuma hapa.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="t5-modal-foot">
+          <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+          <form method="POST" id="f-taslimu" data-t5-lock style="display:inline">
+            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+            <input type="hidden" name="kitendo" value="malipo_taslimu">
+            <input type="hidden" name="customer_id" value="<?= (int) $mteja_id ?>">
+            <button class="t5-btn t5-btn-primary" type="submit">
+              <span class="t5-btn-label">Rekodi</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <?php
+    $extra = ob_get_clean();
+}
+t5Foot($extra);
+?>

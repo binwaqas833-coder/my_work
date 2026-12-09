@@ -733,3 +733,36 @@ function pppHistoriaYaMalipo($conn, int $user_id, int $customer_id, int $kikomo 
     $st->close();
     return $out;
 }
+
+// ══════════════════════════════════════════════════════════════════
+//  MSAMIATI WA MZUNGUKO NA SIKU
+// ══════════════════════════════════════════════════════════════════
+//
+// Hizi zilikuwa ndani ya ppp_ui.php, ambayo ilikuwa faili ya UI.
+// Zimehamia hapa kwa sababu SI za UI: PPP_MZUNGUKO_SW ni msamiati wa
+// kikoa (daily/weekly -> Kiswahili), na sikuZilizobaki() ni hesabu ya
+// tarehe. Kurasa zinazozihitaji tayari zinapakia faili hii.
+//
+// (ppp_ui.php imeondolewa baada ya kurasa zote nne kuhamia
+// layout.php. Kuacha hizi pale kungemaanisha kupakia faili ya UI kwa
+// ajili ya hesabu mbili.)
+
+// define(), siyo const: const haiwezi kuwa ndani ya if kwenye PHP.
+if (!defined('PPP_MZUNGUKO_SW')) {
+    define('PPP_MZUNGUKO_SW', [
+        'daily' => 'kila siku', 'weekly' => 'kila wiki', 'monthly' => 'kila mwezi',
+        'quarterly' => 'robo mwaka', 'biannual' => 'nusu mwaka', 'annual' => 'mwaka',
+        'custom' => 'maalum',
+    ]);
+}
+
+/** Siku zilizobaki, au null kama hana mwisho wa malipo. */
+if (!function_exists('sikuZilizobaki')) {
+    function sikuZilizobaki(?string $paid_until): ?int
+    {
+        if ($paid_until === null || $paid_until === '') return null;
+        $ts = strtotime($paid_until);
+        if ($ts === false) return null;
+        return (int) floor(($ts - time()) / 86400);
+    }
+}

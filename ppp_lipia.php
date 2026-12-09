@@ -25,7 +25,7 @@ require_once 'mikrotik_helper.php';
 require_once 'router_safety.php';
 require_once 'ppp_helper.php';
 require_once 'ppp_payment_helper.php';
-require_once 'ppp_ui.php';
+require_once 'layout.php';
 
 $user_id = (int) $_SESSION['user_id'];
 
@@ -90,64 +90,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $mteja) {
     }
 }
 ?>
-<?php pppHead($mteja ? ('Lipia: ' . $mteja['username']) : 'Mteja hajapatikana'); ?>
-<body>
-<div class="wrap">
+<?php
+t5Head(
+    $mteja ? ('Lipia: ' . $mteja['username']) : 'Mteja hajapatikana',
+    'ppp_customers.php',
+    $is_admin ?? false,
+    $mteja ? [
+        'sub' => '<span class="t5-mono">' . h($mteja['username']) . '</span>'
+               . ($mteja['jina_kamili'] ? ' &middot; ' . h($mteja['jina_kamili']) : ''),
+        'vitendo' => '<a class="t5-btn" href="ppp_customer.php?id=' . (int) $mteja_id . '">'
+                   . '<i class="fa-solid fa-arrow-left"></i> Mteja</a>',
+    ] : []
+);
+?>
 
 <?php if (!$mteja): ?>
-    <div class="card empty">
-        <i class="fas fa-user-slash"></i>
-        <strong>Mteja hajapatikana</strong>
-        Aidha hayupo, au si wako.
-        <div style="margin-top:14px;">
-            <a href="ppp_customers.php" class="btn btn-main">Rudi kwa wateja</a>
-        </div>
-    </div>
+    <?php t5Empty('user-slash', 'Mteja hajapatikana',
+        'Aidha hayupo, au si wako.',
+        '<a class="t5-btn t5-btn-primary" href="ppp_customers.php">Rudi kwa wateja</a>',
+        true); ?>
 
 <?php elseif ($ombi !== null): ?>
-    <!-- ══ INASUBIRI MALIPO ══ -->
-    <div class="card head">
-        <div>
-            <h1><i class="fas fa-mobile-screen"></i>Inasubiri malipo</h1>
-            <div class="sub">
-                <span class="mono"><?= h($mteja['username']) ?></span> ·
-                TSh <?= number_format((float) $ombi['kiasi'], 0) ?> ·
-                siku <?= (int) $ombi['siku'] ?>
-            </div>
-        </div>
-        <a href="ppp_customer.php?id=<?= (int) $mteja_id ?>" class="btn">
-            <i class="fas fa-arrow-left"></i> Mteja
-        </a>
-    </div>
-
+    <!-- ══ INASUBIRI MALIPO ══════════════════════════════════════════ -->
     <?php if ($ni_nakala): ?>
-        <div class="toast t-tahadhari">
-            <i class="fas fa-triangle-exclamation"></i>
-            <div><?= h($ujumbe ?? 'Ombi lipo tayari.') ?></div>
-        </div>
+        <?php t5Alert($ujumbe ?? 'Ombi lipo tayari.', 'warn'); ?>
     <?php elseif ($ujumbe): ?>
-        <div class="toast t-tahadhari">
-            <i class="fas fa-circle-info"></i><div><?= h($ujumbe) ?></div>
-        </div>
+        <?php t5Alert($ujumbe, 'info'); ?>
     <?php endif; ?>
 
-    <div class="card" style="text-align:center;padding:34px 24px;" id="kadi">
-        <div id="spinner" style="width:46px;height:46px;border:4px solid rgba(255,255,255,.18);
-             border-top-color:var(--accent);border-radius:50%;margin:0 auto 18px;
-             animation:zungusha .9s linear infinite;"></div>
-        <h1 id="kichwa" style="font-size:1.15rem;margin-bottom:10px;">Ingiza PIN kwenye simu</h1>
-        <p id="maelezo" style="color:var(--text-dim);font-size:.9rem;line-height:1.6;">
-            Tumetuma ombi la malipo kwenye simu
-            <strong class="mono"><?= h($ombi['simu']) ?></strong>.
-            Mteja aingize PIN pale itakapoomba.
-        </p>
-        <p style="color:var(--text-muted);font-size:.78rem;margin-top:16px;">
-            Usifunge ukurasa huu. Rejea:
-            <span class="mono"><?= h($ombi['order_reference']) ?></span>
-        </p>
+    <div class="t5-card" style="max-width:520px;margin:0 auto">
+        <div class="t5-card-body" style="text-align:center;padding:var(--s-7) var(--s-5)">
+            <div id="spinner" style="width:44px;height:44px;margin:0 auto var(--s-4);
+                 border:3px solid var(--ink-200);border-top-color:var(--blue-600);
+                 border-radius:50%;animation:t5-spin .9s linear infinite"></div>
+
+            <h2 id="kichwa" style="margin-bottom:var(--s-3)">Ingiza PIN kwenye simu</h2>
+
+            <p id="maelezo" class="t5-sm t5-dim" style="margin:0 auto;max-width:36ch">
+                Tumetuma ombi la malipo kwenye simu
+                <strong class="t5-mono"><?= h($ombi['simu']) ?></strong>.
+                Mteja aingize PIN pale itakapoomba.
+            </p>
+
+            <div class="t5-xs t5-dim" style="margin-top:var(--s-5)">
+                Usifunge ukurasa huu.<br>
+                Rejea: <span class="t5-mono"><?= h($ombi['order_reference']) ?></span>
+            </div>
+        </div>
+        <div class="t5-card-foot t5-xs t5-dim" style="text-align:center">
+            TSh <?= h(number_format((float) $ombi['kiasi'], 0)) ?>
+            &middot; siku <?= (int) $ombi['siku'] ?>
+        </div>
     </div>
 
-    <style>@keyframes zungusha{to{transform:rotate(360deg);}}</style>
     <script>
     // MUDA WA KUSUBIRI: dakika 6 (120 x sekunde 3).
     //
@@ -167,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $mteja) {
     function imeisha(ni_ok, kichwa_txt, maelezo_txt) {
         spinner.style.display = 'none';
         kichwa.textContent = kichwa_txt;
-        kichwa.style.color = ni_ok ? 'var(--accent)' : 'var(--red)';
+        kichwa.style.color = ni_ok ? 'var(--good-ink)' : 'var(--danger-ink)';
         maelezo.innerHTML = maelezo_txt;
     }
 
@@ -210,80 +205,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $mteja) {
     </script>
 
 <?php else: ?>
-    <!-- ══ FOMU ══ -->
-    <div class="card head">
-        <div>
-            <h1><i class="fas fa-mobile-screen"></i>Lipia kwa simu</h1>
-            <div class="sub">
-                <span class="mono"><?= h($mteja['username']) ?></span>
-                <?php if ($mteja['jina_kamili']): ?> · <?= h($mteja['jina_kamili']) ?><?php endif; ?>
-            </div>
-        </div>
-        <a href="ppp_customer.php?id=<?= (int) $mteja_id ?>" class="btn">
-            <i class="fas fa-arrow-left"></i> Mteja
-        </a>
-    </div>
-
-    <?php if ($kosa): ?>
-        <div class="toast t-kosa">
-            <i class="fas fa-circle-exclamation"></i><div><?= h($kosa) ?></div>
-        </div>
-    <?php endif; ?>
+    <!-- ══ FOMU ══════════════════════════════════════════════════════ -->
+    <?php t5Alert($kosa, 'danger'); ?>
 
     <?php if (!$plans && $mteja['plan_id'] === null): ?>
-        <div class="card empty">
-            <i class="fas fa-tags"></i>
-            <strong>Hakuna plan</strong>
-            Bei na siku zinatoka kwenye plan - haziandikwi kwa mkono.
-            <div style="margin-top:14px;">
-                <a href="ppp_profiles.php" class="btn btn-main">Tengeneza plan</a>
-            </div>
-        </div>
+        <?php t5Empty('tags', 'Hakuna plan',
+            'Bei na siku zinatoka kwenye plan - haziandikwi kwa mkono.',
+            '<a class="t5-btn t5-btn-primary" href="ppp_profiles.php">Tengeneza plan</a>'); ?>
     <?php else: ?>
-    <form method="POST" class="card">
+
+    <form method="POST" data-t5-lock>
         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
         <input type="hidden" name="customer_id" value="<?= (int) $mteja_id ?>">
-        <div class="grid2">
-            <div>
-                <label>Plan anayolipia</label>
-                <select name="plan_id">
-                    <?php if ($mteja['plan_id'] !== null): ?>
-                        <option value="0"><?= h($mteja['plan_jina']) ?> — plan yake ya sasa</option>
-                    <?php endif; ?>
-                    <?php foreach ($plans as $pl):
-                        if ((int) $pl['id'] === (int) $mteja['plan_id']) continue;
-                        $b = $pl['bei_ya_ofa'] ?? $pl['bei'];
-                        $sk = $pl['mzunguko'] === 'custom'
-                            ? (int) $pl['siku'] : pppSikuZaMzunguko($pl['mzunguko']);
-                    ?>
-                        <option value="<?= (int) $pl['id'] ?>">
-                            <?= h($pl['jina']) ?> — <?= number_format((float) $b, 0) ?>/= · siku <?= $sk ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="hint">Bei na siku zinatoka hapa</div>
+
+        <div class="t5-card" style="max-width:640px">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Lipia kwa simu</h3>
             </div>
-            <div>
-                <label>Namba ya kulipia</label>
-                <input name="simu" value="<?= h($mteja['simu'] ?? '') ?>" placeholder="0712345678">
-                <div class="hint">Vodacom, Tigo/Yas, Airtel au Halotel</div>
+
+            <div class="t5-card-body">
+                <div class="t5-grid t5-grid-2">
+                    <div class="t5-field t5-mb-0">
+                        <label class="t5-label" for="l-plan">Plan anayolipia</label>
+                        <select class="t5-select" id="l-plan" name="plan_id">
+                            <?php if ($mteja['plan_id'] !== null): ?>
+                                <option value="0"><?= h($mteja['plan_jina']) ?> &mdash; plan yake ya sasa</option>
+                            <?php endif; ?>
+                            <?php foreach ($plans as $pl):
+                                if ((int) $pl['id'] === (int) $mteja['plan_id']) continue;
+                                $b  = $pl['bei_ya_ofa'] ?? $pl['bei'];
+                                $sk = $pl['mzunguko'] === 'custom'
+                                    ? (int) $pl['siku'] : pppSikuZaMzunguko($pl['mzunguko']);
+                            ?>
+                                <option value="<?= (int) $pl['id'] ?>">
+                                    <?= h($pl['jina']) ?> &mdash; <?= h(number_format((float) $b, 0)) ?>/= &middot; siku <?= (int) $sk ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="t5-hint">Bei na siku zinatoka hapa &mdash; haziandikwi kwa mkono.</div>
+                    </div>
+
+                    <div class="t5-field t5-mb-0">
+                        <label class="t5-label" for="l-simu">Namba ya kulipia</label>
+                        <input class="t5-input" id="l-simu" name="simu"
+                               value="<?= h($mteja['simu'] ?? '') ?>" placeholder="0712345678">
+                        <div class="t5-hint">Vodacom, Tigo/Yas, Airtel au Halotel</div>
+                    </div>
+                </div>
             </div>
-        </div>
-        <div style="display:flex;gap:9px;margin-top:18px;justify-content:flex-end;">
-            <a href="ppp_customer.php?id=<?= (int) $mteja_id ?>" class="btn">Acha</a>
-            <button type="submit" class="btn btn-main">
-                <i class="fas fa-paper-plane"></i> Tuma ombi la malipo
-            </button>
-        </div>
-        <div class="hint" style="margin-top:14px;">
-            <i class="fas fa-shield-halved"></i>
-            Ombi linakwenda kwenye simu ya mteja. Siku zinaongezwa
-            <strong>pale lango linapothibitisha malipo</strong> - siyo hapa.
+
+            <div class="t5-card-foot">
+                <div class="t5-row-between t5-wrap">
+                    <span class="t5-xs t5-dim" style="max-width:38ch">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                        Siku zinaongezwa <strong>pale lango linapothibitisha malipo</strong>
+                        &mdash; siyo hapa.
+                    </span>
+                    <span class="t5-row">
+                        <a class="t5-btn" href="ppp_customer.php?id=<?= (int) $mteja_id ?>">Acha</a>
+                        <button class="t5-btn t5-btn-primary" type="submit">
+                            <span class="t5-btn-label">
+                                <i class="fa-solid fa-paper-plane"></i> Tuma ombi
+                            </span>
+                        </button>
+                    </span>
+                </div>
+            </div>
         </div>
     </form>
     <?php endif; ?>
 <?php endif; ?>
 
-</div>
-</body>
-</html>
+<?php t5Foot(); ?>
