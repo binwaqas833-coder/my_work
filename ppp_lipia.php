@@ -220,7 +220,7 @@ t5Head(
 
         <div class="t5-card" style="max-width:640px">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Lipia kwa simu</h3>
+                <h3><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> <?= te('ppp_lipia_simu') ?></h3>
             </div>
 
             <div class="t5-card-body">
@@ -262,7 +262,7 @@ t5Head(
                         &mdash; siyo hapa.
                     </span>
                     <span class="t5-row">
-                        <a class="t5-btn" href="ppp_customer.php?id=<?= (int) $mteja_id ?>">Acha</a>
+                        <a class="t5-btn" href="ppp_customer.php?id=<?= (int) $mteja_id ?>"><?= te('acha') ?></a>
                         <button class="t5-btn t5-btn-primary" type="submit">
                             <span class="t5-btn-label">
                                 <i class="fa-solid fa-paper-plane"></i> Tuma ombi

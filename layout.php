@@ -35,6 +35,8 @@
  * -------------------------------------------------------------
  */
 
+require_once __DIR__ . '/lang.php';
+
 if (!function_exists('h')) {
     function h($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 }
@@ -50,32 +52,32 @@ if (!function_exists('h')) {
 function t5Menu(): array
 {
     return [
-        'Muhtasari' => [
-            ['user_dashboard.php', 'gauge-high', 'Dashibodi', false],
+        'nav_muhtasari' => [
+            ['user_dashboard.php', 'gauge-high', 'nav_dashibodi', false],
         ],
-        'Mtandao' => [
-            ['my_mikrotiks.php',  'server',           'Routers',          false],
-            ['ppp_customers.php', 'users-rectangle',  'Wateja wa PPPoE',  false],
-            ['ppp_profiles.php',  'sliders',          'PPP profiles',     false],
+        'nav_mtandao' => [
+            ['my_mikrotiks.php',  'server',           'nav_routers',      false],
+            ['ppp_customers.php', 'users-rectangle',  'nav_ppp_wateja',   false],
+            ['ppp_profiles.php',  'sliders',          'nav_ppp_profiles', false],
         ],
-        'Hotspot' => [
-            ['generate_vouchers.php', 'ticket', 'Tengeneza vocha', false],
-            ['setup_tariffs.php',     'tags',   'Vifurushi',       false],
+        'nav_hotspot' => [
+            ['generate_vouchers.php', 'ticket', 'nav_tengeneza_vocha', false],
+            ['setup_tariffs.php',     'tags',   'nav_vifurushi',       false],
         ],
-        'Biashara' => [
-            ['malipo_status.php', 'credit-card',         'Malipo',  false],
-            ['cash_out.php',      'money-bill-transfer', 'Cash-out', false],
-            ['subscribe.php',     'id-card',             'Usajili',  false],
+        'nav_biashara' => [
+            ['malipo_status.php', 'credit-card',         'nav_malipo',  false],
+            ['cash_out.php',      'money-bill-transfer', 'nav_cashout', false],
+            ['subscribe.php',     'id-card',             'nav_usajili', false],
         ],
-        'Mawasiliano' => [
-            ['sms_campaigns.php', 'bullhorn', 'Kampeni za SMS', true],
-            ['sms_wallet.php',    'wallet',   'Matumizi ya SMS', false],
+        'nav_mawasiliano' => [
+            ['sms_campaigns.php', 'bullhorn', 'nav_sms_kampeni',  true],
+            ['sms_wallet.php',    'wallet',   'nav_sms_matumizi', false],
         ],
-        'Admin' => [
-            ['admin.php',             'user-shield',      'Resellers',    true],
-            ['admin_error_logs.php',  'clipboard-list',   'Kumbukumbu',   true],
-            ['admin_recoveries.php',  'rotate-left',      'Madai',        true],
-            ['admin_payout_holds.php','hand',             'Zilizozuiwa',  true],
+        'nav_admin' => [
+            ['admin.php',              'user-shield',    'nav_resellers',    true],
+            ['admin_error_logs.php',   'clipboard-list', 'nav_kumbukumbu',   true],
+            ['admin_recoveries.php',   'rotate-left',    'nav_madai',        true],
+            ['admin_payout_holds.php', 'hand',           'nav_zilizozuiwa',  true],
         ],
     ];
 }
@@ -97,7 +99,7 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
     $css_za_ziada = $opts['css'] ?? [];
 ?>
 <!DOCTYPE html>
-<html lang="sw">
+<html lang="<?= h(lang()) ?>">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,7 +124,7 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
             <span class="t5-brand-mark">5G</span> Tech5G
         </div>
 
-        <nav class="t5-nav" aria-label="Menyu kuu">
+        <nav class="t5-nav" aria-label="<?= te('menyu_kuu') ?>">
             <?php foreach (t5Menu() as $kundi => $vitu):
                 // Kundi lenye vitu vya admin pekee linafichwa kabisa
                 // kwa reseller - siyo kuonyesha kichwa cha kundi tupu.
@@ -132,7 +134,7 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
                 if (!$vinavyoonekana) continue;
             ?>
             <div class="t5-nav-group">
-                <div class="t5-nav-label"><?= h($kundi) ?></div>
+                <div class="t5-nav-label"><?= te($kundi) ?></div>
                 <?php foreach ($vinavyoonekana as $v):
                     [$url, $ikoni, $lebo] = $v;
                     $ni_hapa = ($url === $hapa);
@@ -140,7 +142,7 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
                 <a class="t5-nav-item" href="<?= h($url) ?>"
                    <?= $ni_hapa ? 'aria-current="page"' : '' ?>>
                     <i class="fa-solid fa-<?= h($ikoni) ?>" aria-hidden="true"></i>
-                    <?= h($lebo) ?>
+                    <?= te($lebo) ?>
                 </a>
                 <?php endforeach; ?>
             </div>
@@ -149,7 +151,7 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
 
         <div class="t5-nav-foot">
             <a class="t5-nav-item" href="logout.php">
-                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Toka
+                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> <?= te('toka') ?>
             </a>
         </div>
     </aside>
@@ -157,7 +159,7 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
 
     <div class="t5-main">
         <header class="t5-topbar">
-            <button class="t5-burger" data-t5-burger aria-expanded="false" aria-label="Fungua menyu">
+            <button class="t5-burger" data-t5-burger aria-expanded="false" aria-label="<?= te('fungua_menyu') ?>">
                 <i class="fa-solid fa-bars" aria-hidden="true"></i>
             </button>
             <h1><?= h($kichwa) ?></h1>
@@ -173,11 +175,18 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
                 </button>
                 <div class="t5-dd-menu" id="t5-dd-acct" data-t5-dd-menu hidden role="menu">
                     <a class="t5-dd-item" href="user_dashboard.php" role="menuitem">
-                        <i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Dashibodi
+                        <i class="fa-solid fa-gauge-high" aria-hidden="true"></i> <?= te('nav_dashibodi') ?>
                     </a>
                     <div class="t5-dd-sep"></div>
+                    <?php foreach (LUGHA_ZINAZOKUBALIWA as $__l): if ($__l === lang()) continue; ?>
+                    <a class="t5-dd-item" href="<?= h(langUrl($__l)) ?>" role="menuitem">
+                        <i class="fa-solid fa-language" aria-hidden="true"></i>
+                        <?= $__l === 'en' ? 'English' : 'Kiswahili' ?>
+                    </a>
+                    <?php endforeach; ?>
+                    <div class="t5-dd-sep"></div>
                     <a class="t5-dd-item t5-dd-item-danger" href="logout.php" role="menuitem">
-                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Toka
+                        <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> <?= te('toka') ?>
                     </a>
                 </div>
             </div>
@@ -210,7 +219,7 @@ function t5Foot(string $extra = '', bool $footer = true): void
 ?>
         <?php if ($footer): ?>
         <footer class="t5-xs t5-dim" style="text-align:center;padding:var(--s-5) var(--s-4) var(--s-3)">
-            &copy; <?= date('Y') ?> Tech5G Wi-Fi Billing System &middot; Haki zote zimehifadhiwa
+            &copy; <?= date('Y') ?> Tech5G Wi-Fi Billing System &middot; <?= te('haki_zote') ?>
         </footer>
         <?php endif; ?>
         </main>

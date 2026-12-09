@@ -231,20 +231,20 @@ function formatWA($phone) {
 // (var(--accent), var(--text-dim)) kwenye palette mpya.
 
 $tabs = [
-    'dashboard'    => ['chart-pie',     'Dashibodi'],
-    'vocha'        => ['ticket',        'Vocha Mfumo'],
-    'voucher-used' => ['circle-check',  'Vocha Zilizotumika'],
-    'mipangilio'   => ['sliders',       'Mipangilio'],
+    'dashboard'    => ['chart-pie',    'nav_dashibodi'],
+    'vocha'        => ['ticket',       'vocha_mfumo'],
+    'voucher-used' => ['circle-check', 'vocha_zilizotumika'],
+    'mipangilio'   => ['sliders',      'mip_kichwa'],
 ];
 
 $vitendo = '';
 foreach ($tabs as $tid => $t) {
     $vitendo .= '<button class="t5-btn t5-btn-sm' . ($tid === 'dashboard' ? ' t5-btn-primary' : '')
               . '" data-tab="' . $tid . '" onclick="onyeshaSection(\'' . $tid . '\')">'
-              . '<i class="fa-solid fa-' . $t[0] . '"></i> <span class="hide-sm">' . h($t[1]) . '</span></button>';
+              . '<i class="fa-solid fa-' . $t[0] . '"></i> <span class="hide-sm">' . te($t[1]) . '</span></button>';
 }
 
-t5Head('Dashibodi', 'user_dashboard.php', $is_admin, [
+t5Head(t('nav_dashibodi'), 'user_dashboard.php', $is_admin, [
     'sub' => 'Router: <strong>' . h($router_label ?: $mikrotik_ip ?: ('#' . $router_id)) . '</strong>',
     'vitendo' => $vitendo,
     // Sehemu tatu bado zina markup ya zamani - CSS yao imefungwa
@@ -264,36 +264,28 @@ if (($subscription_info['status'] ?? '') === 'grace') {
     <div class="t5-grid t5-grid-4 t5-mb-5">
         <div class="t5-stat">
             <div class="t5-stat-top">
-                <span class="t5-stat-icon"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i></span>
-                Mapato ya leo
-            </div>
+                <span class="t5-stat-icon"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i></span> <?= te('dash_mapato_leo') ?></div>
             <div class="t5-stat-value"><?= h(number_format($d1['total'] ?? 0)) ?></div>
             <div class="t5-stat-meta">TSh</div>
         </div>
 
         <div class="t5-stat">
             <div class="t5-stat-top">
-                <span class="t5-stat-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
-                Wiki hii
-            </div>
+                <span class="t5-stat-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span> <?= te('dash_wiki_hii') ?></div>
             <div class="t5-stat-value"><?= h(number_format($d2['total'] ?? 0)) ?></div>
             <div class="t5-stat-meta">TSh</div>
         </div>
 
         <div class="t5-stat">
             <div class="t5-stat-top">
-                <span class="t5-stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
-                Mwezi huu
-            </div>
+                <span class="t5-stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span> <?= te('dash_mwezi_huu') ?></div>
             <div class="t5-stat-value"><?= h(number_format($d3['total'] ?? 0)) ?></div>
             <div class="t5-stat-meta">TSh</div>
         </div>
 
         <div class="t5-stat">
             <div class="t5-stat-top">
-                <span class="t5-stat-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
-                Wateja mtandaoni
-            </div>
+                <span class="t5-stat-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span> <?= te('dash_wateja_online') ?></div>
             <div class="t5-stat-value"><?= (int) $count ?></div>
             <div class="t5-stat-meta">
                 <span class="t5-dot t5-dot-good"></span> sasa hivi
@@ -306,15 +298,15 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <!-- ── Mwenendo wa wiki ── -->
         <div class="t5-card">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Mwenendo wa wiki</h3>
-                <span class="t5-xs t5-dim">mapato kwa siku, TSh</span>
+                <h3><i class="fa-solid fa-chart-line" aria-hidden="true"></i> <?= te('dash_mwenendo') ?></h3>
+                <span class="t5-xs t5-dim"><?= te('dash_mapato_kwa_siku') ?></span>
             </div>
             <div class="t5-card-body">
                 <?php $jumla_wiki = array_sum($grafu_data ?? []); ?>
                 <?php if ($jumla_wiki <= 0): ?>
                     <div class="t5-empty" style="padding:var(--s-5) 0">
                         <div class="t5-empty-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
-                        <h3>Hakuna mapato wiki hii</h3>
+                        <h3><?= te('dash_hakuna_mapato') ?></h3>
                         <p>Chati itaonekana vocha ya kwanza ikilipiwa.</p>
                     </div>
                 <?php else: ?>
@@ -330,17 +322,16 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <!-- ── Vifurushi ── -->
         <div class="t5-card">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> Bei za vifurushi</h3>
+                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> <?= te('dash_bei_vifurushi') ?></h3>
                 <a class="t5-btn t5-btn-sm" href="setup_tariffs.php">
-                    <i class="fa-solid fa-pen"></i> Hariri
-                </a>
+                    <i class="fa-solid fa-pen"></i> <?= te('hariri') ?></a>
             </div>
             <?php $tariffs_result->data_seek(0); ?>
             <?php if ($tariffs_result->num_rows === 0): ?>
                 <div class="t5-card-body">
                     <div class="t5-empty" style="padding:var(--s-5) 0">
                         <div class="t5-empty-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></div>
-                        <h3>Hakuna kifurushi</h3>
+                        <h3><?= te('dash_hakuna_kifurushi') ?></h3>
                         <p>Weka bei ili wateja waweze kununua.</p>
                         <a class="t5-btn t5-btn-primary t5-btn-sm" href="setup_tariffs.php">Weka vifurushi</a>
                     </div>
@@ -349,7 +340,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <div class="t5-table-scroll">
                 <table class="t5-table">
                     <thead>
-                        <tr><th>Kifurushi</th><th class="t5-num">Bei</th><th class="t5-num">Siku</th></tr>
+                        <tr><th><?= te('kifurushi') ?></th><th class="t5-num"><?= te('bei') ?></th><th class="t5-num"><?= te('siku') ?></th></tr>
                     </thead>
                     <tbody>
                     <?php while ($row = $tariffs_result->fetch_assoc()): ?>
@@ -369,14 +360,14 @@ if (($subscription_info['status'] ?? '') === 'grace') {
     <!-- ── Watumiaji active sasa ── -->
     <div class="t5-card t5-mb-5">
         <div class="t5-card-head">
-            <h3><i class="fa-solid fa-users-line" aria-hidden="true"></i> Watumiaji mtandaoni</h3>
+            <h3><i class="fa-solid fa-users-line" aria-hidden="true"></i> <?= te('dash_watumiaji') ?></h3>
             <span class="t5-xs t5-dim"><?= (int) $count ?> sasa hivi</span>
         </div>
         <?php if (!$active_users_list): ?>
             <div class="t5-card-body">
                 <div class="t5-empty" style="padding:var(--s-5) 0">
                     <div class="t5-empty-icon"><i class="fa-solid fa-users-line" aria-hidden="true"></i></div>
-                    <h3>Hakuna mtu mtandaoni</h3>
+                    <h3><?= te('dash_hakuna_mtu') ?></h3>
                     <p>Watumiaji wanaoingia sasa wataonekana hapa.</p>
                 </div>
             </div>
@@ -384,7 +375,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <div class="t5-table-scroll">
             <table class="t5-table t5-table-stack">
                 <thead>
-                    <tr><th>Jina/Simu</th><th>IP</th><th>Uptime</th><th>Data</th><th></th></tr>
+                    <tr><th><?= te('jina_simu') ?></th><th>IP</th><th>Uptime</th><th>Data</th><th></th></tr>
                 </thead>
                 <tbody>
                 <?php foreach ($active_users_list as $u): ?>
@@ -414,8 +405,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
     <div class="t5-grid t5-grid-2">
         <div class="t5-card">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-bell" style="color:var(--warn)" aria-hidden="true"></i>
-                    Wanaomaliza (saa 24)</h3>
+                <h3><i class="fa-solid fa-bell" style="color:var(--warn)" aria-hidden="true"></i> <?= te('dash_wanaomaliza') ?></h3>
             </div>
             <?php if (!$warning_query || mysqli_num_rows($warning_query) === 0): ?>
                 <div class="t5-card-body">
@@ -428,7 +418,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <?php else: ?>
             <div class="t5-table-scroll">
                 <table class="t5-table t5-table-stack">
-                    <thead><tr><th>Simu</th><th>Kifurushi</th><th>Inaisha</th><th></th></tr></thead>
+                    <thead><tr><th><?= te('simu') ?></th><th><?= te('kifurushi') ?></th><th><?= te('inaisha') ?></th><th></th></tr></thead>
                     <tbody>
                     <?php while ($w = mysqli_fetch_assoc($warning_query)): ?>
                         <tr>
@@ -460,8 +450,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 
         <div class="t5-card">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-clock" style="color:var(--danger)" aria-hidden="true"></i>
-                    Walioisha muda</h3>
+                <h3><i class="fa-solid fa-clock" style="color:var(--danger)" aria-hidden="true"></i> <?= te('dash_walioisha') ?></h3>
             </div>
             <?php if (!$expired_query || mysqli_num_rows($expired_query) === 0): ?>
                 <div class="t5-card-body">
@@ -474,7 +463,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <?php else: ?>
             <div class="t5-table-scroll">
                 <table class="t5-table t5-table-stack">
-                    <thead><tr><th>Simu</th><th>Iliisha</th><th>Kifurushi</th><th></th></tr></thead>
+                    <thead><tr><th><?= te('simu') ?></th><th><?= te('iliisha') ?></th><th><?= te('kifurushi') ?></th><th></th></tr></thead>
                     <tbody>
                     <?php while ($e = mysqli_fetch_assoc($expired_query)): ?>
                         <tr>
@@ -521,31 +510,23 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <div class="t5-grid t5-grid-4 t5-mb-5">
             <div class="t5-stat">
                 <div class="t5-stat-top">
-                    <span class="t5-stat-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span>
-                    Vocha zote
-                </div>
+                    <span class="t5-stat-icon"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span> <?= te('vocha_zote') ?></div>
                 <div class="t5-stat-value"><?= h(number_format($vm_stats['total'])) ?></div>
             </div>
             <div class="t5-stat">
                 <div class="t5-stat-top">
-                    <span class="t5-stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span>
-                    Hazijatumika
-                </div>
+                    <span class="t5-stat-icon"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></span> <?= te('hali_haijatumika') ?></div>
                 <div class="t5-stat-value"><?= h(number_format($vm_stats['unused'])) ?></div>
                 <div class="t5-stat-meta">zinasubiri mteja</div>
             </div>
             <div class="t5-stat">
                 <div class="t5-stat-top">
-                    <span class="t5-stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
-                    Zimetumika
-                </div>
+                    <span class="t5-stat-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span> <?= te('hali_imetumika') ?></div>
                 <div class="t5-stat-value"><?= h(number_format($vm_stats['used'])) ?></div>
             </div>
             <div class="t5-stat">
                 <div class="t5-stat-top">
-                    <span class="t5-stat-icon"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i></span>
-                    Zipo routerni
-                </div>
+                    <span class="t5-stat-icon"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i></span> <?= te('vocha_zipo_routerni') ?></div>
                 <div class="t5-stat-value"><?= h(number_format($vm_stats['synced'])) ?></div>
                 <?php if ((int) $vm_stats['total'] > (int) $vm_stats['synced']): ?>
                     <div class="t5-stat-meta" style="color:var(--warn-ink)">
@@ -557,18 +538,15 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 
         <div class="t5-card">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Vocha mfumo</h3>
+                <h3><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> <?= te('vocha_mfumo') ?></h3>
                 <div class="t5-row t5-wrap">
                     <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="vmFunguaGenModal()">
-                        <i class="fa-solid fa-plus"></i> Tengeneza vocha
-                    </button>
+                        <i class="fa-solid fa-plus"></i> <?= te('vocha_tengeneza') ?></button>
                     <button class="t5-btn t5-btn-sm" onclick="vmPrintSelected()">
-                        <i class="fa-solid fa-print"></i> Chapisha zilizochaguliwa
-                    </button>
+                        <i class="fa-solid fa-print"></i> <?= te('vocha_chapisha') ?></button>
                     <button class="t5-btn t5-btn-danger t5-btn-sm" id="vm-futa-btn" hidden
                             onclick="vmFutaZilizochaguliwa()">
-                        <i class="fa-solid fa-trash-can"></i> Futa zilizochaguliwa
-                    </button>
+                        <i class="fa-solid fa-trash-can"></i> <?= te('vocha_futa_zilizo') ?></button>
                 </div>
             </div>
 
@@ -616,9 +594,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                                 <input type="checkbox" id="vmSelectAll" onchange="vmSelectAllFn(this)"
                                        aria-label="Chagua zote" style="width:15px;height:15px;cursor:pointer">
                             </th>
-                            <th>Kodi</th><th>Kifurushi</th><th class="t5-num">Bei</th>
-                            <th class="t5-num">Siku</th><th>Simu</th><th>Hali</th>
-                            <th>Routerni</th><th>Tarehe</th><th></th>
+                            <th><?= te('vocha_kodi') ?></th><th><?= te('kifurushi') ?></th><th class="t5-num"><?= te('bei') ?></th>
+                            <th class="t5-num"><?= te('siku') ?></th><th><?= te('simu') ?></th><th><?= te('hali') ?></th>
+                            <th><?= te('vocha_zipo_routerni') ?></th><th><?= te('tarehe') ?></th><th></th>
                         </tr>
                     </thead>
                     <tbody id="vm-tbody">
@@ -675,8 +653,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                                     <?php if (!$row['phone']): ?>
                                     <button class="t5-btn t5-btn-sm"
                                             onclick="vmAssignPhone(<?= (int) $row['id'] ?>,'<?= h($row['voucher_code'] ?? '') ?>')">
-                                        <i class="fa-solid fa-user-plus"></i> Kabidhi
-                                    </button>
+                                        <i class="fa-solid fa-user-plus"></i> <?= te('vocha_kabidhi') ?></button>
                                     <?php endif; ?>
                                     <button class="t5-btn t5-btn-danger t5-btn-sm"
                                             onclick="vmFutaMoja(<?= (int) $row['id'] ?>)" aria-label="Futa vocha">
@@ -692,11 +669,10 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                                     <div class="t5-empty-icon">
                                         <i class="fa-solid fa-ticket-simple" aria-hidden="true"></i>
                                     </div>
-                                    <h3>Hakuna vocha bado</h3>
+                                    <h3><?= te('vocha_hakuna') ?></h3>
                                     <p>Bonyeza "Tengeneza vocha" kuanza.</p>
                                     <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="vmFunguaGenModal()">
-                                        <i class="fa-solid fa-plus"></i> Tengeneza vocha
-                                    </button>
+                                        <i class="fa-solid fa-plus"></i> <?= te('vocha_tengeneza') ?></button>
                                 </div>
                             </td>
                         </tr>
@@ -750,7 +726,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 
         <div class="t5-card">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-list-check" aria-hidden="true"></i> Vocha zilizotumika</h3>
+                <h3><i class="fa-solid fa-list-check" aria-hidden="true"></i> <?= te('vocha_zilizotumika') ?></h3>
                 <span class="t5-xs t5-dim">
                     Zinaonyeshwa: <strong id="vuVisible"><?= (int) $vu_total ?></strong>
                 </span>
@@ -794,9 +770,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                                 <input type="checkbox" id="vuSelectAll" onchange="vuSelectAll(this)"
                                        aria-label="Chagua zote" style="width:15px;height:15px;cursor:pointer">
                             </th>
-                            <th>Simu</th><th>Kifurushi</th><th>Kodi</th>
-                            <th class="t5-num">Bei</th><th>Muamala</th>
-                            <th>Ilianzishwa</th><th>Inaisha</th><th></th>
+                            <th><?= te('simu') ?></th><th><?= te('kifurushi') ?></th><th><?= te('vocha_kodi') ?></th>
+                            <th class="t5-num"><?= te('bei') ?></th><th><?= te('muamala') ?></th>
+                            <th><?= te('ilianzishwa') ?></th><th><?= te('inaisha') ?></th><th></th>
                         </tr>
                     </thead>
                     <tbody id="vu-tbody">
@@ -873,10 +849,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <!-- 1) VIFURUSHI -->
         <div class="t5-card t5-mb-5">
             <div class="t5-card-head">
-                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> Bei za vifurushi vyangu</h3>
+                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> <?= te('mip_bei_vifurushi') ?></h3>
                 <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="mpFunguaAddTariff()">
-                    <i class="fa-solid fa-plus"></i> Tengeneza kifurushi
-                </button>
+                    <i class="fa-solid fa-plus"></i> <?= te('mip_tengeneza_kif') ?></button>
             </div>
             <div class="t5-card-body">
                 <div class="t5-grid t5-grid-3" id="mp-tariff-grid">
@@ -911,8 +886,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                             <div class="t5-row" style="justify-content:flex-end">
                                 <button class="t5-btn t5-btn-sm"
                                         onclick='mpFunguaEditTariff(<?= json_encode($row) ?>)'>
-                                    <i class="fa-solid fa-pen"></i> Hariri
-                                </button>
+                                    <i class="fa-solid fa-pen"></i> <?= te('hariri') ?></button>
                                 <button class="t5-btn t5-btn-danger t5-btn-sm"
                                         onclick="mpFutaTariff(<?= (int) $row['id'] ?>,'<?= h($row['package_type']) ?>')"
                                         aria-label="Futa kifurushi">
@@ -934,23 +908,23 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <!-- 2) AKAUNTI -->
             <div class="t5-card">
                 <div class="t5-card-head">
-                    <h3><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Taarifa za akaunti</h3>
+                    <h3><i class="fa-solid fa-user-gear" aria-hidden="true"></i> <?= te('mip_taarifa_akaunti') ?></h3>
                 </div>
                 <form onsubmit="mpSaveAccount(event)">
                     <div class="t5-card-body">
                         <div class="t5-grid t5-grid-2">
                             <div class="t5-field">
-                                <label class="t5-label">Jina la mtumiaji</label>
+                                <label class="t5-label"><?= te('mip_jina_mtumiaji') ?></label>
                                 <input class="t5-input" type="text" disabled
                                        value="<?= h($account['username']) ?>">
                             </div>
                             <div class="t5-field">
-                                <label class="t5-label">Tarehe ya kujiunga</label>
+                                <label class="t5-label"><?= te('mip_tarehe_kujiunga') ?></label>
                                 <input class="t5-input" type="text" disabled
                                        value="<?= h(date('d M Y', strtotime($account['created_at']))) ?>">
                             </div>
                             <div class="t5-field">
-                                <label class="t5-label" for="acc_email">Barua pepe</label>
+                                <label class="t5-label" for="acc_email"><?= te('barua_pepe') ?></label>
                                 <input class="t5-input" type="email" id="acc_email"
                                        value="<?= h($account['email'] ?? '') ?>" placeholder="email@example.com">
                             </div>
@@ -971,12 +945,10 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                 <form onsubmit="mpChangePassword(event)">
                     <div class="t5-card-body" style="border-top:1px solid var(--ink-100)">
                         <h4 class="t5-mb-3">
-                            <i class="fa-solid fa-lock" style="color:var(--warn)" aria-hidden="true"></i>
-                            Badilisha nywila
-                        </h4>
+                            <i class="fa-solid fa-lock" style="color:var(--warn)" aria-hidden="true"></i> <?= te('mip_badilisha_nywila') ?></h4>
                         <div class="t5-grid t5-grid-2">
                             <div class="t5-field t5-mb-0">
-                                <label class="t5-label" for="new_password">Nywila mpya</label>
+                                <label class="t5-label" for="new_password"><?= te('mip_nywila_mpya') ?></label>
                                 <input class="t5-input" type="password" id="new_password"
                                        placeholder="••••••••" minlength="6" required>
                             </div>
@@ -989,8 +961,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                     </div>
                     <div class="t5-card-foot" style="text-align:right">
                         <button class="t5-btn t5-btn-sm" type="submit">
-                            <i class="fa-solid fa-key"></i> Badilisha nywila
-                        </button>
+                            <i class="fa-solid fa-key"></i> <?= te('mip_badilisha_nywila') ?></button>
                     </div>
                 </form>
             </div>
@@ -999,14 +970,14 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <div>
                 <div class="t5-card t5-mb-4">
                     <div class="t5-card-head">
-                        <h3><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> Hali ya MikroTik</h3>
+                        <h3><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> <?= te('mip_hali_mikrotik') ?></h3>
                     </div>
                     <div class="t5-card-body">
                         <?php if ($mikrotik_online): ?>
                             <div class="t5-alert t5-alert-good t5-mb-0">
                                 <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                                 <div>
-                                    <strong>Imeunganishwa</strong>
+                                    <strong><?= te('mip_imeunganishwa') ?></strong>
                                     IP: <span class="t5-mono"><?= h($mikrotik_info['mikrotik_ip']) ?></span>
                                 </div>
                             </div>
@@ -1014,7 +985,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                             <div class="t5-alert t5-alert-warn t5-mb-0">
                                 <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                                 <div>
-                                    <strong>Haifikiki sasa</strong>
+                                    <strong><?= te('mip_haifikiki') ?></strong>
                                     IP: <span class="t5-mono"><?= h($mikrotik_info['mikrotik_ip']) ?></span><br>
                                     Hakikisha router iko mtandaoni, au wasiliana na msimamizi.
                                 </div>
@@ -1023,7 +994,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                             <div class="t5-alert t5-alert-info t5-mb-0">
                                 <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                                 <div>
-                                    <strong>Bado hujaunganishwa</strong>
+                                    <strong><?= te('mip_hujaunganishwa') ?></strong>
                                     Wasiliana na msimamizi kuunganisha MikroTik yako.
                                 </div>
                             </div>
@@ -1037,12 +1008,12 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 
                 <div class="t5-card t5-mb-4">
                     <div class="t5-card-head">
-                        <h3><i class="fa-solid fa-envelope" aria-hidden="true"></i> Arifa ya router kuzima</h3>
+                        <h3><i class="fa-solid fa-envelope" aria-hidden="true"></i> <?= te('mip_arifa_router') ?></h3>
                     </div>
                     <form onsubmit="mpSaveAlertSettings(event)">
                         <div class="t5-card-body">
                             <div class="t5-field">
-                                <label class="t5-label" for="alert_email">Barua pepe ya arifa</label>
+                                <label class="t5-label" for="alert_email"><?= te('mip_barua_arifa') ?></label>
                                 <input class="t5-input" type="email" id="alert_email"
                                        value="<?= h($account['alert_email'] ?? '') ?>"
                                        placeholder="<?= h($account['email'] ?? 'email@example.com') ?>">
@@ -1061,20 +1032,19 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                         </div>
                         <div class="t5-card-foot" style="text-align:right">
                             <button class="t5-btn t5-btn-primary t5-btn-sm" type="submit">
-                                <i class="fa-solid fa-floppy-disk"></i> Hifadhi
-                            </button>
+                                <i class="fa-solid fa-floppy-disk"></i> <?= te('hifadhi') ?></button>
                         </div>
                     </form>
                 </div>
 
                 <div class="t5-card">
                     <div class="t5-card-head">
-                        <h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> IP whitelist ya API</h3>
+                        <h3><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> <?= te('mip_ip_whitelist') ?></h3>
                     </div>
                     <form onsubmit="mpSaveWhitelist(event)">
                         <div class="t5-card-body">
                             <div class="t5-field t5-mb-0">
-                                <label class="t5-label" for="allowed_ips">IP zinazoruhusiwa</label>
+                                <label class="t5-label" for="allowed_ips"><?= te('mip_ip_zinazoruhusiwa') ?></label>
                                 <input class="t5-input t5-mono" type="text" id="allowed_ips"
                                        value="<?= h($mikrotik_info['allowed_ips'] ?? '') ?>"
                                        placeholder="10.64.0.0/22">
@@ -1196,7 +1166,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                     <div style="overflow-x:auto;margin-top:12px;">
                     <table style="width:100%;border-collapse:collapse;font-size:12px;">
                         <tr style="color:var(--text-dim);text-align:left;">
-                            <th style="padding:6px 8px;">Risiti</th><th style="padding:6px 8px;">Tarehe</th>
+                            <th style="padding:6px 8px;">Risiti</th><th style="padding:6px 8px;"><?= te('tarehe') ?></th>
                             <th style="padding:6px 8px;">Njia</th><th style="padding:6px 8px;">Rejea</th>
                             <th style="padding:6px 8px;text-align:right;">Ulilipa</th>
                             <th style="padding:6px 8px;text-align:right;">Ada</th>
@@ -1365,8 +1335,8 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <div class="modal-label">Bei Mpya (Tsh)</div>
             <input type="number" id="edit_price" class="modal-input" required min="0" placeholder="Ingiza bei mpya">
             <div class="modal-footer">
-                <button type="button" class="btn-cancel" onclick="fungaModal('tariffModal')">Ghairi</button>
-                <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> Hifadhi</button>
+                <button type="button" class="btn-cancel" onclick="fungaModal('tariffModal')"><?= te('ghairi') ?></button>
+                <button type="submit" class="btn-save"><i class="fa-solid fa-floppy-disk"></i> <?= te('hifadhi') ?></button>
             </div>
         </form>
     </div>
@@ -1417,7 +1387,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn-cancel" onclick="fungaModal('vochaModal')">Ghairi</button>
+            <button class="btn-cancel" onclick="fungaModal('vochaModal')"><?= te('ghairi') ?></button>
             <button class="btn-save" id="vochaBureBtn" onclick="tengenezaVochaBure()"><i class="fa-solid fa-sparkles"></i> Tengeneza</button>
         </div>
     </div>
@@ -1458,7 +1428,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <button class="vm-tab-btn" id="tab-single" onclick="vmSwitchTab('single')" style="flex:1;padding:9px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;font-family:'DM Sans',sans-serif;transition:all 0.2s;"><i class="fa-solid fa-user"></i> Moja (na Simu)</button>
         </div>
         <div id="vm-tab-batch">
-            <div class="modal-label">Kifurushi</div>
+            <div class="modal-label"><?= te('kifurushi') ?></div>
             <select id="vm-pkg-batch" class="modal-select-field" onchange="vmUpdateBatchPreview()">
                 <?php
                 $t_stmt4 = $conn->prepare("SELECT * FROM tariffs WHERE user_id=? AND router_id=? ORDER BY price ASC");
@@ -1489,14 +1459,14 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-dim);"><input type="checkbox" id="vm-sync-mikrotik" checked style="accent-color:var(--accent);width:16px;height:16px;"> Panda kwenye MikroTik Hotspot moja kwa moja</label>
             </div>
             <div class="modal-footer">
-                <button class="btn-cancel" onclick="fungaModal('vmGenModal')">Ghairi</button>
+                <button class="btn-cancel" onclick="fungaModal('vmGenModal')"><?= te('ghairi') ?></button>
                 <button class="btn-save" id="vmGenBtn" onclick="vmGenerate('batch')"><i class="fa-solid fa-wand-magic-sparkles"></i> Tengeneza</button>
             </div>
         </div>
         <div id="vm-tab-single" style="display:none;">
             <div class="modal-label">Namba ya Simu ya Mteja</div>
             <input type="tel" id="vm-phone-single" class="modal-input" placeholder="0712 345 678">
-            <div class="modal-label">Kifurushi</div>
+            <div class="modal-label"><?= te('kifurushi') ?></div>
             <select id="vm-pkg-single" class="modal-select-field">
                 <?php
                 $t_res4->data_seek(0);
@@ -1516,7 +1486,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-dim);"><input type="checkbox" id="vm-sync-single" checked style="accent-color:var(--accent);width:16px;height:16px;"> Panda kwenye MikroTik Hotspot</label>
             </div>
             <div class="modal-footer">
-                <button class="btn-cancel" onclick="fungaModal('vmGenModal')">Ghairi</button>
+                <button class="btn-cancel" onclick="fungaModal('vmGenModal')"><?= te('ghairi') ?></button>
                 <button class="btn-save" id="vmSingleBtn" onclick="vmGenerate('single')"><i class="fa-solid fa-plus"></i> Tengeneza & Assign</button>
             </div>
         </div>
@@ -1542,8 +1512,8 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <option value="M-Pesa">M-Pesa</option><option value="Tigo Pesa">Tigo Pesa</option><option value="Airtel Money">Airtel Money</option><option value="Cash">Cash</option><option value="Bure">Bure (Free)</option>
         </select>
         <div class="modal-footer">
-            <button class="btn-cancel" onclick="fungaModal('vmAssignModal')">Ghairi</button>
-            <button class="btn-save" onclick="vmSaveAssign()"><i class="fa-solid fa-floppy-disk"></i> Hifadhi</button>
+            <button class="btn-cancel" onclick="fungaModal('vmAssignModal')"><?= te('ghairi') ?></button>
+            <button class="btn-save" onclick="vmSaveAssign()"><i class="fa-solid fa-floppy-disk"></i> <?= te('hifadhi') ?></button>
         </div>
     </div>
 </div>
@@ -1575,7 +1545,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <?php endif; ?>
         </select>
         <div class="modal-footer">
-            <button class="btn-cancel" onclick="fungaModal('renewModal')">Ghairi</button>
+            <button class="btn-cancel" onclick="fungaModal('renewModal')"><?= te('ghairi') ?></button>
             <button class="btn-save" id="renewBtn" onclick="tekelezaRenew()"><i class="fa-solid fa-rotate"></i> Fanya Renew</button>
         </div>
     </div>
@@ -1588,7 +1558,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <h4 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:8px;">Una uhakika?</h4>
         <p id="confirmMsg" style="color:var(--text-dim);font-size:13px;margin-bottom:22px;line-height:1.6;">Unataka kufuta?</p>
         <div style="display:flex;gap:10px;justify-content:center;">
-            <button class="btn-cancel" onclick="fungaModal('confirmModal')">Ghairi</button>
+            <button class="btn-cancel" onclick="fungaModal('confirmModal')"><?= te('ghairi') ?></button>
             <button class="btn-danger" id="confirmBtn" onclick="tekelezaFuta()"><i class="fa-solid fa-trash-can"></i> Ndiyo, Futa</button>
         </div>
     </div>
@@ -1612,8 +1582,8 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <div class="modal-label">Speed</div>
             <input type="text" id="mp_tariff_speed" class="modal-input" placeholder="Mfano: 6 Mbps" required>
             <div class="modal-footer">
-                <button type="button" class="btn-cancel" onclick="fungaModal('mpTariffModal')">Ghairi</button>
-                <button type="submit" class="btn-save" id="mpTariffSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Hifadhi</button>
+                <button type="button" class="btn-cancel" onclick="fungaModal('mpTariffModal')"><?= te('ghairi') ?></button>
+                <button type="submit" class="btn-save" id="mpTariffSaveBtn"><i class="fa-solid fa-floppy-disk"></i> <?= te('hifadhi') ?></button>
             </div>
         </form>
     </div>
@@ -1937,7 +1907,7 @@ function vuFilter(){
     const nr=document.getElementById('vu-no-results');
     const ee=document.getElementById('vu-empty-row');
     if(visible===0&&!ee){
-        if(!nr){const tr=document.createElement('tr');tr.id='vu-no-results';tr.innerHTML='<td colspan="9"><div class="t5-empty" style="padding:var(--s-5) 0"><div class="t5-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Hakuna matokeo</h3><p>Hakuna vocha inayolingana na utafutaji wako.</p></div></td>';document.getElementById('vu-tbody').appendChild(tr);}
+        if(!nr){const tr=document.createElement('tr');tr.id='vu-no-results';tr.innerHTML='<td colspan="9"><div class="t5-empty" style="padding:var(--s-5) 0"><div class="t5-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3><?= te('vocha_hakuna_matokeo') ?></h3><p>Hakuna vocha inayolingana na utafutaji wako.</p></div></td>';document.getElementById('vu-tbody').appendChild(tr);}
     } else if(nr) nr.remove();
 }
 function vuSelectAll(cb){
@@ -2065,7 +2035,7 @@ function vmFilter(){
     const ex=document.getElementById('vm-no-results');
     const ee=document.getElementById('vm-empty');
     if(visible===0&&!ee){
-        if(!ex){const tr=document.createElement('tr');tr.id='vm-no-results';tr.innerHTML='<td colspan="10"><div class="t5-empty" style="padding:var(--s-5) 0"><div class="t5-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Hakuna matokeo</h3><p>Hakuna vocha inayolingana na utafutaji wako.</p></div></td>';document.getElementById('vm-tbody').appendChild(tr);}
+        if(!ex){const tr=document.createElement('tr');tr.id='vm-no-results';tr.innerHTML='<td colspan="10"><div class="t5-empty" style="padding:var(--s-5) 0"><div class="t5-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div><h3><?= te('vocha_hakuna_matokeo') ?></h3><p>Hakuna vocha inayolingana na utafutaji wako.</p></div></td>';document.getElementById('vm-tbody').appendChild(tr);}
     } else if(ex) ex.remove();
 }
 function vmSelectAllFn(cb){

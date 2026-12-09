@@ -237,7 +237,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
 ?>
 
 <?php if ($router_id === 0): ?>
-    <?php t5Empty('router', 'Hakuna router', 'Ongeza router kwanza.',
+    <?php t5Empty('router', t('ppp_hakuna_router'), 'Ongeza router kwanza.',
         '<a class="t5-btn t5-btn-primary" href="my_mikrotiks.php">Ongeza router</a>'); ?>
 
 <?php else: ?>
@@ -246,7 +246,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
     <div class="t5-card t5-mb-5">
         <div class="t5-card-head">
             <div>
-                <h3><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Profile (kasi)</h3>
+                <h3><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> <?= te('ppp_profile_kasi') ?></h3>
                 <div class="t5-xs t5-dim" style="margin-top:4px">
                     Hiki ndicho router inachotekeleza. Hubadilisha kasi ya kila mteja aliyemo.
                 </div>
@@ -312,7 +312,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
     <div class="t5-card">
         <div class="t5-card-head">
             <div>
-                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> Plan (bei)</h3>
+                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> <?= te('ppp_plan_bei') ?></h3>
                 <div class="t5-xs t5-dim" style="margin-top:4px">
                     Hiki ni cha kibiashara pekee. Router haikijui &mdash;
                     kubadilisha bei hakubadilishi kasi.
@@ -479,9 +479,9 @@ if ($router_id > 0):
         </div>
       </div>
       <div class="t5-modal-foot">
-        <button class="t5-btn" type="button" data-t5-modal-close>Acha</button>
+        <button class="t5-btn" type="button" data-t5-modal-close><?= te('acha') ?></button>
         <button class="t5-btn t5-btn-primary" type="submit">
-          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> Hifadhi</span>
+          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> <?= te('hifadhi') ?></span>
         </button>
       </div>
     </form>
@@ -572,9 +572,9 @@ if ($router_id > 0):
         </div>
       </div>
       <div class="t5-modal-foot">
-        <button class="t5-btn" type="button" data-t5-modal-close>Acha</button>
+        <button class="t5-btn" type="button" data-t5-modal-close><?= te('acha') ?></button>
         <button class="t5-btn t5-btn-primary" type="submit">
-          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> Hifadhi</span>
+          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> <?= te('hifadhi') ?></span>
         </button>
       </div>
     </form>

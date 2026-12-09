@@ -40,7 +40,7 @@ $toast_ni = 'ok';
 // kilichofichwa pekee. Sera yenyewe imo kwenye
 // smsCampRuhusaKutuma(), siyo hapa.
 if (!smsCampRuhusaKutuma($is_admin)) {
-    t5Head('Kampeni za SMS', 'sms_campaigns.php', $is_admin, [
+    t5Head(t('sms_kampeni'), 'sms_campaigns.php', $is_admin, [
         'sub' => 'Zinahitaji ruhusa ya admin',
     ]);
     t5Empty(
@@ -162,7 +162,7 @@ $sababu_sw = [
 ];
 ?>
 <?php
-t5Head('Kampeni za SMS', 'sms_campaigns.php', $is_admin, [
+t5Head(t('sms_kampeni'), 'sms_campaigns.php', $is_admin, [
     'sub' => KLIQO_ENABLED
         ? 'Lango: Kliqo &middot; mtumaji <strong>' . h(KLIQO_SENDER) . '</strong>'
         : '<strong style="color:var(--danger-ink)">Lango la SMS halijasanidiwa</strong>',
@@ -176,7 +176,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
 ?>
 
 <?php if (!$kampeni): ?>
-    <?php t5Empty('bullhorn', 'Hakuna kampeni bado',
+    <?php t5Empty('bullhorn', t('sms_hakuna_kampeni'),
         'Kampeni inakuwezesha kutuma ujumbe mmoja kwa wateja wako wote. '
       . 'Utaona wapokeaji na bei kabla ya kutuma.',
         '<button class="t5-btn t5-btn-primary" data-t5-modal-open="m-mpya">'
@@ -211,7 +211,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
 
         <div class="t5-grid t5-grid-4 t5-mb-4">
             <div class="t5-stat">
-                <div class="t5-stat-top">Wapokeaji</div>
+                <div class="t5-stat-top"><?= te('wapokeaji') ?></div>
                 <div class="t5-stat-value"><?= $jumla_r ?></div>
             </div>
             <div class="t5-stat">
@@ -279,8 +279,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
             <?php if ($k['hali'] === 'ready' && $jumla_r > 0): ?>
                 <button class="t5-btn t5-btn-primary t5-btn-sm"
                         data-t5-modal-open="m-tuma-<?= (int) $k['id'] ?>">
-                    <i class="fa-solid fa-paper-plane"></i> Tuma sasa
-                </button>
+                    <i class="fa-solid fa-paper-plane"></i> <?= te('tuma_sasa') ?></button>
             <?php endif; ?>
 
             <?php if ($k['hali'] === 'running'): ?>
@@ -288,7 +287,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
                     <input type="hidden" name="kitendo" value="pause">
                     <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
                     <button class="t5-btn t5-btn-sm" type="submit">
-                        <span class="t5-btn-label"><i class="fa-solid fa-pause"></i> Simamisha</span>
+                        <span class="t5-btn-label"><i class="fa-solid fa-pause"></i> <?= te('simamisha') ?></span>
                     </button>
                 </form>
             <?php endif; ?>
@@ -298,7 +297,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
                     <input type="hidden" name="kitendo" value="resume">
                     <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
                     <button class="t5-btn t5-btn-primary t5-btn-sm" type="submit">
-                        <span class="t5-btn-label"><i class="fa-solid fa-play"></i> Endelea</span>
+                        <span class="t5-btn-label"><i class="fa-solid fa-play"></i> <?= te('endelea') ?></span>
                     </button>
                 </form>
             <?php endif; ?>
@@ -330,7 +329,7 @@ ob_start();
     <form method="post" data-t5-lock>
       <input type="hidden" name="kitendo" value="tengeneza">
       <div class="t5-modal-head">
-        <h3 id="m-mpya-t">Kampeni mpya</h3>
+        <h3 id="m-mpya-t"><?= te('sms_kampeni_mpya') ?></h3>
         <button class="t5-btn t5-btn-ghost t5-btn-sm" type="button" data-t5-modal-close aria-label="Funga">
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -344,7 +343,7 @@ ob_start();
         </div>
 
         <div class="t5-field">
-          <label class="t5-label" for="c-lengo">Nani apate? <span class="t5-req">*</span></label>
+          <label class="t5-label" for="c-lengo"><?= te('sms_nani_apate') ?><span class="t5-req">*</span></label>
           <select class="t5-select" id="c-lengo" name="lengo">
             <?php foreach (SMS_CAMP_MALENGO as $lk => $lv): ?>
               <option value="<?= h($lk) ?>"><?= h($lv) ?></option>
@@ -374,7 +373,7 @@ ob_start();
         </div>
       </div>
       <div class="t5-modal-foot">
-        <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+        <button class="t5-btn" type="button" data-t5-modal-close><?= te('ghairi') ?></button>
         <button class="t5-btn t5-btn-primary" type="submit">
           <span class="t5-btn-label"><i class="fa-solid fa-calculator"></i> Tengeneza na uone bei</span>
         </button>
@@ -409,13 +408,13 @@ ob_start();
         </div>
       </div>
       <div class="t5-modal-foot">
-        <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+        <button class="t5-btn" type="button" data-t5-modal-close><?= te('ghairi') ?></button>
         <form method="post" data-t5-lock style="display:inline">
           <input type="hidden" name="kitendo" value="tuma">
           <input type="hidden" name="confirm" value="1">
           <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">
           <button class="t5-btn t5-btn-primary" type="submit">
-            <span class="t5-btn-label">Tuma sasa</span>
+            <span class="t5-btn-label"><?= te('tuma_sasa') ?></span>
           </button>
         </form>
       </div>
@@ -439,7 +438,7 @@ ob_start();
         </div>
       </div>
       <div class="t5-modal-foot">
-        <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+        <button class="t5-btn" type="button" data-t5-modal-close><?= te('ghairi') ?></button>
         <form method="post" data-t5-lock style="display:inline">
           <input type="hidden" name="kitendo" value="cancel">
           <input type="hidden" name="id" value="<?= (int) $k['id'] ?>">

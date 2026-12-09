@@ -266,7 +266,7 @@ if ($router_id > 0) {
     }
 }
 
-t5Head('Wateja wa PPPoE', 'ppp_customers.php', $is_admin ?? false, [
+t5Head(t('ppp_wateja'), 'ppp_customers.php', $is_admin ?? false, [
     'sub' => $router_id > 0
         ? 'Router: <strong>' . h($router_jina) . '</strong>'
         : 'Hakuna router bado',
@@ -282,7 +282,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
 ?>
 
 <?php if ($router_id === 0): ?>
-    <?php t5Empty('router', 'Hakuna router',
+    <?php t5Empty('router', t('ppp_hakuna_router'),
         'PPPoE inahitaji router. Ongeza moja kwanza.',
         '<a class="t5-btn t5-btn-primary" href="my_mikrotiks.php">Ongeza router</a>'); ?>
 
@@ -351,7 +351,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
             <div class="t5-card-body">
                 <div class="t5-empty" style="padding:var(--s-5) 0">
                     <div class="t5-empty-icon"><i class="fa-solid fa-user-slash" aria-hidden="true"></i></div>
-                    <h3>Hakuna mteja bado</h3>
+                    <h3><?= te('ppp_hakuna_mteja') ?></h3>
                     <p><?= $profiles
                         ? 'Bonyeza "Mteja mpya" juu kuanza.'
                         : 'Tengeneza profile ya kasi kwanza.' ?></p>
@@ -363,7 +363,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
                 <thead>
                     <tr>
                         <th>Mteja</th><th>Kasi</th><th>Plan</th>
-                        <th>Mwisho wa malipo</th><th>Hali</th><th></th>
+                        <th><?= te('ppp_mwisho_malipo') ?></th><th>Hali</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -402,7 +402,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
 
                         <td data-label="Mwisho wa malipo">
                             <?php if ($w['paid_until'] === null): ?>
-                                <span class="t5-dim t5-sm">bila mwisho</span>
+                                <span class="t5-dim t5-sm"><?= te('ppp_bila_mwisho') ?></span>
                             <?php else: ?>
                                 <div class="t5-mono t5-sm"><?= h(date('d/m/Y', strtotime($w['paid_until']))) ?></div>
                                 <div class="t5-xs" style="color:<?= $imeisha ? 'var(--danger-ink)'
@@ -420,7 +420,7 @@ t5Alert($toast, $toast_ni === 'ok' ? 'good' : ($toast_ni === 'kosa' ? 'danger' :
                             <?= t5BadgeHaliPpp($w['hali']) ?>
                             <?php if ($si_sync): ?>
                                 <div style="margin-top:5px">
-                                    <?= t5Badge('warn', 'rotate', 'hamo routerni') ?>
+                                    <?= t5Badge('warn', 'rotate', t('ppp_hamo_routerni')) ?>
                                 </div>
                             <?php endif; ?>
                         </td>
@@ -478,7 +478,7 @@ ob_start();
       <input type="hidden" name="kitendo" value="ongeza">
 
       <div class="t5-modal-head">
-        <h3 id="m-mteja-t"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Mteja mpya</h3>
+        <h3 id="m-mteja-t"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> <?= te('ppp_mteja_mpya') ?></h3>
         <button class="t5-btn t5-btn-ghost t5-btn-sm" type="button" data-t5-modal-close aria-label="Funga">
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -501,7 +501,7 @@ ob_start();
           </div>
 
           <div class="t5-field">
-            <label class="t5-label" for="u-prof">Profile (kasi) <span class="t5-req">*</span></label>
+            <label class="t5-label" for="u-prof"><?= te('ppp_profile_kasi') ?><span class="t5-req">*</span></label>
             <select class="t5-select" id="u-prof" name="profile_id" required>
               <?php foreach ($profiles as $p): ?>
                 <option value="<?= (int) $p['id'] ?>">
@@ -513,7 +513,7 @@ ob_start();
           </div>
 
           <div class="t5-field">
-            <label class="t5-label" for="u-plan">Plan (bei)</label>
+            <label class="t5-label" for="u-plan"><?= te('ppp_plan_bei') ?></label>
             <select class="t5-select" id="u-plan" name="plan_id">
               <option value="0">&mdash; bila plan &mdash;</option>
               <?php foreach ($plans as $pl): ?>
@@ -526,7 +526,7 @@ ob_start();
           </div>
 
           <div class="t5-field">
-            <label class="t5-label" for="u-jina">Jina kamili</label>
+            <label class="t5-label" for="u-jina"><?= te('jina_kamili') ?></label>
             <input class="t5-input" id="u-jina" name="jina_kamili" placeholder="Juma Hamisi">
           </div>
 
@@ -537,12 +537,12 @@ ob_start();
           </div>
 
           <div class="t5-field">
-            <label class="t5-label" for="u-mail">Barua pepe</label>
+            <label class="t5-label" for="u-mail"><?= te('barua_pepe') ?></label>
             <input class="t5-input" id="u-mail" name="barua_pepe" type="email">
           </div>
 
           <div class="t5-field">
-            <label class="t5-label" for="u-anwani">Mahali</label>
+            <label class="t5-label" for="u-anwani"><?= te('mahali') ?></label>
             <input class="t5-input" id="u-anwani" name="anwani" placeholder="Mtaa, nyumba">
           </div>
 
@@ -559,7 +559,7 @@ ob_start();
           </div>
 
           <div class="t5-field t5-mb-0">
-            <label class="t5-label" for="u-bei">Bei maalum</label>
+            <label class="t5-label" for="u-bei"><?= te('ppp_bei_maalum') ?></label>
             <input class="t5-input" id="u-bei" name="bei_maalum" type="number"
                    step="0.01" min="0" placeholder="hiari">
             <div class="t5-hint">Ikiwekwa, inashinda bei ya plan</div>
@@ -568,9 +568,9 @@ ob_start();
       </div>
 
       <div class="t5-modal-foot">
-        <button class="t5-btn" type="button" data-t5-modal-close>Acha</button>
+        <button class="t5-btn" type="button" data-t5-modal-close><?= te('acha') ?></button>
         <button class="t5-btn t5-btn-primary" type="submit">
-          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> Hifadhi</span>
+          <span class="t5-btn-label"><i class="fa-solid fa-check"></i> <?= te('hifadhi') ?></span>
         </button>
       </div>
     </form>
@@ -605,7 +605,7 @@ ob_start();
       </div>
     </div>
     <div class="t5-modal-foot">
-      <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+      <button class="t5-btn" type="button" data-t5-modal-close><?= te('ghairi') ?></button>
       <form method="POST" data-t5-lock style="display:inline">
         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
         <input type="hidden" name="kitendo" value="<?= $ni_hai ? 'simamisha' : 'washa' ?>">

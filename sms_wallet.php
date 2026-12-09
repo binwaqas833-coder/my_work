@@ -100,7 +100,7 @@ $hali_beji = [
 ];
 ?>
 <?php
-t5Head('Pochi ya SMS', 'sms_wallet.php', $is_admin, [
+t5Head(t('sms_pochi'), 'sms_wallet.php', $is_admin, [
     'sub' => ($is_admin ? 'Mfumo wote' : 'Zako pekee')
            . ' &middot; siku ' . (int) $siku . ' zilizopita',
     'vitendo' => $is_admin
@@ -165,9 +165,7 @@ t5Head('Pochi ya SMS', 'sms_wallet.php', $is_admin, [
 <div class="t5-grid t5-grid-4 t5-mb-4">
     <div class="t5-stat">
         <div class="t5-stat-top">
-            <span class="t5-stat-icon"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span>
-            SMS zilizotumwa
-        </div>
+            <span class="t5-stat-icon"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span> <?= te('sms_zilizotumwa') ?></div>
         <div class="t5-stat-value"><?= (int) $ledger['jumla'] ?></div>
     </div>
     <div class="t5-stat">

@@ -224,9 +224,7 @@ t5Head(
 
         <div class="t5-stat">
             <div class="t5-stat-top">
-                <span class="t5-stat-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
-                Mwisho wa malipo
-            </div>
+                <span class="t5-stat-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span> <?= te('ppp_mwisho_malipo') ?></div>
             <div class="t5-stat-value" style="font-size:var(--fs-xl)">
                 <?= $mteja['paid_until'] === null ? '&mdash;'
                     : h(date('d/m/Y', strtotime($mteja['paid_until']))) ?>
@@ -381,7 +379,7 @@ t5Head(
             <table class="t5-table t5-table-stack">
                 <thead>
                     <tr>
-                        <th>Tarehe</th><th class="t5-num">Kiasi</th><th class="t5-num">Siku</th>
+                        <th><?= te('tarehe') ?></th><th class="t5-num">Kiasi</th><th class="t5-num">Siku</th>
                         <th>Njia</th><th>Hali</th><th>Mwisho ulifikia</th>
                     </tr>
                 </thead>
@@ -451,7 +449,7 @@ if ($mteja && ($plans || $mteja['plan_id'] !== null)) {
           </div>
         </div>
         <div class="t5-modal-foot">
-          <button class="t5-btn" type="button" data-t5-modal-close>Ghairi</button>
+          <button class="t5-btn" type="button" data-t5-modal-close><?= te('ghairi') ?></button>
           <form method="POST" id="f-taslimu" data-t5-lock style="display:inline">
             <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
             <input type="hidden" name="kitendo" value="malipo_taslimu">
