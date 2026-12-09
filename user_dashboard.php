@@ -9,6 +9,7 @@ require_once 'subscription_helper.php';
 // inakataza kwenye kichwa chake.
 require_once 'balance_helper.php';
 require_once 'opening_baseline_helper.php';
+require_once 'layout.php';   // mpangilio wa pamoja (assets/tech5g.css)
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -212,662 +213,302 @@ function formatWA($phone) {
     return (substr($phone,0,1)=='0') ? '255'.substr($phone,1) : $phone;
 }
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tech 5G Wi-Fi </title>
-<link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
-<link rel="apple-touch-icon" sizes="192x192" href="favicon-192.png">
-<link rel="preload" as="image" href="beach5.jpg">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<style>
-:root {
-    --surface: rgba(255,255,255,0.18);
-    --surface2: rgba(255,255,255,0.10);
-    --border: rgba(255,255,255,0.35);
-    --border2: rgba(255,255,255,0.20);
-    --accent:  #07f793;
-    --accent2: #3fc7fd;
-    --accent3: #ff6b35;
-    --text: #fff;
-    --text-dim: rgba(255,255,255,0.65);
-    --text-muted: rgba(255,255,255,0.35);
-    --red: #ff3d57;
-    --sidebar: 270px;
-    --radius: 14px;
-    --blur: blur(18px);
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'DM Sans',sans-serif;background-color:#0d1b17;background-image:linear-gradient(rgba(0,0,0,0.5)),url(beach5.jpg);background-size:cover;background-position:center;background-attachment:fixed;color:var(--text);display:flex;min-height:100vh;overflow-x:hidden}
-body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);pointer-events:none;z-index:0}
-.sidebar{width:var(--sidebar);height:100vh;background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:100;transition:transform 0.35s cubic-bezier(.4,0,.2,1);overflow:hidden}
-.sidebar-brand{padding:24px 24px 18px;border-bottom:1px solid var(--border);flex-shrink:0}
-.brand-logo{display:flex;align-items:center;gap:12px;margin-bottom:4px}
-.brand-icon{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),#00a86b);border-radius:10px;display:grid;place-items:center;font-size:16px;color:#000;box-shadow:0 0 20px rgba(7,247,147,0.35)}
-.brand-name{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;color:#fff}
-.brand-sub{font-size:10px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;padding-left:50px;margin-top:2px}
-.close-btn{display:none;background:none;border:none;color: #07f793;font-size:20px;cursor:pointer;margin-bottom:8px}
-.sidebar-section-label{font-size:9px;letter-spacing:2.5px;text-transform:uppercase;color:var(--text-muted);padding:18px 24px 8px;font-family:'Space Mono',monospace;flex-shrink:0}
-.sidebar-menu{list-style:none;padding:0 12px 12px;display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
-.sidebar-menu::-webkit-scrollbar{width:5px}
-.sidebar-menu::-webkit-scrollbar-track{background:transparent}
-.sidebar-menu::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.2);border-radius:10px}
-.sidebar-menu{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.2) transparent}
-.sidebar-menu a{display:flex;align-items:center;gap:12px;padding:11px 14px;color: #07f793;text-decoration:none;font-size:13.5px;font-weight:500;border-radius:10px;transition:all 0.2s;position:relative;cursor:pointer}
-.sidebar-menu a .nav-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;font-size:13px;background:transparent;transition:all 0.2s;flex-shrink:0}
-.sidebar-menu a:hover{color:#fff;background:var(--surface2)}
-.sidebar-menu a:hover .nav-icon{background:rgba(7,247,147,0.08);color:var(--accent)}
-.sidebar-menu li.active a{color:#fff;background:linear-gradient(135deg,rgba(7,247,147,0.12),rgba(7,247,147,0.04));border:1px solid rgba(7,247,147,0.15)}
-.sidebar-menu li.active a .nav-icon{background:rgba(7,247,147,0.15);color:var(--accent)}
-.sidebar-menu li.active a::before{content:'';position:absolute;left:0;top:20%;bottom:20%;width:3px;background:var(--accent);border-radius:0 2px 2px 0}
-.sidebar-menu a.logout-link{color:#ff6b6b}
-.sidebar-menu a.logout-link:hover{background:rgba(255,61,87,0.08);color:var(--red)}
-/* Njia ya haraka ya kurudi admin.php - inaonekana kwa admin PEKEE. */
-.sidebar-menu a.admin-link{color:var(--accent2)}
-.sidebar-menu a.admin-link .nav-icon{color:var(--accent2)}
-.sidebar-menu a.admin-link:hover{background:rgba(63,199,253,0.10);color:var(--accent2)}
-.sidebar-menu a.admin-link:hover .nav-icon{background:rgba(63,199,253,0.15);color:var(--accent2)}
-.sidebar-footer{flex-shrink:0;padding:18px 24px;border-top:1px solid var(--border)}
-.signal-meter{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-dim)}
-.signal-bars{display:flex;gap:3px;align-items:flex-end}
-.signal-bars span{width:4px;background:var(--accent);border-radius:2px;animation:pulse-bar 2s ease-in-out infinite}
-.signal-bars span:nth-child(1){height:8px;animation-delay:0s}
-.signal-bars span:nth-child(2){height:13px;animation-delay:.2s}
-.signal-bars span:nth-child(3){height:18px;animation-delay:.4s}
-.signal-bars span:nth-child(4){height:24px;animation-delay:.6s;opacity:.3}
-@keyframes pulse-bar{0%,100%{opacity:1}50%{opacity:.4}}
-.dashboard-section{display:none}
-.dashboard-section.active{display:block}
-.main-content{flex:1;margin-left:var(--sidebar);padding:26px;position:relative;z-index:1;max-width:calc(100% - var(--sidebar))}
-.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;padding:0 4px}
-.menu-toggle{display:none;background:none;border:none;color: #07f793;font-size:20px;cursor:pointer}
-.topbar-left h2{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px}
-.topbar-left p{font-size:12px;color:var(--text-dim);margin-top:2px}
-.topbar-right{display:flex;align-items:center;gap:12px}
-.topbar-pill{background:var(--surface);border:1px solid var(--border);border-radius:50px;padding:8px 16px;font-size:12.5px;font-weight:600;color:#fff;display:flex;align-items:center;gap:8px;backdrop-filter:var(--blur)}
-.dot-live{width:7px;height:7px;background:var(--accent);border-radius:50%;animation:live-pulse 1.5s ease-in-out infinite;box-shadow:0 0 6px var(--accent)}
-@keyframes live-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.6}}
-.admin-badge{background:linear-gradient(135deg,rgba(7,247,147,0.15),rgba(7,247,147,0.05));border:1px solid rgba(7,247,147,0.25);border-radius:50px;padding:8px 16px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--accent)}
-.panel{background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border2);border-radius:var(--radius);padding:22px;margin-bottom:24px;position:relative;overflow:hidden}
-.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(7,247,147,0.3),transparent)}
-.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
-.panel-title h3{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
-.panel-title h3 i{color:var(--accent);font-size:13px}
-.cards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
-.stat-card{background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border2);border-radius:var(--radius);padding:20px;position:relative;overflow:hidden;transition:transform 0.2s,border-color 0.2s;cursor:default}
-.stat-card:hover{transform:translateY(-2px);border-color:var(--border)}
-.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
-.stat-card.c1::before{background:linear-gradient(90deg,var(--accent),transparent)}
-.stat-card.c2::before{background:linear-gradient(90deg,var(--accent2),transparent)}
-.stat-card.c3::before{background:linear-gradient(90deg,var(--accent3),transparent)}
-.stat-card.c4::before{background:linear-gradient(90deg,#a78bfa,transparent)}
-.stat-card.c5::before{background:linear-gradient(90deg,#f59e0b,transparent)}
-.stat-card.c6::before{background:linear-gradient(90deg,#ec4899,transparent)}
-.stat-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);font-family:'Poppins',sans-serif;margin-bottom:10px}
-.stat-value{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:#fff;line-height:1;letter-spacing:-1px}
-.stat-sub{font-size:11px;color:var(--text-dim);margin-top:6px}
-.stat-icon{position:absolute;right:18px;top:18px;font-size:20px;opacity:0.12}
-.stat-card.c1 .stat-icon{color:var(--accent)}
-.stat-card.c2 .stat-icon{color:var(--accent2)}
-.stat-card.c3 .stat-icon{color:var(--accent3)}
-.stat-card.c4 .stat-icon{color:#a78bfa}
-.stat-card.c5 .stat-icon{color:#f59e0b}
-.stat-card.c6 .stat-icon{color:#ec4899}
-.stat-change{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;margin-top:8px;padding:2px 7px;border-radius:4px}
-.stat-change.online-badge{background:rgba(167,139,250,0.12);color:#a78bfa}
-.tariff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.tariff-card{background:rgba(255,255,255,0.10);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:all 0.2s}
-.tariff-card:hover{border-color:rgba(255,255,255,0.40);background:rgba(255,255,255,0.16)}
-.tariff-top{display:flex;align-items:center;gap:10px}
-.tariff-ico{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;font-size:14px;flex-shrink:0}
-.tariff-ico.g{background:rgba(7,247,147,0.12);color:var(--accent)}
-.tariff-ico.b{background:rgba(63,199,253,0.12);color:var(--accent2)}
-.tariff-ico.o{background:rgba(255,107,53,0.12);color:var(--accent3)}
-.tariff-name{font-size:13px;font-weight:700;color:#fff;font-family:'Syne',sans-serif}
-.tariff-meta{font-size:11px;color:var(--text-dim);margin-top:2px}
-.tariff-bottom{display:flex;justify-content:space-between;align-items:center}
-.speed-tag{font-family:'Space Mono',monospace;font-size:10px;padding:3px 8px;border-radius:5px;font-weight:700}
-.speed-tag.g{background:rgba(7,247,147,0.1);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.speed-tag.b{background:rgba(63,199,253,0.1);color:var(--accent2);border:1px solid rgba(63,199,253,0.25)}
-.speed-tag.o{background:rgba(255,107,53,0.1);color:var(--accent3);border:1px solid rgba(255,107,53,0.25)}
-.stations-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.station-box{background:rgba(255,255,255,0.10);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid rgba(255,255,255,0.18);border-radius:10px;padding:14px 10px;text-align:center;transition:all 0.2s}
-.station-box:hover{border-color:rgba(255,255,255,0.40);background:rgba(255,255,255,0.16)}
-.station-box h4{font-size:12px;font-weight:700;color:#fff;margin-bottom:6px;font-family:'Space Mono',monospace}
-.station-eneo{font-size:10px;color:var(--text-dim);font-style:italic;margin:-2px 0 6px}
-.station-eneo i{color:#ff4d4d;font-size:9px;margin-right:2px}
-.station-wateja{font-size:11px;color:var(--accent2);font-weight:600;margin-bottom:8px}
-.station-status{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;font-family:'Space Mono',monospace}
-.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
-.dot.on{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse-dot 2s infinite}
-.dot.off{background:var(--red)}
-.station-status.on{color:var(--accent)}
-.station-status.off{color:var(--red)}
-@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.5}}
-.main-grid{display:flex;flex-direction:column;gap:20px}
-.bottom-section{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.search-bar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
-.search-input,.filter-select{background:rgba(255,255,255,0.10);backdrop-filter:var(--blur);border:1px solid rgba(255,255,255,0.22);border-radius:9px;padding:10px 14px;color:#fff;font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color 0.2s}
-.search-input{flex:1;min-width:180px}
-.search-input:focus,.filter-select:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(7,247,147,0.10)}
-.search-input::placeholder{color:rgba(255,255,255,0.35)}
-.filter-select option{background:#0f2030;color:#fff}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px;min-width:480px}
-thead th{padding:11px 12px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,0.50);font-family:'Poppins',sans-serif;font-weight:500;border-bottom:1px solid rgba(255,255,255,0.10);text-align:left}
-tbody td{padding:13px 12px;border-bottom:1px solid rgba(255,255,255,0.05);color:#fff;vertical-align:middle}
-tbody tr{transition:background 0.15s,opacity 0.4s,transform 0.4s}
-tbody tr:hover{background:rgba(255,255,255,0.05)}
-tbody tr:last-child td{border-bottom:none}
-tbody tr.removing{opacity:0;transform:translateX(30px);pointer-events:none}
-code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);background:rgba(63,199,253,0.08);padding:2px 6px;border-radius:4px}
-.badge{font-family:'Poppins',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.5px;padding:4px 9px;border-radius:5px}
-.badge.siku{background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.badge.wiki{background:rgba(63,199,253,0.12);color:var(--accent2);border:1px solid rgba(63,199,253,0.25)}
-.badge.mwezi{background:rgba(255,107,53,0.12);color:var(--accent3);border:1px solid rgba(255,107,53,0.25)}
-.badge.live{background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25);animation:blink 2s linear infinite}
-.badge.status-used{background:rgba(255,61,87,0.12);color:var(--red);border:1px solid rgba(255,61,87,0.25)}
-.badge.status-active{background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.badge.unused{background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.badge.used{background:rgba(255,61,87,0.12);color:var(--red);border:1px solid rgba(255,61,87,0.25)}
-.badge.expired{background:rgba(255,107,53,0.12);color:var(--accent3);border:1px solid rgba(255,107,53,0.25)}
-@keyframes blink{50%{opacity:.6}}
-.divider{height:1px;background:rgba(255,255,255,0.08);margin:20px 0}
-.empty-msg{text-align:center;padding:20px;color:var(--text-dim);font-size:13px}
-.btn-primary{background:var(--accent);color:#000;border:none;padding:9px 16px;border-radius:8px;font-size:12px;font-weight:700;font-family:'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s}
-.btn-primary:hover{filter:brightness(1.1);transform:translateY(-1px)}
-.btn-ghost-red{background:none;border:1px solid rgba(255,61,87,0.30);color:var(--red);padding:6px 10px;border-radius:7px;cursor:pointer;font-size:11px;transition:all 0.2s}
-.btn-ghost-red:hover{background:rgba(255,61,87,0.10)}
-.btn-ghost-orange{background:none;border:1px solid rgba(255,107,53,0.30);color:var(--accent3);padding:6px 12px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:all 0.2s}
-.btn-ghost-orange:hover{background:rgba(255,107,53,0.10)}
-.btn-ghost-blue{background:none;border:1px solid rgba(63,199,253,0.30);color:var(--accent2);padding:6px 12px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px;transition:all 0.2s}
-.btn-ghost-blue:hover{background:rgba(63,199,253,0.10)}
-.btn-edit{background:none;border:1px solid var(--border2);color:var(--text-dim);padding:5px 12px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:600;transition:all 0.2s}
-.btn-edit:hover{border-color:var(--accent);color:var(--accent)}
-.btn-danger{background:rgba(255,61,87,0.15);color:var(--red);border:1px solid rgba(255,61,87,0.30);padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s;font-family:'DM Sans',sans-serif}
-.btn-danger:hover{background:rgba(255,61,87,0.25)}
-.btn-save{background:var(--accent);color:#000;border:none;padding:9px 20px;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:all 0.2s}
-.btn-save:hover{filter:brightness(1.1)}
-.btn-cancel{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.70);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;transition:all 0.2s}
-.btn-cancel:hover{background:rgba(255,255,255,0.14);color:#fff}
-.status-list{list-style:none}
-.status-item{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12.5px}
-.status-item:last-child{border-bottom:none}
-.status-label{color:rgba(255,255,255,0.60);display:flex;align-items:center;gap:8px}
-.val-ok{color:var(--accent);font-weight:700;font-family:'Space Mono',monospace;font-size:11px}
-.val-bad{color:var(--accent3);font-weight:700;font-family:'Space Mono',monospace;font-size:11px}
-.val-num{color:#fff;font-family:'Space Mono',monospace;font-size:11px}
-.exp-ok{color:var(--accent);font-size:12px;font-weight:600}
-.exp-soon{color:#f59e0b;font-size:12px;font-weight:600}
-.exp-expired{color:var(--red);font-size:12px;font-weight:600}
-#voucher-used .vu-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
-.vu-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px}
-.vu-selected-info{display:none;align-items:center;gap:10px;font-size:12px;color:var(--text-dim)}
-.vu-selected-info.visible{display:flex}
-.vu-records{font-family:'Space Mono',monospace;font-size:12px;color:var(--text-dim)}
-.vm-tab-btn{background:transparent;color:var(--text-dim);border:1px solid transparent}
-.vm-tab-btn.active{background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.field-row-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:600px){.field-row-2{grid-template-columns:1fr}}
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;justify-content:center;align-items:center;z-index:1500}
-.modal-overlay.active{display:flex}
-.modal-content{background:rgba(15,30,50,0.90);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.15);box-shadow:0 8px 40px rgba(0,0,0,0.5);padding:28px;border-radius:16px;width:90%;max-width:420px;color:#fff;animation:modalIn 0.3s ease}
-@keyframes modalIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
-.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-.modal-header h4{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
-.modal-header h4 i{color:var(--accent)}
-.modal-close-x{background:none;border:none;color:rgba(255,255,255,0.6);font-size:22px;cursor:pointer;transition:color 0.2s}
-.modal-close-x:hover{color:#fff}
-.modal-label{font-size:11px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
-.modal-input,.modal-select-field{width:100%;padding:12px 14px;border-radius:9px;border:1px solid rgba(255,255,255,0.20);background:rgba(255,255,255,0.08);color:#fff;font-family:'DM Sans',sans-serif;font-size:14px;margin-bottom:18px;outline:none;transition:border-color 0.2s}
-.modal-input:focus,.modal-select-field:focus{border-color:var(--accent)}
-.modal-input::placeholder{color:rgba(255,255,255,0.35)}
-.modal-select-field option{background:#0f2030}
-.modal-footer{display:flex;justify-content:flex-end;gap:10px}
-.renew-info-box{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:10px}
-#toastContainer{position:fixed;top:20px;right:20px;z-index:2500;display:flex;flex-direction:column;gap:10px}
-.toast{min-width:280px;padding:14px 18px;border-radius:12px;color:#fff;display:flex;align-items:center;gap:12px;backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.15);box-shadow:0 8px 32px rgba(0,0,0,0.3);animation:toastIn 0.4s ease;font-size:13px}
-.toast.success{background:rgba(7,247,147,0.15);border-left:4px solid var(--accent)}
-.toast.success .ti{color:var(--accent);font-size:16px}
-.toast.error{background:rgba(255,61,87,0.15);border-left:4px solid var(--red)}
-.toast.error .ti{color:var(--red);font-size:16px}
-.toast.warning{background:rgba(245,158,11,0.15);border-left:4px solid #f59e0b}
-.toast.warning .ti{color:#f59e0b;font-size:16px}
-.toast.info{background:rgba(63,199,253,0.15);border-left:4px solid var(--accent2)}
-.toast.info .ti{color:var(--accent2);font-size:16px}
-@keyframes toastIn{from{transform:translateX(110%);opacity:0}to{transform:translateX(0);opacity:1}}
-@keyframes toastOut{to{opacity:0;transform:translateX(60px)}}
-.footer{text-align:center;padding:22px;font-size:11px;color:rgba(255,255,255,0.35);font-family:'Space Mono',monospace}
-@media print{
-    body>*:not(#vmPrintArea){display:none!important}
-    #vmPrintArea{display:block!important}
-    .vm-print-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:15px}
-    .vm-print-card{border:2px dashed #333;border-radius:8px;padding:14px;text-align:center;page-break-inside:avoid}
-    .vm-print-card .pc-brand{font-size:11px;font-weight:700;color:#000;margin-bottom:8px;letter-spacing:1px}
-    .vm-print-card .pc-code{font-family:'Courier New',monospace;font-size:22px;font-weight:900;color:#000;letter-spacing:3px;margin:10px 0;border:1px solid #ddd;padding:8px;border-radius:4px;background:#f9f9f9}
-    .vm-print-card .pc-pkg{font-size:12px;color:#555;margin-bottom:4px}
-    .vm-print-card .pc-price{font-size:16px;font-weight:700;color:#000}
-    .vm-print-card .pc-days{font-size:11px;color:#777;margin-top:4px}
-    .vm-print-card .pc-line{border:none;border-top:1px dashed #ccc;margin:8px 0}
-    .vm-print-card .pc-wifi{font-size:10px;color:#999}
-}
-@media(max-width:1200px){.cards-grid{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:900px){.bottom-section{grid-template-columns:1fr}.tariff-grid{grid-template-columns:1fr 1fr}.cards-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:768px){
-    .sidebar{transform:translateX(-100%)}
-    .sidebar.active{transform:translateX(0)}
-    .close-btn{display:block!important}
-    .main-content{margin-left:0;max-width:100%;padding:16px}
-    .menu-toggle{margin-top:-50px;padding:8px;display:block!important}
-    .cards-grid{grid-template-columns:repeat(2,1fr)}
-    .tariff-grid{grid-template-columns:1fr}
-    #voucher-used .vu-cards{grid-template-columns:repeat(2,1fr)}
-    #vocha .vm-cards{grid-template-columns:repeat(2,1fr)!important}
-}
-@media(max-width:480px){.cards-grid{grid-template-columns:1fr}#voucher-used .vu-cards{grid-template-columns:1fr}}
-@media(min-width:769px){.close-btn{display:none!important}.menu-toggle{margin-top:-50px;padding:8px;display:none!important}}
+<?php
+// ══════════════════════════════════════════════════════════════════
+//  MWONEKANO — umehamia layout.php (assets/tech5g.css)
+// ══════════════════════════════════════════════════════════════════
+//
+// Sehemu ya "Dashboard" imehamia mfumo mpya kikamilifu. Sehemu TATU
+// zilizobaki (Vocha Mfumo, Vocha Zilizotumika, Mipangilio) bado zina
+// markup ya zamani, hivyo zimefungwa ndani ya .t5-legacy na CSS yao
+// imehamia assets/legacy-dashboard.css. Hiyo inazuia selector zao za
+// jumla (body, table, h1, input) zisipigane na mfumo mpya.
+//
+// Zitahama moja baada ya nyingine. legacy-dashboard.css ikifika
+// tupu, ifutwe.
 
-/* Fix ya "kupepesuka" (flicker) ya backdrop-filter: kila kipengele chenye blur
-   kinalazimishwa kutengeneza GPU layer yake, badala ya kuhesabiwa upya pamoja
-   na vingine kila background/animation inapobadilika. */
-.panel,.stat-card,.tariff-card,.station-box,.topbar-pill,.admin-badge{
-    transform:translateZ(0);
-    -webkit-transform:translateZ(0);
-    backface-visibility:hidden;
-    -webkit-backface-visibility:hidden;
-}
-/* .sidebar haipati transform:translateZ(0) moja kwa moja kwa sababu
-   inagongana na .sidebar.active (translateX) inayotumika kuifungua/kuifunga
-   kwenye simu - will-change peke yake inatosha kuzuia flicker bila kuzima
-   toggle. */
-.sidebar{
-    will-change:backdrop-filter;
-}
-</style>
-</head>
-<body>
+$tabs = [
+    'dashboard'    => ['chart-pie',     'Dashibodi'],
+    'vocha'        => ['ticket',        'Vocha Mfumo'],
+    'voucher-used' => ['circle-check',  'Vocha Zilizotumika'],
+    'mipangilio'   => ['sliders',       'Mipangilio'],
+];
 
-<div id="toastContainer"></div>
+$vitendo = '';
+foreach ($tabs as $tid => $t) {
+    $vitendo .= '<button class="t5-btn t5-btn-sm' . ($tid === 'dashboard' ? ' t5-btn-primary' : '')
+              . '" data-tab="' . $tid . '" onclick="onyeshaSection(\'' . $tid . '\')">'
+              . '<i class="fa-solid fa-' . $t[0] . '"></i> <span class="hide-sm">' . h($t[1]) . '</span></button>';
+}
 
-<nav class="sidebar" id="sidebar">
-    <div class="sidebar-brand">
-        <button class="close-btn" onclick="toggleSidebar()"><i class="fa-solid fa-xmark"></i></button>
-        <div class="brand-logo">
-            <div class="brand-icon"><i class="fa-solid fa-wifi"></i></div>
-            <div><div class="brand-name">System</div></div>
+t5Head('Dashibodi', 'user_dashboard.php', $is_admin, [
+    'sub' => 'Router: <strong>' . h($router_label ?: $mikrotik_ip ?: ('#' . $router_id)) . '</strong>',
+    'vitendo' => $vitendo,
+    // Sehemu tatu bado zina markup ya zamani - CSS yao imefungwa
+    // chini ya .t5-legacy. Ondoa mstari huu zikihama zote.
+    'css' => ['assets/legacy-dashboard.css'],
+]);
+
+if (($subscription_info['status'] ?? '') === 'grace') {
+    t5Alert('Usajili wako umeisha muda. Unaendelea kutumia kwa muda wa neema - '
+          . 'lipia ili usikatike.', 'warn');
+}
+?>
+
+<!-- ══ DASHIBODI ════════════════════════════════════════════════════ -->
+<div id="dashboard" class="t5-tab" data-sehemu>
+
+    <div class="t5-grid t5-grid-4 t5-mb-5">
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-money-bill-wave" aria-hidden="true"></i></span>
+                Mapato ya leo
+            </div>
+            <div class="t5-stat-value"><?= h(number_format($d1['total'] ?? 0)) ?></div>
+            <div class="t5-stat-meta">TSh</div>
         </div>
-        <div class="brand-sub">Tech 5G Wi-Fi </div>
-        <div class="brand-sub" style="margin-top:4px;color:var(--accent);font-weight:600;">
-            <i class="fa-solid fa-server" style="font-size:11px;"></i> <?php echo htmlspecialchars($router_label ?: 'Router'); ?>
+
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
+                Wiki hii
+            </div>
+            <div class="t5-stat-value"><?= h(number_format($d2['total'] ?? 0)) ?></div>
+            <div class="t5-stat-meta">TSh</div>
+        </div>
+
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
+                Mwezi huu
+            </div>
+            <div class="t5-stat-value"><?= h(number_format($d3['total'] ?? 0)) ?></div>
+            <div class="t5-stat-meta">TSh</div>
+        </div>
+
+        <div class="t5-stat">
+            <div class="t5-stat-top">
+                <span class="t5-stat-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
+                Wateja mtandaoni
+            </div>
+            <div class="t5-stat-value"><?= (int) $count ?></div>
+            <div class="t5-stat-meta">
+                <span class="t5-dot t5-dot-good"></span> sasa hivi
+                &middot; vocha <?= h(number_format($d4['total'] ?? 0)) ?> zimetumika
+            </div>
         </div>
     </div>
-    <div class="sidebar-section-label">Navigation</div>
-    <ul class="sidebar-menu">
-        <?php if ($is_admin): ?>
-        <li>
-            <a href="admin.php" class="admin-link"><div class="nav-icon"><i class="fa-solid fa-user-shield"></i></div>Admin Panel</a>
-        </li>
-        <?php endif; ?>
-        <li id="nav-dashboard" class="active">
-            <a onclick="onyeshaSection('dashboard')"><div class="nav-icon"><i class="fa-solid fa-chart-pie"></i></div>Dashboard</a>
-        </li>
-        <li id="nav-vocha">
-            <a onclick="onyeshaSection('vocha')"><div class="nav-icon"><i class="fa-solid fa-ticket"></i></div>Vocha Mfumo</a>
-        </li>
-        <li>
-            <a href="cash_out.php"><div class="nav-icon"><i class="fa-solid fa-money-bill-transfer"></i></div>Cash Out</a>
-        </li>
-        <li>
-            <a href="my_mikrotiks.php"><div class="nav-icon"><i class="fa-solid fa-server"></i></div>My Mikrotiks</a>
-        </li>
-        <li>
-            <a href="ppp_customers.php"><div class="nav-icon"><i class="fa-solid fa-users-rectangle"></i></div>Wateja wa PPPoE</a>
-        </li>
-        <?php if ($is_admin): ?>
-        <li>
-            <a href="sms_campaigns.php"><div class="nav-icon"><i class="fa-solid fa-bullhorn"></i></div>Kampeni za SMS</a>
-        </li>
-        <?php endif; ?>
-        <li>
-            <a href="sms_wallet.php"><div class="nav-icon"><i class="fa-solid fa-wallet"></i></div>Pochi ya SMS</a>
-        </li>
-        <li id="nav-mipangilio">
-            <a onclick="onyeshaSection('mipangilio')"><div class="nav-icon"><i class="fa-solid fa-sliders"></i></div>Mipangilio</a>
-        </li>
-        <li id="nav-voucher-used">
-            <a onclick="onyeshaSection('voucher-used')"><div class="nav-icon"><i class="fa-solid fa-circle-check"></i></div>Vocha Zilizotumika</a>
-        </li>
-        <li>
-            <a href="malipo_status.php"><div class="nav-icon"><i class="fa-solid fa-receipt"></i></div>Hali za Malipo</a>
-        </li>
-        <li>
-            <a href="mikrotik_setup.php"><div class="nav-icon"><i class="fa-solid fa-router"></i></div>MikroTik Setup</a>
-        </li>
-        <li>
-            <a href="logout.php" class="logout-link"><div class="nav-icon"><i class="fa-solid fa-right-from-bracket"></i></div>Logout</a>
-        </li>
-    </ul>
-    <div class="sidebar-footer">
-        <div class="signal-meter">
-            <div class="signal-bars"><span></span><span></span><span></span><span></span></div>
-            <span>Signal ya Mfumo OK</span>
-        </div>
-    </div>
-</nav>
 
-<main class="main-content">
-
-    <header class="topbar">
-        <button class="menu-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
-        <div class="topbar-left">
-            <h2 id="page-title">Usimamizi wa Wi-Fi</h2>
-            <p><?php
-                $h = date('H');
-                echo $h<12 ? "Habari za Asubuhi, " : ($h<18 ? "Habari za Mchana, " : "Habari za Jioni, ");
-            ?>tazama hali ya Mfumo wako</p>
-        </div>
-        <div class="topbar-right">
-            <div class="topbar-pill"><div class="dot-live"></div>LIVE</div>
-            <div class="admin-badge">
-                <i class="fa-solid fa-user-shield"></i>
-                <?php echo htmlspecialchars($_SESSION['username'] ?? 'Mgeni'); ?>
+    <div class="t5-grid t5-grid-2 t5-mb-5">
+        <!-- ── Mwenendo wa wiki ── -->
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Mwenendo wa wiki</h3>
+                <span class="t5-xs t5-dim">mapato kwa siku, TSh</span>
             </div>
-        </div>
-    </header>
-
-    <?php if ($subscription_info['status'] === 'grace'): ?>
-    <div style="background:rgba(255,176,32,0.12);border:1px solid rgba(255,176,32,0.35);color:#ffb020;padding:12px 18px;border-radius:10px;margin:0 0 18px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span>⚠️ Plan yako imeisha muda — uko kwenye siku za onyo<?php
-            // grace_until inaweza kuwa NULL (subscription_helper huiacha hivyo kama
-            // status ilikuwa tayari 'grace'). strtotime(NULL) ni deprecated PHP 8.1+
-            // na date() ilionyesha "01 Jan 1970" badala ya tarehe halisi.
-            echo !empty($subscription_info['grace_until'])
-                ? ' hadi ' . date('d M Y', strtotime($subscription_info['grace_until']))
-                : '';
-        ?>. Lipia sasa ili usipoteze access.</span>
-        <a href="subscribe.php" style="background:#ffb020;color:#04231a;padding:7px 16px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12.5px;white-space:nowrap;">Lipia Sasa</a>
-    </div>
-    <?php elseif ($subscription_info['status'] === 'trial'): ?>
-    <div style="background:rgba(63,199,253,0.1);border:1px solid rgba(63,199,253,0.3);color:#3fc7fd;padding:12px 18px;border-radius:10px;margin:0 0 18px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span>🎁 Uko kwenye Trial ya Bure<?php
-            echo !empty($subscription_info['expires_at'])
-                ? ' — inaisha ' . date('d M Y', strtotime($subscription_info['expires_at']))
-                : '';
-        ?>.</span>
-        <a href="subscribe.php" style="background:#3fc7fd;color:#04231a;padding:7px 16px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12.5px;white-space:nowrap;">Ona Plans</a>
-    </div>
-    <?php endif; ?>
-
-    <div id="dashboard" class="dashboard-section active">
-        <section class="cards-grid">
-            <div class="stat-card c1">
-                <div class="stat-label">Mapato ya Leo</div>
-                <div class="stat-value"><?php echo number_format($d1['total']??0); ?></div>
-                <div class="stat-sub">Tsh</div>
-                <i class="fa-solid fa-money-bill-wave stat-icon"></i>
-            </div>
-            <div class="stat-card c2">
-                <div class="stat-label">Wiki Hii</div>
-                <div class="stat-value"><?php echo number_format($d2['total']??0); ?></div>
-                <div class="stat-sub">Tsh</div>
-                <i class="fa-solid fa-chart-line stat-icon"></i>
-            </div>
-            <div class="stat-card c3">
-                <div class="stat-label">Mwezi Huu</div>
-                <div class="stat-value"><?php echo number_format($d3['total']??0); ?></div>
-                <div class="stat-sub">Tsh</div>
-                <i class="fa-solid fa-wallet stat-icon"></i>
-            </div>
-            <div class="stat-card c4">
-                <div class="stat-label">Vocha Zilizotumika</div>
-                <div class="stat-value"><?php echo $d4['total']??0; ?></div>
-                <div class="stat-sub">Jumla zilizowashwa</div>
-                <i class="fa-solid fa-ticket stat-icon"></i>
-            </div>
-            <div class="stat-card c5">
-                <div class="stat-label">Wateja Active</div>
-                <div class="stat-value"><?php echo $count; ?></div>
-                <div class="stat-sub">Wanaotumia sasa hivi</div>
-                <div class="stat-change online-badge"><i class="fa-solid fa-circle" style="font-size:6px;"></i> Online</div>
-                <i class="fa-solid fa-users stat-icon"></i>
-            </div>
-            <div class="stat-card c6">
-                <div class="stat-label">Last Seen</div>
-                <div class="stat-value" style="font-size:16px;"><?php echo $last_seen ? date('d M, H:i',strtotime($last_seen)) : '—'; ?></div>
-                <div class="stat-sub">Shughuli ya mwisho</div>
-                <i class="fa-solid fa-clock stat-icon"></i>
-            </div>
-        </section>
-
-        <section class="panel">
-            <div class="panel-title"><h3><i class="fa-solid fa-sliders"></i> Bei za Vifurushi Kwa Sasa</h3></div>
-            <div class="tariff-grid">
-            <?php
-            $tariffs_result->data_seek(0);
-            if ($tariffs_result->num_rows > 0):
-                while ($row = $tariffs_result->fetch_assoc()):
-                    $rangi='o'; $icon='fa-calendar-plus';
-                    if(stripos($row['package_type'],'siku')!==false||stripos($row['package_type'],'daily')!==false){$rangi='g';$icon='fa-clock';}
-                    elseif(stripos($row['package_type'],'wiki')!==false||stripos($row['package_type'],'weekly')!==false){$rangi='b';$icon='fa-calendar-days';}
-            ?>
-                <div class="tariff-card">
-                    <div class="tariff-top">
-                        <div class="tariff-ico <?php echo $rangi; ?>"><i class="fa-solid <?php echo $icon; ?>"></i></div>
-                        <div>
-                            <div class="tariff-name"><?php echo htmlspecialchars($row['package_type']); ?></div>
-                            <div class="tariff-meta">Tsh <?php echo number_format($row['price']); ?> · Siku <?php echo $row['duration_days']; ?></div>
-                        </div>
+            <div class="t5-card-body">
+                <?php $jumla_wiki = array_sum($grafu_data ?? []); ?>
+                <?php if ($jumla_wiki <= 0): ?>
+                    <div class="t5-empty" style="padding:var(--s-5) 0">
+                        <div class="t5-empty-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
+                        <h3>Hakuna mapato wiki hii</h3>
+                        <p>Chati itaonekana vocha ya kwanza ikilipiwa.</p>
                     </div>
-                    <div class="tariff-bottom">
-                        <span class="speed-tag <?php echo $rangi; ?>"><?php echo htmlspecialchars($row['speed']); ?></span>
-                        <button class="btn-edit" onclick="haririKifurushi(<?php echo $row['id']; ?>,'<?php echo htmlspecialchars($row['package_type'],ENT_QUOTES); ?>',<?php echo $row['price']; ?>)">Hariri</button>
+                <?php else: ?>
+                    <div style="height:220px"><canvas id="grafuWiki"></canvas></div>
+                <?php endif; ?>
+            </div>
+            <div class="t5-card-foot t5-xs t5-dim">
+                Shughuli ya mwisho:
+                <strong><?= $last_seen ? h(date('d M, H:i', strtotime($last_seen))) : '—' ?></strong>
+            </div>
+        </div>
+
+        <!-- ── Vifurushi ── -->
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-tags" aria-hidden="true"></i> Bei za vifurushi</h3>
+                <a class="t5-btn t5-btn-sm" href="setup_tariffs.php">
+                    <i class="fa-solid fa-pen"></i> Hariri
+                </a>
+            </div>
+            <?php $tariffs_result->data_seek(0); ?>
+            <?php if ($tariffs_result->num_rows === 0): ?>
+                <div class="t5-card-body">
+                    <div class="t5-empty" style="padding:var(--s-5) 0">
+                        <div class="t5-empty-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></div>
+                        <h3>Hakuna kifurushi</h3>
+                        <p>Weka bei ili wateja waweze kununua.</p>
+                        <a class="t5-btn t5-btn-primary t5-btn-sm" href="setup_tariffs.php">Weka vifurushi</a>
                     </div>
                 </div>
-            <?php endwhile; else: ?>
-                <p class="empty-msg">Hujatengeneza bando lolote bado.</p>
+            <?php else: ?>
+            <div class="t5-table-scroll">
+                <table class="t5-table">
+                    <thead>
+                        <tr><th>Kifurushi</th><th class="t5-num">Bei</th><th class="t5-num">Siku</th></tr>
+                    </thead>
+                    <tbody>
+                    <?php while ($row = $tariffs_result->fetch_assoc()): ?>
+                        <tr>
+                            <td><?= h($row['package_type']) ?></td>
+                            <td class="t5-num t5-mono"><?= h(number_format($row['price'])) ?>/=</td>
+                            <td class="t5-num t5-mono t5-dim"><?= (int) $row['duration_days'] ?></td>
+                        </tr>
+                    <?php endwhile; ?>
+                    </tbody>
+                </table>
+            </div>
             <?php endif; ?>
-            </div>
-        </section>
-
-        <section class="panel">
-            <div class="panel-title">
-                <h3><i class="fa-solid fa-tower-broadcast"></i> Hali ya Vituo (Stations)</h3>
-                <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);">
-                    <?php echo $online_stations.'/'.$total_stations; ?> <span style="color:var(--accent);">ONLINE</span>
-                </span>
-            </div>
-            <div class="stations-grid"><?php echo $stations_html; ?></div>
-        </section>
-
-        <div class="main-grid">
-            <div>
-                <section class="panel">
-                    <div class="panel-title">
-                        <h3><i class="fa-solid fa-ticket"></i> Vocha Zilizolipiwa Karibuni</h3>
-                        <button class="btn-primary" onclick="funguaModal('vochaModal')"><i class="fa-solid fa-plus"></i> Vocha ya Bure</button>
-                    </div>
-                    <div class="search-bar">
-                        <input type="text" class="search-input" id="searchBox" onkeyup="tafutaKwenyeJedwali()" placeholder="Saka namba au vocha...">
-                        <select class="filter-select" id="filterBox" onchange="tafutaKwenyeJedwali()">
-                            <option value="">Vifurushi Vyote</option>
-                            <option value="siku">Siku</option>
-                            <option value="wiki">Wiki</option>
-                            <option value="mwezi">Mwezi</option>
-                        </select>
-                    </div>
-                    <div class="table-wrap">
-                        <table id="vochaTable">
-                            <thead><tr><th>Namba ya Simu</th><th>Kifurushi</th><th>Kodi</th><th>Muamala</th><th>Status</th><th>Muda</th><th></th></tr></thead>
-                            <tbody>
-                            <?php if($vocha_query && mysqli_num_rows($vocha_query)>0):
-                                while($row=mysqli_fetch_assoc($vocha_query)):
-                                    $pb=packageBadge($row['package_type']??'');
-                                    $sc=($row['status']=='used')?'status-used':'status-active';
-                                    $sl=($row['status']=='used')?'Imetumika':'Haikutumika';
-                                    $ds=time()-strtotime($row['created_at']);
-                                    $ms=$ds<3600?floor($ds/60).' dk':($ds<86400?floor($ds/3600).' saa':date('d M Y',strtotime($row['created_at'])));
-                            ?>
-                                <tr id="v-<?php echo $row['id']; ?>">
-                                    <td><?php echo htmlspecialchars($row['phone']); ?></td>
-                                    <td><span class="badge <?php echo $pb['class']; ?>"><?php echo $pb['label']; ?></span></td>
-                                    <td><code><?php echo htmlspecialchars($row['voucher_code']??'—'); ?></code></td>
-                                    <td style="font-size:12px;color:var(--text-dim);"><?php echo htmlspecialchars($row['payment_method']??'—'); ?></td>
-                                    <td><span class="badge <?php echo $sc; ?>"><?php echo $sl; ?></span></td>
-                                    <td style="color:var(--text-dim);font-size:12px;"><?php echo $ms; ?></td>
-                                    <td><button class="btn-ghost-red" onclick="futaVocha(<?php echo $row['id']; ?>)"><i class="fa-solid fa-trash-can"></i></button></td>
-                                </tr>
-                            <?php endwhile; else: ?>
-                                <tr><td colspan="7" class="empty-msg">Hakuna vocha kwa sasa.</td></tr>
-                            <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="divider"></div>
-                    <div class="panel-title" style="margin-bottom:16px;">
-                        <h3><i class="fa-solid fa-users-line"></i> Watumiaji Active Sasa</h3>
-                        <span class="badge live"><i class="fa-solid fa-circle" style="font-size:7px;"></i> &nbsp;<?php echo $count; ?> ACTIVE</span>
-                    </div>
-                    <div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Jina/Simu</th><th>IP Address</th><th>Uptime</th><th>Data</th><th></th></tr></thead>
-                            <tbody>
-                            <?php if(!empty($active_users_list)&&is_array($active_users_list)):
-                                foreach($active_users_list as $u): ?>
-                                <tr>
-                                    <td><?php echo htmlspecialchars($u['user']??'—'); ?></td>
-                                    <td><code><?php echo htmlspecialchars($u['address']??'—'); ?></code></td>
-                                    <td style="font-size:12px;color:var(--text-dim);"><?php echo htmlspecialchars($u['uptime']??'—'); ?></td>
-                                    <td><?php $b=(int)($u['bytes-out']??0); echo $b>1048576?round($b/1048576,1).' MB':round($b/1024,1).' KB'; ?></td>
-                                    <td><button class="btn-ghost-orange" onclick="kataInternet('<?php echo htmlspecialchars($u['user'],ENT_QUOTES); ?>')">Kata</button></td>
-                                </tr>
-                            <?php endforeach; else: ?>
-                                <tr><td colspan="5" class="empty-msg">Hakuna wateja active kwa sasa.</td></tr>
-                            <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="divider"></div>
-                    <div class="panel-title">
-                        <h3><i class="fa-solid fa-bell" style="color:#f59e0b;"></i> Wanaomaliza (Masaa 24)</h3>
-                        <span style="font-family:'Space Mono',monospace;font-size:11px;color:#f59e0b;">⚠️ <?php echo mysqli_num_rows($warning_query); ?> wanamaliza</span>
-                    </div>
-                    <div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Namba ya Simu</th><th>Kifurushi</th><th>Inaisha</th><th>WhatsApp</th><th>Renew</th></tr></thead>
-                            <tbody>
-                            <?php if($warning_query&&mysqli_num_rows($warning_query)>0):
-                                  while($row=mysqli_fetch_assoc($warning_query)):
-                                    $pb=packageBadge($row['package_type']??'');
-                                    $wa=formatWA($row['phone']);
-                                    $msgs=['daily'=>"Habari! Ndugu Mteja, kifurushi chako cha SIKU cha 5G Wi-Fi kinaisha ndani ya masaa 3. Tafadhali Usisahau kufanya malipo ili kuendelea na Huduma yetu. Asante.",'weekly'=>"Habari! Ndugu Mteja, kifurushi chako cha WIKI cha 5G Wi-Fi kinaisha ndani ya masaa 24. Tafadhali Usisahau kufanya malipo ili kuendelea na huduma yetu. Asante.",'monthly'=>"Habari! Ndugu Mteja, kifurushi chako cha MWEZI cha 5G Wi-Fi kinaisha ndani ya masaa 24. Tafadhali Usisahau kufanya malipo ili kuendelea na huduma yetu. Asante."];
-                                    $pkg_key=strtolower($row['package_type']??'monthly');
-                                    $msg=$msgs[$pkg_key]??$msgs['monthly'];
-                            ?>
-                                <tr>
-                                    <td><strong><?php echo htmlspecialchars($row['phone']); ?></strong></td>
-                                    <td><span class="badge <?php echo $pb['class']; ?>"><?php echo $pb['label']; ?></span></td>
-                                    <td style="font-size:12px;color:#f59e0b;font-weight:600;"><i class="fa-solid fa-clock" style="font-size:10px;"></i> <?php echo date('d M, H:i',strtotime($row['expiry_date'])); ?></td>
-                                    <td><a href="https://wa.me/<?php echo $wa; ?>?text=<?php echo urlencode($msg); ?>" target="_blank" class="btn-ghost-orange"><i class="fa-brands fa-whatsapp"></i> Tuma</a></td>
-                                    <td><button class="btn-primary" style="padding:6px 14px;font-size:11px;" onclick="funguaRenewModal('<?php echo htmlspecialchars($row['phone'],ENT_QUOTES); ?>','<?php echo $pb['label']; ?>')"><i class="fa-solid fa-rotate"></i> Renew</button></td>
-                                </tr>
-                            <?php endwhile; else: ?>
-                                <tr><td colspan="5" class="empty-msg">Hakuna wanaomaliza muda.</td></tr>
-                            <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="divider"></div>
-                    <div class="panel-title">
-                        <h3><i class="fa-solid fa-clock" style="color:var(--red);"></i> Wateja Walio-Expire</h3>
-                        <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--red);">❌ <?php echo mysqli_num_rows($expired_query); ?> waliomaliza</span>
-                    </div>
-                    <div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Namba ya Simu</th><th>Iliisha</th><th>Kifurushi</th><th>WhatsApp</th><th>Renew</th></tr></thead>
-                            <tbody>
-                            <?php
-                            $user_info_q = $conn->prepare("SELECT username, phone FROM users WHERE id = ?");
-                            $user_info_q->bind_param("i", $my_id);
-                            $user_info_q->execute();
-                            $user_info = $user_info_q->get_result()->fetch_assoc();
-                            $phone_admin = $user_info['phone'] ?? '0700000000';
-                            $username_admin = $user_info['username'] ?? 'Msimamizi';
-                            if($expired_query&&mysqli_num_rows($expired_query)>0):
-                                while($row=mysqli_fetch_assoc($expired_query)):
-                                    $pb=packageBadge($row['package_type']??'');
-                                    $wa=formatWA($row['phone']);
-                                    $diff=floor((time()-strtotime($row['expiry_date']))/86400);
-                                    if($diff==0)     $dl="<span style='color:#07f793;font-weight:700;font-size:12px;'>LEO</span>";
-                                    elseif($diff==1) $dl="<span style='color:#f59e0b;font-weight:700;font-size:12px;'>JANA</span>";
-                                    else             $dl="<span style='color:var(--red);font-weight:700;font-size:12px;'>{$diff} siku</span>";
-                                    $msg_exp="Habari! Ndugu Mteja wa 5G Wi-Fi, huduma yako imekwisha muda. Tafadhali fanya malipo kupitia namba: {$phone_admin} (Jina: {$username_admin}). Baada ya malipo kukamilika, tutumie picha ya muamala hapa.Ili tuweze kukuunganisha tena na huduma yetu  Asante!";
-                            ?>
-                                <tr>
-                                    <td><strong><?php echo htmlspecialchars($row['phone']); ?></strong></td>
-                                    <td><?php echo $dl; ?></td>
-                                    <td><span class="badge <?php echo $pb['class']; ?>"><?php echo $pb['label']; ?></span></td>
-                                    <td><a href="https://wa.me/<?php echo $wa; ?>?text=<?php echo urlencode($msg_exp); ?>" target="_blank" class="btn-ghost-orange"><i class="fa-brands fa-whatsapp"></i> Tuma</a></td>
-                                    <td><button class="btn-primary" style="padding:6px 14px;font-size:11px;" onclick="funguaRenewModal('<?php echo htmlspecialchars($row['phone'],ENT_QUOTES); ?>','<?php echo $pb['label']; ?>')"><i class="fa-solid fa-rotate"></i> Renew</button></td>
-                                </tr>
-                            <?php endwhile; else: ?>
-                                <tr><td colspan="5" class="empty-msg">Hakuna wateja walio-expire.</td></tr>
-                            <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-            <div class="bottom-section">
-                <section class="panel">
-                    <div class="panel-title"><h3><i class="fa-solid fa-chart-line" style="color:var(--accent2);"></i> Mwenendo wa Wiki</h3></div>
-                    <canvas id="grafuYaMapato" height="140"></canvas>
-                </section>
-                <section class="panel">
-                    <div class="panel-title"><h3><i class="fa-solid fa-server"></i> Hali ya Mfumo</h3></div>
-                    <ul class="status-list">
-                        <li class="status-item">
-                            <span class="status-label"><i class="fa-solid fa-circle" style="color:<?php echo empty($mikrotik_ip) ? 'var(--text-dim)' : ($mikrotik_online?'var(--accent)':'var(--accent3)'); ?>;font-size:8px;"></i> MikroTik</span>
-                            <?php if (empty($mikrotik_ip)): ?>
-                                <span style="color:var(--text-dim);font-size:11px;font-weight:600;" title="Nenda Mipangilio kusajili router yako">HAJASAJILIWA</span>
-                            <?php else: ?>
-                                <span class="<?php echo $mikrotik_online?'val-ok':'val-bad'; ?>"><?php echo $mikrotik_online?'ONLINE':'OFFLINE'; ?></span>
-                            <?php endif; ?>
-                        </li>
-                        <li class="status-item">
-                            <span class="status-label"><i class="fa-solid fa-hashtag"></i> Router ID</span>
-                            <?php if ($mikrotik_router_id !== '' && $mikrotik_router_id !== null): ?>
-                                <span class="val-num" style="cursor:pointer;" title="Bofya kunakili" onclick="nakiliRouterId('<?php echo htmlspecialchars($mikrotik_router_id, ENT_QUOTES); ?>')"><?php echo htmlspecialchars($mikrotik_router_id); ?> <i class="fa-regular fa-copy" style="font-size:10px;opacity:0.6;"></i></span>
-                            <?php else: ?>
-                                <span style="color:var(--text-dim);font-size:11px;font-weight:600;">HAJASAJILIWA</span>
-                            <?php endif; ?>
-                        </li>
-                        <li class="status-item">
-                            <span class="status-label"><i class="fa-solid fa-database"></i> Database</span>
-                            <span class="val-ok">CONNECTED</span>
-                        </li>
-                        <li class="status-item">
-                            <span class="status-label"><i class="fa-solid fa-tower-broadcast"></i> Vituo Online</span>
-                            <span class="val-num"><?php echo $online_stations.'/'.$total_stations; ?></span>
-                        </li>
-                        <li class="status-item">
-                            <span class="status-label"><i class="fa-solid fa-shield-halved"></i> Session</span>
-                            <span class="val-ok">ACTIVE</span>
-                        </li>
-                    </ul>
-                </section>
-            </div>
         </div>
-    </div><!-- END #dashboard -->
+    </div>
+
+    <!-- ── Watumiaji active sasa ── -->
+    <div class="t5-card t5-mb-5">
+        <div class="t5-card-head">
+            <h3><i class="fa-solid fa-users-line" aria-hidden="true"></i> Watumiaji mtandaoni</h3>
+            <span class="t5-xs t5-dim"><?= (int) $count ?> sasa hivi</span>
+        </div>
+        <?php if (!$active_users_list): ?>
+            <div class="t5-card-body">
+                <div class="t5-empty" style="padding:var(--s-5) 0">
+                    <div class="t5-empty-icon"><i class="fa-solid fa-users-line" aria-hidden="true"></i></div>
+                    <h3>Hakuna mtu mtandaoni</h3>
+                    <p>Watumiaji wanaoingia sasa wataonekana hapa.</p>
+                </div>
+            </div>
+        <?php else: ?>
+        <div class="t5-table-scroll">
+            <table class="t5-table t5-table-stack">
+                <thead>
+                    <tr><th>Jina/Simu</th><th>IP</th><th>Uptime</th><th>Data</th><th></th></tr>
+                </thead>
+                <tbody>
+                <?php foreach ($active_users_list as $u): ?>
+                    <tr>
+                        <td data-label="Jina/Simu" class="t5-mono t5-strong"><?= h($u['user'] ?? '—') ?></td>
+                        <td data-label="IP" class="t5-mono t5-sm t5-dim"><?= h($u['address'] ?? '—') ?></td>
+                        <td data-label="Uptime" class="t5-mono t5-sm"><?= h($u['uptime'] ?? '—') ?></td>
+                        <td data-label="Data" class="t5-mono t5-sm t5-dim">
+                            <?= h($u['bytes-in'] ?? '—') ?>
+                        </td>
+                        <td data-label="">
+                            <button class="t5-btn t5-btn-danger t5-btn-sm"
+                                    onclick="kataInternet('<?= h($u['user'] ?? '') ?>')"
+                                    title="Kata mtandao">
+                                <i class="fa-solid fa-plug-circle-xmark"></i>
+                            </button>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- ── Wanaomaliza / Walioisha ── -->
+    <div class="t5-grid t5-grid-2">
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-bell" style="color:var(--warn)" aria-hidden="true"></i>
+                    Wanaomaliza (saa 24)</h3>
+            </div>
+            <?php if (!$warning_query || mysqli_num_rows($warning_query) === 0): ?>
+                <div class="t5-card-body">
+                    <div class="t5-empty" style="padding:var(--s-5) 0">
+                        <div class="t5-empty-icon"><i class="fa-solid fa-bell" aria-hidden="true"></i></div>
+                        <h3>Hakuna anayemaliza</h3>
+                        <p>Wateja wanaoisha ndani ya saa 24 wataonekana hapa.</p>
+                    </div>
+                </div>
+            <?php else: ?>
+            <div class="t5-table-scroll">
+                <table class="t5-table t5-table-stack">
+                    <thead><tr><th>Simu</th><th>Kifurushi</th><th>Inaisha</th><th></th></tr></thead>
+                    <tbody>
+                    <?php while ($w = mysqli_fetch_assoc($warning_query)): ?>
+                        <tr>
+                            <td data-label="Simu" class="t5-mono"><?= h($w['phone']) ?></td>
+                            <td data-label="Kifurushi" class="t5-sm"><?= h($w['package_type']) ?></td>
+                            <td data-label="Inaisha" class="t5-sm t5-dim">
+                                <?= h(date('d/m H:i', strtotime($w['expiry_date']))) ?>
+                            </td>
+                            <td data-label="">
+                                <div class="t5-row">
+                                    <a class="t5-btn t5-btn-ghost t5-btn-sm"
+                                       href="https://wa.me/<?= h(formatWA($w['phone'])) ?>"
+                                       target="_blank" rel="noopener" title="WhatsApp">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                    </a>
+                                    <button class="t5-btn t5-btn-sm"
+                                            onclick="funguaRenewModal('<?= h($w['phone']) ?>','<?= h($w['package_type']) ?>')">
+                                        Renew
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php endif; ?>
+        </div>
+
+        <div class="t5-card">
+            <div class="t5-card-head">
+                <h3><i class="fa-solid fa-clock" style="color:var(--danger)" aria-hidden="true"></i>
+                    Walioisha muda</h3>
+            </div>
+            <?php if (!$expired_query || mysqli_num_rows($expired_query) === 0): ?>
+                <div class="t5-card-body">
+                    <div class="t5-empty" style="padding:var(--s-5) 0">
+                        <div class="t5-empty-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
+                        <h3>Hakuna aliyeisha</h3>
+                        <p>Wateja walioisha muda wataonekana hapa.</p>
+                    </div>
+                </div>
+            <?php else: ?>
+            <div class="t5-table-scroll">
+                <table class="t5-table t5-table-stack">
+                    <thead><tr><th>Simu</th><th>Iliisha</th><th>Kifurushi</th><th></th></tr></thead>
+                    <tbody>
+                    <?php while ($e = mysqli_fetch_assoc($expired_query)): ?>
+                        <tr>
+                            <td data-label="Simu" class="t5-mono"><?= h($e['phone']) ?></td>
+                            <td data-label="Iliisha" class="t5-sm t5-dim">
+                                <?= h(date('d/m H:i', strtotime($e['expiry_date']))) ?>
+                            </td>
+                            <td data-label="Kifurushi" class="t5-sm"><?= h($e['package_type']) ?></td>
+                            <td data-label="">
+                                <div class="t5-row">
+                                    <a class="t5-btn t5-btn-ghost t5-btn-sm"
+                                       href="https://wa.me/<?= h(formatWA($e['phone'])) ?>"
+                                       target="_blank" rel="noopener" title="WhatsApp">
+                                        <i class="fa-brands fa-whatsapp"></i>
+                                    </a>
+                                    <button class="t5-btn t5-btn-sm"
+                                            onclick="funguaRenewModal('<?= h($e['phone']) ?>','<?= h($e['package_type']) ?>')">
+                                        Renew
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
 
 
-    <!-- ══ SECTION 2: VOCHA MFUMO ══ -->
-    <div id="vocha" class="dashboard-section">
+<!-- ══ SEHEMU AMBAZO HAZIJAHAMA BADO ══════════════════════════════
+     Markup ya zamani, imefungwa ndani ya .t5-legacy. CSS yao iko
+     assets/legacy-dashboard.css. Zitahama moja baada ya nyingine. -->
+<div class="t5-legacy">
+    <div id="vocha" class="dashboard-section" data-sehemu hidden>
         <div class="cards-grid vm-cards" style="grid-template-columns:repeat(4,1fr);margin-bottom:24px;">
             <div class="stat-card c1">
                 <div class="stat-label">Vocha Zote</div>
@@ -1003,7 +644,7 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
 
 
     <!-- ══ SECTION 3: VOCHA ZILIZOTUMIKA ══ -->
-    <div id="voucher-used" class="dashboard-section">
+    <div id="voucher-used" class="dashboard-section" data-sehemu hidden>
         <div class="vu-cards">
             <div class="stat-card c1">
                 <div class="stat-label">Jumla Zilizotumika</div>
@@ -1103,7 +744,7 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
 
 
     <!-- ══ SECTION 4: MIPANGILIO ══ -->
-    <div id="mipangilio" class="dashboard-section">
+    <div id="mipangilio" class="dashboard-section" data-sehemu hidden>
 
         <!-- 1) BEI ZA VIFURUSHI (CRUD) -->
         <section class="panel">
@@ -1478,7 +1119,7 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
     </div><!-- END #mipangilio -->
 
 
-    <footer class="footer">© <?php echo date('Y'); ?> Tech 5G Wi-Fi Billing System &nbsp;·&nbsp; Haki zote zimehifadhiwa</footer>
+
 </main>
 <!-- ══════════════════════════════════════
      MODALS
@@ -1753,7 +1394,18 @@ code{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);back
 <!-- Print Area -->
 <div id="vmPrintArea" style="display:none;"></div>
 
+</div>
+
+<footer class="t5-xs t5-dim" style="text-align:center;padding:var(--s-5) 0 var(--s-3)">
+    &copy; <?= date('Y') ?> Tech5G Wi-Fi Billing System &middot; Haki zote zimehifadhiwa
+</footer>
+
+<?php
+ob_start();
+?>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+
 // ══ TOAST ══
 function showToast(msg, type='success') {
     const icons={success:'fa-circle-check',error:'fa-circle-xmark',warning:'fa-triangle-exclamation',info:'fa-circle-info'};
@@ -1772,16 +1424,27 @@ function nakiliRouterId(routerId) {
 
 // ══ SECTIONS ══
 function onyeshaSection(id) {
-    document.querySelectorAll('.dashboard-section').forEach(s=>s.classList.remove('active'));
-    document.querySelectorAll('.sidebar-menu li').forEach(l=>l.classList.remove('active'));
-    const s=document.getElementById(id);
-    if(s) s.classList.add('active');
-    const n=document.getElementById('nav-'+id);
-    if(n) n.classList.add('active');
-    const titles={'dashboard':'Usimamizi wa Wi-Fi','vocha':'Vocha Mfumo','voucher-used':'Vocha Zilizotumika','mipangilio':'Mipangilio'};
-    document.getElementById('page-title').textContent=titles[id]||'Dashboard';
-    if(window.innerWidth<769) document.getElementById('sidebar').classList.remove('active');
+    // Sehemu NNE: moja mpya (.t5-tab) na tatu za zamani (.t5-legacy).
+    // Tunatumia `hidden` kwa zote ili mifumo miwili isipigane -
+    // CSS ya zamani ya `.dashboard-section.active` imefungwa chini ya
+    // .t5-legacy, hivyo haiwezi kulazimisha display:block hapa.
+    document.querySelectorAll('[data-sehemu]').forEach(function (el) {
+        el.hidden = (el.id !== id);
+        el.classList.toggle('active', el.id === id);
+    });
+    document.querySelectorAll('[data-tab]').forEach(function (b) {
+        b.classList.toggle('t5-btn-primary', b.dataset.tab === id);
+    });
+    try { localStorage.setItem('t5_sehemu', id); } catch (e) {}
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+// Rudisha sehemu aliyokuwa nayo mara ya mwisho.
+document.addEventListener('DOMContentLoaded', function () {
+    var s = null;
+    try { s = localStorage.getItem('t5_sehemu'); } catch (e) {}
+    if (s && document.getElementById(s)) onyeshaSection(s);
+});
 
 // ══ SIDEBAR ══
 const sidebar=document.getElementById('sidebar');
@@ -1795,32 +1458,63 @@ document.addEventListener('click',function(e){
 function funguaModal(id){document.getElementById(id).classList.add('active');}
 function fungaModal(id){document.getElementById(id).classList.remove('active');}
 
-// ══ GRAFU ══
-const ctx=document.getElementById('grafuYaMapato').getContext('2d');
-new Chart(ctx,{
-    type:'line',
-    data:{
-        labels:<?php echo json_encode($grafu_labels); ?>,
-        datasets:[{
-            label:'Mapato (Tsh)',
-            data:<?php echo json_encode($grafu_data); ?>,
-            backgroundColor:'rgba(7,247,147,0.06)',
-            borderColor:'#07f793',
-            borderWidth:2,tension:0.4,fill:true,
-            pointBackgroundColor:'#07f793',
-            pointBorderColor:'#0a1628',
-            pointBorderWidth:2,pointRadius:4
-        }]
-    },
-    options:{
-        responsive:true,
-        plugins:{legend:{display:false}},
-        scales:{
-            x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(255,255,255,0.45)',font:{size:10}}},
-            y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(255,255,255,0.45)',font:{size:10}},beginAtZero:true}
+// ══ GRAFU: mwenendo wa wiki ══
+//
+// Canvas ipo TU kama kuna mapato (vinginevyo tunaonyesha empty state),
+// hivyo lazima tuangalie kabla ya getContext - bila hivyo ni
+// "Cannot read properties of null" na JS YOTE ya ukurasa inakufa.
+(function () {
+    var el = document.getElementById('grafuWiki');
+    if (!el || typeof Chart === 'undefined') return;
+
+    new Chart(el.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: <?php echo json_encode($grafu_labels); ?>,
+            datasets: [{
+                label: 'Mapato (TSh)',
+                data: <?php echo json_encode($grafu_data); ?>,
+                // --chart-1 ya mfumo (imepimwa kwa validate_palette.js)
+                borderColor: '#2450C4',
+                backgroundColor: 'rgba(36,80,196,0.08)',
+                borderWidth: 2,
+                tension: 0.35,
+                fill: true,
+                pointBackgroundColor: '#2450C4',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },   // series MOJA - hakuna haja ya legend
+                tooltip: {
+                    backgroundColor: '#141B23',
+                    padding: 10,
+                    displayColors: false,
+                    callbacks: {
+                        label: function (c) {
+                            return 'TSh ' + Number(c.parsed.y).toLocaleString();
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false },
+                     ticks: { color: '#616E80', font: { size: 11 } } },
+                y: { beginAtZero: true,
+                     grid: { color: '#EDF1F7' },
+                     border: { display: false },
+                     ticks: { color: '#616E80', font: { size: 11 },
+                              callback: function (v) { return Number(v).toLocaleString(); } } }
+            }
         }
-    }
-});
+    });
+})();
 
 // ══ HARIRI KIFURUSHI (dashboard quick edit) ══
 function haririKifurushi(id,jina,bei){
@@ -2349,7 +2043,7 @@ function mpSaveWhitelist(e){
     })
     .catch(()=>showToast('Tatizo la mtandao.','error'));
 }
-</script>
 
-</body>
-</html>
+</script>
+<?php
+t5Foot(ob_get_clean());

@@ -93,6 +93,8 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
     $jina_mtumiaji = $_SESSION['username'] ?? '';
     $sub     = $opts['sub']     ?? '';
     $vitendo = $opts['vitendo'] ?? '';
+    // CSS za ziada (mfano legacy-dashboard.css wakati wa kuhama).
+    $css_za_ziada = $opts['css'] ?? [];
 ?>
 <!DOCTYPE html>
 <html lang="sw">
@@ -108,6 +110,9 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/tech5g.css">
+<?php foreach ($css_za_ziada as $__c): ?>
+<link rel="stylesheet" href="<?= h($__c) ?>">
+<?php endforeach; ?>
 </head>
 <body>
 <div class="t5-shell" data-t5-shell data-nav="closed">

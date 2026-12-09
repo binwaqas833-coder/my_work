@@ -671,6 +671,11 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 .t5-skel-title { height: 20px; width: 40%; margin-bottom: var(--s-3); }
 .t5-skel-w-70 { width: 70%; } .t5-skel-w-50 { width: 50%; } .t5-skel-w-90 { width: 90%; }
 
+/* Tab panels: `hidden` ndiyo mamlaka. Hakuna class ya ".active"
+   inayolazimisha display - mifumo miwili ikipigana, mmoja hushinda
+   kimya kimya na sehemu mbili zinaonekana kwa pamoja. */
+.t5-tab[hidden], [data-sehemu][hidden] { display: none !important; }
+
 /* ==========================================================================
    14. UTILITIES (ndogo kwa makusudi)
    ========================================================================== */
