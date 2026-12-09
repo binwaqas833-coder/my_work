@@ -22,6 +22,14 @@
  * secret pekee humwacha mteja aliye ndani akiendelea mpaka ajikate
  * mwenyewe - kwa router iliyoachwa wazi, siku nyingi.
  *
+ * AWAMU MBILI, kwa makusudi:
+ *   1. Waliokwisha muda  -> kukatwa.
+ *   2. Waliolipa lakini router haiwajui -> kusawazishwa.
+ * Mbili hizi ni kinyume cha kila moja, na zote mbili ni uongo wa
+ * database ukiachwa: "amekatwa" akiwa mtandaoni, au "yuko hai" akiwa
+ * amekatwa. Awamu ya pili ndiyo inayomwokoa mteja aliyelipa pale
+ * router ilikuwa chini.
+ *
  * ENDESHA:
  *   set -a; . /var/www/tech5g/private/secrets.env; set +a
  *   php /var/www/tech5g/app/ppp_expire.php
@@ -150,6 +158,73 @@ foreach ($wateja as $m) {
 
 pppLog(sprintf('JUMLA: %d zimekatwa, %d router haipatikani, %d lango limekataa, %d makosa (kati ya %d).',
     $imekatwa, $router_chini, $lango_kataa, $makosa, count($wateja)));
+
+// ══════════════════════════════════════════════════════════════════
+//  AWAMU YA PILI: wateja WALIOLIPA ambao router haiwajui
+// ══════════════════════════════════════════════════════════════════
+// Hawa ni kinyume cha wa juu: wamelipa, muda haujaisha, database
+// inasema 'active' - lakini imesawazishwa=0, kwa hiyo secret yao
+// kwenye router inaweza kuwa bado disabled au haipo kabisa. Mteja
+// AMELIPA na hana intaneti.
+//
+// Hutokea pale malipo yakikamilika router ikiwa chini, au lango la
+// kuandika likikataa kwa sababu snapshot haikutulia. Bila awamu hii
+// mtu ANGELAZIMIKA kuona na kubonyeza "Sawazisha" - na hakuna
+// anayeangalia ukurasa kila dakika tano.
+$kusawazisha = pppWanaohitajiKusawazishwa($conn);
+if ($kusawazisha) {
+    pppLog(sprintf('KUSAWAZISHA: wateja %d waliolipa lakini router haiwajui.',
+        count($kusawazisha)));
+    $sawa = 0; $imeshindikana = 0;
+
+    foreach ($kusawazisha as $m) {
+        $jina = $m['username'];
+        try {
+            $API = pppRouterApi($conn, (int) $m['user_id'], (int) $m['router_id']);
+            if ($API === null) {
+                $imeshindikana++;
+                pppLog("  $jina: router haipatikani - itajaribiwa tena.");
+                continue;
+            }
+
+            // pppSyncCustomer inahitaji jina la profile na nywila halisi.
+            $st = $conn->prepare("SELECT c.*, p.jina AS profile_jina
+                                    FROM ppp_customers c
+                                    JOIN ppp_profiles p ON p.id = c.profile_id
+                                   WHERE c.id = ? LIMIT 1");
+            $cid = (int) $m['id'];
+            $st->bind_param('i', $cid);
+            $st->execute();
+            $kamili = $st->get_result()->fetch_assoc();
+            $st->close();
+            if (!$kamili) { $imeshindikana++; $API->disconnect(); continue; }
+
+            $kosa = null;
+            $ok = pppSyncCustomer($conn, (int) $m['user_id'], $kamili,
+                                  mt_decrypt($kamili['password_enc']), $API, $kosa);
+            $API->disconnect();
+
+            if ($ok) { $sawa++; pppLog("  $jina: amesawazishwa."); }
+            else     { $imeshindikana++; pppLog("  $jina: $kosa"); }
+
+        } catch (Throwable $e) {
+            $imeshindikana++;
+            pppLog("  $jina: KOSA - " . $e->getMessage());
+        }
+    }
+
+    pppLog(sprintf('KUSAWAZISHA JUMLA: %d wamesawazishwa, %d wameshindikana.',
+        $sawa, $imeshindikana));
+
+    // Mteja aliyelipa na hana intaneti ni tatizo la kulipiwa fedha.
+    if ($imeshindikana > 0) {
+        logSystemError($conn, 'ppp_expire.php',
+            "Wateja $imeshindikana WALIOLIPA hawajaingia kwenye router. "
+          . 'Wana muda uliobaki lakini hawana intaneti.',
+            ['context' => ['imeshindikana' => $imeshindikana,
+                           'wamesawazishwa' => $sawa]]);
+    }
+}
 
 // Router iliyokaa chini ni tatizo la kweli: mteja asiyelipa bado
 // anatumia intaneti. Baada ya kikomo, inaandikwa kwenye error_logs

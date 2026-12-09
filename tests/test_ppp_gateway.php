@@ -55,7 +55,8 @@ $conn->query("CREATE TABLE ppp_customers (
     malipo_ya_mwisho_tarehe DATETIME NULL, malipo_ya_mwisho_kiasi DECIMAL(12,2) NULL,
     hali ENUM('active','suspended','disabled','expired') DEFAULT 'active',
     imesawazishwa TINYINT(1) DEFAULT 0, mikrotik_id VARCHAR(50) NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)");
 $conn->query("CREATE TABLE ppp_payments (
     id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, customer_id INT NOT NULL,
     kiasi DECIMAL(12,2) NOT NULL, simu VARCHAR(20) NOT NULL,
@@ -385,3 +386,53 @@ $waliokwisha = pppWaliokwishaMuda($conn, 7);
 $majina = array_column($waliokwisha, 'username');
 thibitisha(!in_array('kaisha', $majina, true),
     "aliyekatwa hatokei tena kwenye orodha ya kukatwa");
+
+// ─────────────────────────────────────────────────────────────
+kikundi('PPPoE: malipo yakishindikana routerni, HAIFICHWI');
+
+// Mteja aliyelipa, router ikikataa: database HAIPASWI kusema yuko
+// hai kimya kimya. Hii ni hitilafu iliyopatikana 2026-12-09 baada
+// ya kuendesha validator - imesawazishwa ilibaki 1, kwa hiyo kitufe
+// cha Sawazisha (kinaonekana kwa 0 pekee) hakikuonekana, na mteja
+// aliyelipa alikaa bila intaneti bila mtu kujua.
+$conn->query("INSERT INTO ppp_customers (id,user_id,router_id,profile_id,plan_id,username,password_enc,paid_until,hali,imesawazishwa)
+              VALUES (30,7,1,1,1,'alilipa','x','2026-12-25 00:00:00','active',1)");
+$conn->query("INSERT INTO ppp_payments (user_id,customer_id,kiasi,simu,order_reference,siku)
+              VALUES (7,30,30000,'0713','PPP-ROUTERCHINI',30)");
+
+// Router haipatikani kabisa (API = null)
+$r = pppCompletePayment($conn, 7, (int) $conn->query(
+    "SELECT id FROM ppp_payments WHERE order_reference='PPP-ROUTERCHINI'")->fetch_row()[0],
+    'SNP-RC', null);
+thibitisha($r['ok'] === true, 'malipo YANAKAMILIKA hata router ikiwa chini');
+thibitisha($r['mpya'] === true, 'na siku zimeongezwa');
+thibitisha(!empty($r['onyo']), 'LAKINI onyo limetolewa');
+linganisha(0, (int) $conn->query("SELECT imesawazishwa FROM ppp_customers
+                                   WHERE id=30")->fetch_row()[0],
+    'imesawazishwa=0: kitufe cha Sawazisha kitaonekana');
+
+// Na cron inamwona
+$wa = pppWanaohitajiKusawazishwa($conn);
+thibitisha(in_array('alilipa', array_column($wa, 'username'), true),
+    'cron inamwona mteja aliyelipa ambaye router haimjui');
+
+// Aliyekwisha muda HAYUMO kwenye orodha ya kusawazishwa
+$conn->query("INSERT INTO ppp_customers (id,user_id,router_id,profile_id,plan_id,username,password_enc,paid_until,hali,imesawazishwa)
+              VALUES (31,7,1,1,1,'kaishamuda','x','2026-11-01 00:00:00','active',0)");
+$wa = pppWanaohitajiKusawazishwa($conn);
+thibitisha(!in_array('kaishamuda', array_column($wa, 'username'), true),
+    'aliyekwisha muda HAYUMO - huyo ni wa kukatwa, siyo wa kusawazishwa');
+
+// Lango likikataa (router ipo lakini backup hailingani): vivyo hivyo
+$conn->query("UPDATE ppp_customers SET imesawazishwa=1 WHERE id=30");
+$conn->query("DELETE FROM router_config_backups");
+$conn->query("INSERT INTO ppp_payments (user_id,customer_id,kiasi,simu,order_reference,siku)
+              VALUES (7,30,30000,'0713','PPP-LANGOKATAA',30)");
+$bandia3 = new RouterBandia();
+$r = pppCompletePayment($conn, 7, (int) $conn->query(
+    "SELECT id FROM ppp_payments WHERE order_reference='PPP-LANGOKATAA'")->fetch_row()[0],
+    'SNP-LK', $bandia3);
+thibitisha($r['ok'] === true, 'lango likikataa, malipo YANABAKI');
+linganisha(0, (int) $conn->query("SELECT imesawazishwa FROM ppp_customers
+                                   WHERE id=30")->fetch_row()[0],
+    'na mteja anawekwa kwenye orodha ya kusawazishwa');

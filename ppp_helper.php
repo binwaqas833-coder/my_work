@@ -575,17 +575,74 @@ function pppCompletePayment($conn, int $user_id, int $payment_id,
     }
 
     // Router ni hatua ya pili, na kushindwa kwake HAKUFUTI malipo.
+    //
+    // LAKINI: kushindwa LAZIMA kuonekane. Hapo awali hapa
+    // imesawazishwa ilibaki 1, kwa hiyo database ilisema 'active'
+    // wakati secret ya router ilikuwa bado disabled - mteja ALILIPA
+    // na hana intaneti, kitufe cha "Sawazisha" HAKIONEKANI (kinaonekana
+    // kwa imesawazishwa=0 pekee), na hakuna kinachojaribu tena.
+    //
+    // Hii ni kinyume cha kanuni ileile ya kukata muda: database
+    // haipaswi kusema amekatwa akiwa mtandaoni, WALA kusema yuko hai
+    // akiwa amekatwa. Kuiweka 0 kunaleta kitufe na jaribio la cron.
     $onyo = null;
-    if ($API !== null) {
+    if ($API === null) {
+        pppWekaHaijasawazishwa($conn, $user_id, $cid);
+        $onyo = 'Malipo yamehifadhiwa, LAKINI router haipatikani - '
+              . 'mteja hataingia mpaka asawazishwe.';
+    } else {
         $m['paid_until'] = $baada;
         $m['hali']       = 'active';
         $kosa_r = null;
-        if (!pppActivateCustomer($conn, $user_id, $m, $API, $kosa_r))
+        if (!pppActivateCustomer($conn, $user_id, $m, $API, $kosa_r)) {
+            pppWekaHaijasawazishwa($conn, $user_id, $cid);
             $onyo = 'Malipo yamehifadhiwa, LAKINI router haijarekebishwa: ' . $kosa_r;
+        }
     }
 
     return ['ok' => true, 'kosa' => null, 'mpya' => true,
             'paid_until' => $baada, 'onyo' => $onyo];
+}
+
+/**
+ * Humweka mteja kama "hajasawazishwa", ili kitufe cha Sawazisha
+ * kionekane na cron ijaribu tena.
+ *
+ * Ni UPDATE ya safu moja, lakini ipo kama function kwa sababu kila
+ * njia inayoshindwa kuandika kwenye router LAZIMA iiite. Kuiacha
+ * kwenye njia moja ndiyo ilivyofanya mteja aliyelipa akose intaneti
+ * kimya kimya.
+ */
+function pppWekaHaijasawazishwa($conn, int $user_id, int $customer_id): void
+{
+    try {
+        $st = $conn->prepare('UPDATE ppp_customers SET imesawazishwa = 0
+                               WHERE id = ? AND user_id = ?');
+        $st->bind_param('ii', $customer_id, $user_id);
+        $st->execute();
+        $st->close();
+    } catch (Throwable $e) {
+        // Hii haipaswi kuzuia malipo yaliyokwisha hifadhiwa.
+    }
+}
+
+/**
+ * Wateja wanaopaswa kuwa mtandaoni lakini router haijui: wamelipa
+ * (hali='active', muda haujaisha) na imesawazishwa=0.
+ *
+ * Hawa ni wa kujaribiwa tena, siyo wa kukatwa.
+ */
+function pppWanaohitajiKusawazishwa($conn, int $kikomo = 100): array
+{
+    $st = $conn->prepare("SELECT * FROM ppp_customers
+                           WHERE hali = 'active' AND imesawazishwa = 0
+                             AND (paid_until IS NULL OR paid_until > NOW())
+                        ORDER BY updated_at ASC LIMIT ?");
+    $st->bind_param('i', $kikomo);
+    $st->execute();
+    $out = $st->get_result()->fetch_all(MYSQLI_ASSOC);
+    $st->close();
+    return $out;
 }
 
 /**
