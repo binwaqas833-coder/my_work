@@ -39,10 +39,15 @@
  * ── TUNAJARIBU NINI ──
  *
  *   payload : body | {ts}.{body} | {id}.{ts}.{body}
- *   ufunguo : siri kamili | bila 'whsec_' | base64_decode(bila prefix)
+ *   ufunguo : siri kamili | bila 'whsec_' | base64_decode | hex2bin
  *   usimbaji: hex | base64
  *
- * 3 x 3 x 2 = 18. Kila moja ni hash_hmac moja - gharama si kitu.
+ * 3 x 4 x 2 = 24. Kila moja ni hash_hmac moja - gharama si kitu.
+ *
+ * `hex2bin` iliongezwa baada ya kuona siri HALISI: sehemu ya baada ya
+ * 'whsec_' ni herufi 48 za HEX. Lango linaloandika siri kwa hex huwa
+ * linamaanisha BYTES, hivyo hex2bin ni muundo unaowezekana ZAIDI
+ * kuliko base64 kwa siri ya namna hii.
  *
  * Tunalinganisha kwa hash_equals() (siyo ===) ili tusitoe taarifa
  * kwa muda wa kulinganisha.
@@ -162,6 +167,18 @@ function kliqoFunguoZaSiri(string $siri): array
         if ($raw !== false && $raw !== '') {
             $funguo['base64'] = $raw;
         }
+
+        // Siri yetu halisi ni HEX (herufi 48 za 0-9a-f), siyo base64.
+        // Lango linaloandika siri kwa hex huwa linamaanisha BYTES, na
+        // likizihesabu kama bytes ufunguo ni hex_decode - siyo string
+        // ya hex. Hii ni muundo wa NNE wa ufunguo, na kwa siri ya hex
+        // ndiyo inayowezekana zaidi kuliko base64.
+        if (preg_match('/^(?:[0-9a-f]{2})+$/i', $bila)) {
+            $hexraw = @hex2bin($bila);
+            if ($hexraw !== false && $hexraw !== '') {
+                $funguo['hex_decode'] = $hexraw;
+            }
+        }
     }
 
     return $funguo;
@@ -170,13 +187,14 @@ function kliqoFunguoZaSiri(string $siri): array
 /**
  * Thibitisha. Inarudisha muundo uliolingana, au null.
  *
- * @return array{ok:bool, scheme:?string, sababu:string, ts:?int, saini_zilizoonekana:int}
+ * @return array{ok:bool, scheme:?string, header:?string, sababu:string,
+ *               ts:?int, saini_zilizoonekana:int}
  */
 function kliqoWebhookVerify(string $raw, array $server, string $siri,
                             int $max_age = 300, ?string $pin = null): array
 {
     $jibu = ['ok' => false, 'scheme' => null, 'sababu' => '',
-             'ts' => null, 'saini_zilizoonekana' => 0];
+             'ts' => null, 'saini_zilizoonekana' => 0, 'header' => null];
 
     if ($siri === '') {
         $jibu['sababu'] = 'hakuna_siri';
@@ -225,6 +243,7 @@ function kliqoWebhookVerify(string $raw, array $server, string $siri,
                         // muda wake ulikataliwa, hivyo kutupima.
                         $jibu['ok']     = true;
                         $jibu['scheme'] = $scheme;
+                        $jibu['header'] = $t['header'];
                         $jibu['sababu'] = 'imethibitishwa';
 
                         if ($ts !== null) {

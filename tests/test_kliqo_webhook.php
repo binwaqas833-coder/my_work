@@ -96,6 +96,44 @@ $r = kliqoWebhookVerify($BODY, [
 ], $SIRI);
 thibitisha($r['ok'], 'saini halali kati ya nyingi inapatikana');
 
+kikundi('Webhook: ufunguo wa hex');
+
+// Siri HALISI ya Kliqo ni 'whsec_' + herufi 48 za HEX. Lango
+// linaloandika siri kwa hex huwa linamaanisha BYTES, hivyo hex2bin ni
+// muundo unaowezekana ZAIDI kuliko base64 kwa siri ya namna hii.
+//
+// Siri hapa ni YA KUBUNI yenye MUUNDO ule ule (herufi 48 za hex).
+// Siri halisi HAIINGII kwenye faili inayoenda git - hiyo ni kanuni,
+// na nilikaribia kuivunja hapa.
+$SIRI_HEX = 'whsec_' . str_repeat('ab', 24);
+$kh = hex2bin(substr($SIRI_HEX, 6));
+thibitisha($kh !== false && strlen($kh) === 24, 'siri ya hex inasimbuliwa kuwa byte 24');
+
+$sig = saini($TS . '.' . $BODY, $kh, 'hex');
+$r = kliqoWebhookVerify($BODY, [
+    'HTTP_X_KLIQO_SIGNATURE' => $sig,
+    'HTTP_X_KLIQO_TIMESTAMP' => $TS,
+], $SIRI_HEX);
+thibitisha($r['ok'], 'ufunguo wa hex2bin + ts.body + hex inakubaliwa');
+linganisha('ts.body|hex_decode|hex', $r['scheme'], 'muundo wa hex unatambuliwa kwa jina');
+
+$sig = saini('evt_abc123.' . $TS . '.' . $BODY, $kh, 'base64');
+$r = kliqoWebhookVerify($BODY, [
+    'HTTP_WEBHOOK_ID'        => 'evt_abc123',
+    'HTTP_WEBHOOK_TIMESTAMP' => $TS,
+    'HTTP_WEBHOOK_SIGNATURE' => 'v1,' . $sig,
+], $SIRI_HEX);
+thibitisha($r['ok'], 'ufunguo wa hex2bin + Svix payload + base64 inakubaliwa');
+
+// Siri ya hex ya MSHAMBULIAJI, muundo ule ule: INAKATALIWA.
+$SIRI_HEX_M = 'whsec_' . str_repeat('cd', 24);
+$sig = saini($TS . '.' . $BODY, hex2bin(substr($SIRI_HEX_M, 6)), 'hex');
+$r = kliqoWebhookVerify($BODY, [
+    'HTTP_X_KLIQO_SIGNATURE' => $sig,
+    'HTTP_X_KLIQO_TIMESTAMP' => $TS,
+], $SIRI_HEX);
+thibitisha($r['ok'] === false, 'siri ya hex ya mshambuliaji INAKATALIWA');
+
 kikundi('Webhook: HOJA YA USALAMA - siri tofauti inakataliwa KWA MIUNDO YOTE');
 
 // Hili ni jaribio muhimu kuliko yote kwenye faili hii. Kama kujaribu
@@ -112,6 +150,12 @@ $miundo = [
     [$TS . '.' . $BODY,                 $bila_m,               'base64', 'bila prefix'],
     [$TS . '.' . $BODY,                 $kb_m,                 'hex',    'base64 key hex'],
 ];
+if (preg_match('/^(?:[0-9a-f]{2})+$/i', $bila_m)) {
+    $kh_m = hex2bin($bila_m);
+    if ($kh_m !== false && $kh_m !== '') {
+        $miundo[] = [$TS . '.' . $BODY, $kh_m, 'hex', 'hex key'];
+    }
+}
 
 foreach ($miundo as [$p, $k, $e, $jina]) {
     $r = kliqoWebhookVerify($BODY, [

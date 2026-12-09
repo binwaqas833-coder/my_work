@@ -190,9 +190,11 @@ if (!$imethibitishwa) {
 if (!KLIQO_WEBHOOK_STRICT) {
     logSystemError($conn, 'kliqo_webhook.php',
         'MUUNDO WA SAINI YA KLIQO UMEJULIKANA: ' . $uth['scheme']
+      . ' (header: ' . $uth['header'] . ')'
       . ' -- weka KLIQO_WEBHOOK_SIG_SCHEME="' . $uth['scheme'] . '" kwenye secrets.env '
       . 'na FPM pool, kisha reload. Baada ya hapo saini mbaya itapata 401.', [
-        'context' => ['scheme' => $uth['scheme'], 'aina' => mb_substr($aina, 0, 60)],
+        'context' => ['scheme' => $uth['scheme'], 'header' => $uth['header'],
+                      'aina' => mb_substr($aina, 0, 60)],
     ]);
 }
 
