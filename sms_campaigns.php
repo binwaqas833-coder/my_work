@@ -32,6 +32,48 @@ $is_admin = (($_SESSION['role'] ?? '') === 'admin');
 $toast    = null;
 $toast_ni = 'ok';
 
+// ══════════════════════════════════════════════════════════════════
+//  LANGO: KAMPENI NI ZA ADMIN PEKEE
+// ══════════════════════════════════════════════════════════════════
+// Limewekwa KABLA ya kushughulikia POST kwa makusudi, hivyo
+// linazuia pia ombi la POST lililoundwa kwa mkono - siyo kitufe
+// kilichofichwa pekee. Sera yenyewe imo kwenye
+// smsCampRuhusaKutuma(), siyo hapa.
+if (!smsCampRuhusaKutuma($is_admin)) {
+    pppHead('Kampeni za SMS');
+    ?>
+    <body>
+    <div class="wrap">
+        <div class="card head">
+            <div>
+                <h1><i class="fas fa-bullhorn"></i>Kampeni za SMS</h1>
+                <div class="sub">Zinahitaji ruhusa ya admin</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+                <a href="user_dashboard.php" class="btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
+                <a href="sms_wallet.php" class="btn"><i class="fas fa-chart-pie"></i> Matumizi yangu</a>
+            </div>
+        </div>
+        <div class="card empty">
+            <i class="fas fa-lock"></i>
+            <strong>Kampeni zinatumwa na admin</strong>
+            SMS zinalipiwa kutoka pochi moja ya Tech5G, hivyo matangazo
+            ya wingi yanapitia admin. Unahitaji kutuma ujumbe kwa wateja
+            wako? Wasiliana na admin.
+            <div class="hint" style="margin-top:14px;">
+                SMS za kiautomatiki &mdash; onyo la kuisha muda, taarifa ya
+                kukatwa, na uthibitisho wa malipo &mdash; zinaendelea kama
+                kawaida kwa wateja wako. Unaweza kuona matumizi yako yote
+                kwenye <a href="sms_wallet.php">Matumizi yangu</a>.
+            </div>
+        </div>
+    </div>
+    </body>
+    </html>
+    <?php
+    exit();
+}
+
 // ── Vitendo ──
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $kitendo = $_POST['kitendo'] ?? '';

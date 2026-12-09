@@ -54,6 +54,46 @@ if (!defined('SMS_CAMP_BATCH')) define('SMS_CAMP_BATCH', 50);
 /** Kikomo cha orodha. Kinga ya kuandika rekodi laki moja kwa bahati mbaya. */
 if (!defined('SMS_CAMP_KIKOMO')) define('SMS_CAMP_KIKOMO', 5000);
 
+/**
+ * KAMPENI NI ZA ADMIN PEKEE.
+ *
+ * ── KWA NINI ──
+ *
+ * Kliqo wana pochi MOJA ya biashara yote ya Tech5G. Hakuna pochi kwa
+ * kila reseller. Hivyo kampeni ya reseller inatumia PESA ZA TECH5G,
+ * siyo zake.
+ *
+ * Bila lango hili, kila reseller angeweza kutuma kampeni kwa wateja
+ * wake WOTE, mara nyingi apendavyo. Kinga ya nakala ni ya KAMPENI
+ * MOJA, hivyo kampeni MPYA kwa watu wale wale ni gharama mpya kila
+ * mara. Mmoja angeweza kumaliza salio kwa matangazo yake, na dalili
+ * ya kwanza ingekuwa 402 inayosimamisha kampeni ya mtu MWINGINE.
+ *
+ * SMS za KIAUTOMATIKI (onyo la kuisha, taarifa ya kukatwa,
+ * uthibitisho wa malipo) HAZIGUSWI na lango hili: hizo ni huduma ya
+ * Tech5G ikifanya kazi, na ni sawa Tech5G kuzilipia. Lango ni kwa
+ * matangazo ya hiari pekee.
+ *
+ * ── HII NI HATUA YA MUDA ──
+ *
+ * Suluhisho la kudumu ni kujua NANI ANALIPA: Tech5G kwa mipaka, au
+ * reseller kutoka salio lake. Hilo ni uamuzi wa kibiashara, siyo wa
+ * kiufundi, na linagusa pesa - hivyo halikubahatishwa. Mara
+ * ukiamuliwa, badilisha HAPA (sehemu moja), siyo kwenye ukurasa.
+ */
+if (!defined('SMS_CAMP_ADMIN_PEKEE')) define('SMS_CAMP_ADMIN_PEKEE', true);
+
+/**
+ * Je mtumiaji huyu anaruhusiwa kutengeneza/kutuma kampeni?
+ *
+ * Ipo kama function yenye jina ili sera iwe SEHEMU MOJA
+ * inayojaribiwa, badala ya `if` iliyotapakaa kwenye ukurasa.
+ */
+function smsCampRuhusaKutuma(bool $is_admin): bool
+{
+    return SMS_CAMP_ADMIN_PEKEE ? $is_admin : true;
+}
+
 // ══════════════════════════════════════════════════════════════════
 //  1. KUBINAFSISHA
 // ══════════════════════════════════════════════════════════════════

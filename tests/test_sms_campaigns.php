@@ -46,6 +46,16 @@ linganisha(['balance','due_date'],
     smsCampVigezoVisivyojulikana('TSh {{balance}} kabla ya {{due_date}}'),
     'vigezo vingi visivyojulikana vinanaswa');
 
+kikundi('Kampeni: lango la admin');
+
+// Kliqo wana pochi MOJA ya Tech5G. Kampeni ya reseller inatumia PESA
+// ZA TECH5G, siyo zake - hivyo kwa sasa ni za admin pekee. Sera ipo
+// kwenye function moja ili ibadilishwe sehemu moja siku uamuzi wa
+// "nani analipa" ukifanywa.
+thibitisha(SMS_CAMP_ADMIN_PEKEE === true, 'kampeni ni za admin pekee kwa sasa');
+thibitisha(smsCampRuhusaKutuma(true) === true,  'admin ANARUHUSIWA');
+thibitisha(smsCampRuhusaKutuma(false) === false, 'reseller HAARUHUSIWI');
+
 kikundi('Kampeni: KANUNI YA KUSIMAMA (muhimu kuliko zote)');
 
 // Kosa la AKAUNTI: ni kweli kwa WOTE waliobaki -> SIMAMA.
