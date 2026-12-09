@@ -219,4 +219,92 @@ echo "[$ts] JUMLA: vocha {$jumla_zilizokatwa} zimezimwa, "
    . "session {$jumla_session} zimekatwa, cookie {$jumla_cookie} zimefutwa, "
    . "{$jumla_zilizoshindwa} zitajaribiwa tena.\n";
 
+// ══════════════════════════════════════════════════════════════════
+//  AWAMU YA PILI: ONYO kwa vocha za WIKI na MWEZI pekee
+// ══════════════════════════════════════════════════════════════════
+//
+// Awamu ya kwanza inakata vocha zilizokwisha. Hii inaonya zile
+// zinazokaribia - na ni ya KUZUIA: mteja aliyeendelea ni bora kuliko
+// mteja aliyekatika.
+//
+// ── KWA NINI SIKU MOJA HAIPATI ONYO ──
+//
+// Vocha 4,817 kati ya 5,061 ni za SIKU MOJA. Onyo kwa hizo
+// lingemfikia mteja masaa machache baada ya kununua: hakuna
+// kinachoweza kufanywa nalo, na ni SMS inayolipiwa. Onyo lina maana
+// tu pale muda ni mrefu kiasi mteja aweze kupanga. Hivyo
+// duration_days >= 7 PEKEE.
+//
+// ── DIRISHA LINAFUATA UREFU WA VOCHA ──
+//
+//   mwezi (>=30) -> siku 2 kabla   (mtu anahitaji muda kutafuta pesa)
+//   wiki  (7-29) -> siku 1 kabla   (siku 2 ingekuwa 29% ya muda wake)
+//
+// Dirisha moja kwa zote lingekuwa baya pande zote mbili: siku 1 ni
+// finyu kwa vocha ya mwezi, siku 2 ni nyingi kwa vocha ya wiki.
+//
+// ── KINGA YA KUTUMA MARA NYINGI ──
+//
+// Reference ni 'SMS-VOCHAONYO-{voucher_id}' BILA tarehe: vocha moja
+// inaisha MARA MOJA, hivyo onyo ni mara moja kabisa. Cron hii
+// inakimbia kila dakika 5; dirisha la siku 2 lingemaanisha SMS 576
+// kwa vocha MOJA bila kinga hii.
+//
+// expiry_date ipo kwa vocha za 'used' pekee (inawekwa pale mteja
+// anapoingia kwanza). Vocha isiyotumika haina saa inayokwenda, hivyo
+// haipati onyo - ni sahihi.
+const VOCHA_ONYO_SIKU_NDOGO = 7;    // kiwango cha chini cha urefu
+const VOCHA_ONYO_MWEZI      = 30;
+
+$onyo_sent = 0; $onyo_dup = 0; $onyo_feli = 0; $onyo_jumla = 0;
+
+try {
+    $q = $conn->prepare(
+        "SELECT id, user_id, voucher_code, phone, expiry_date, duration_days
+           FROM vouchers
+          WHERE status = 'used'
+            AND phone IS NOT NULL AND phone <> ''
+            AND expiry_date IS NOT NULL
+            AND expiry_date > NOW()
+            AND duration_days >= ?
+            AND (
+                  (duration_days >= ? AND expiry_date <= DATE_ADD(NOW(), INTERVAL 2 DAY))
+               OR (duration_days <  ? AND expiry_date <= DATE_ADD(NOW(), INTERVAL 1 DAY))
+                )
+       ORDER BY expiry_date ASC
+          LIMIT 300"
+    );
+    $ndogo = VOCHA_ONYO_SIKU_NDOGO;
+    $mwezi = VOCHA_ONYO_MWEZI;
+    $q->bind_param('iii', $ndogo, $mwezi, $mwezi);
+    $q->execute();
+    $wa_onyo = $q->get_result()->fetch_all(MYSQLI_ASSOC);
+    $q->close();
+} catch (Throwable $e) {
+    // Onyo ni ZIADA. Kushindikana kwake HAKUPASWI kuzima cron
+    // inayokata vocha - hiyo ndiyo kazi ya msingi.
+    $wa_onyo = [];
+    echo "[$ts] ONYO: kusoma kumeshindikana - " . $e->getMessage() . "\n";
+}
+
+foreach ($wa_onyo as $v) {
+    $onyo_jumla++;
+    if (!function_exists('smsVochaOnyo')) {
+        break;
+    }
+    $r = smsVochaOnyo($conn, (int) $v['user_id'], (int) $v['id'],
+                      $v['phone'], (string) $v['voucher_code'], $v['expiry_date']);
+
+    if ($r['duplicate'])            { $onyo_dup++; }
+    elseif ($r['ok'])               { $onyo_sent++;
+        echo "    ONYO {$v['voucher_code']} -> {$v['phone']} (inaisha {$v['expiry_date']})\n"; }
+    elseif ($r['hali'] !== 'no_phone' && $r['hali'] !== 'imezimwa') { $onyo_feli++;
+        echo "    ONYO IMESHINDIKANA {$v['voucher_code']}: {$r['kosa']}\n"; }
+}
+
+if ($onyo_jumla > 0) {
+    echo "[$ts] ONYO: {$onyo_sent} zimetumwa, {$onyo_dup} zilikwisha tumwa, "
+       . "{$onyo_feli} zimeshindikana (kati ya {$onyo_jumla}).\n";
+}
+
 exit(0);

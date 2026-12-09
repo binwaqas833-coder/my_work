@@ -111,6 +111,8 @@ kikundi('Kliqo: template za hotspot na reseller');
 $hotspot = [
     'vocha'            => smsTemplateVocha('SK-609909', 30),
     'vocha_kodi_ndefu' => smsTemplateVocha('ABCD-123456789012345678', 1),
+    'vocha_onyo'       => smsTemplateVochaOnyo('SK-609909', '2026-12-15'),
+    'vocha_onyo_ndefu' => smsTemplateVochaOnyo('ABCD-123456789012345678', '2026-12-15'),
     'vocha_imeisha'    => smsTemplateVochaImeisha('ABCD-123456789012345678'),
     'karibu'           => smsTemplateResellerKaribu('Hafidh Daddy'),
     'karibu_jina_refu' => smsTemplateResellerKaribu(str_repeat('M', 60)),
@@ -474,6 +476,73 @@ if (!KLIQO_ENABLED && $aina_hai) {
         ? 'imerukwa: KLIQO_API_KEY ipo, hatutumi SMS halisi'
         : 'imerukwa: aina fulani zimezimwa (SMS_AINA_ZIMEZIMWA)');
 }
+
+kikundi('Kliqo DB: onyo la vocha (wiki/mwezi pekee)');
+
+// Sheria ya kuchagua: duration_days >= 7, na dirisha linafuata urefu.
+// Hii ndiyo query ya expire_vouchers.php awamu ya pili, ikijaribiwa
+// dhidi ya DB halisi - kwa sababu hiyo ndiyo inayoamua NANI anapata
+// SMS, na kosa hapo ni SMS kwa mtu asiyestahili au ukimya kwa
+// anayestahili.
+$conn->query("DROP TABLE IF EXISTS vouchers_t");
+$conn->query("CREATE TABLE vouchers_t (
+    id INT AUTO_INCREMENT PRIMARY KEY, user_id INT, voucher_code VARCHAR(20),
+    phone VARCHAR(20), status VARCHAR(12), duration_days INT, expiry_date DATETIME)");
+
+// (siku, saa_hadi_kuisha, inatarajiwa)
+$kesi = [
+    [1,  2,  false, 'siku 1, saa 2 - HAIPATI onyo (95% ya vocha zote)'],
+    [1,  20, false, 'siku 1, saa 20 - HAIPATI onyo'],
+    [7,  20, true,  'wiki, saa 20 - INAPATA (dirisha siku 1)'],
+    [7,  40, false, 'wiki, saa 40 - BADO (zaidi ya siku 1)'],
+    [30, 40, true,  'mwezi, saa 40 - INAPATA (dirisha siku 2)'],
+    [30, 60, false, 'mwezi, saa 60 - BADO (zaidi ya siku 2)'],
+    [14, 20, true,  'siku 14, saa 20 - INAPATA kama wiki'],
+    [14, 40, false, 'siku 14, saa 40 - BADO (dirisha la wiki)'],
+];
+foreach ($kesi as $i => [$siku, $saa, $tarajiwa, $maelezo]) {
+    $conn->query("INSERT INTO vouchers_t (user_id,voucher_code,phone,status,duration_days,expiry_date)
+                  VALUES (4,'V$i','0712345678','used',$siku,
+                          DATE_ADD(NOW(), INTERVAL $saa HOUR))");
+}
+// Vocha zisizostahili kwa sababu NYINGINE
+$conn->query("INSERT INTO vouchers_t (user_id,voucher_code,phone,status,duration_days,expiry_date)
+              VALUES (4,'VNOPH',NULL,'used',30,DATE_ADD(NOW(), INTERVAL 40 HOUR)),
+                     (4,'VUNUSED','0712345678','unused',30,NULL),
+                     (4,'VEXP','0712345678','used',30,DATE_SUB(NOW(), INTERVAL 1 HOUR))");
+
+$sql = "SELECT voucher_code FROM vouchers_t
+         WHERE status='used' AND phone IS NOT NULL AND phone<>''
+           AND expiry_date IS NOT NULL AND expiry_date > NOW()
+           AND duration_days >= 7
+           AND ((duration_days >= 30 AND expiry_date <= DATE_ADD(NOW(), INTERVAL 2 DAY))
+             OR (duration_days <  30 AND expiry_date <= DATE_ADD(NOW(), INTERVAL 1 DAY)))";
+$zilizopatikana = [];
+foreach ($conn->query($sql)->fetch_all(MYSQLI_ASSOC) as $r) {
+    $zilizopatikana[$r['voucher_code']] = true;
+}
+
+foreach ($kesi as $i => [$siku, $saa, $tarajiwa, $maelezo]) {
+    thibitisha(isset($zilizopatikana["V$i"]) === $tarajiwa, $maelezo);
+}
+thibitisha(!isset($zilizopatikana['VNOPH']),   'bila namba ya simu: HAIPATI');
+thibitisha(!isset($zilizopatikana['VUNUSED']), 'haijatumika (hakuna saa inayokwenda): HAIPATI');
+thibitisha(!isset($zilizopatikana['VEXP']),    'imeshaisha: HAIPATI onyo (inapata ya kukatwa)');
+
+// Onyo ni mara MOJA kabisa: cron ya dakika 5 + dirisha la siku 2
+// = mizunguko 576 kwa vocha moja.
+if (!KLIQO_ENABLED && !smsAinaImezimwa('voucher_warning')) {
+    $r1 = smsVochaOnyo($conn, 4, 7001, '0712345678', 'SK-700100', '2026-12-15');
+    $r2 = smsVochaOnyo($conn, 4, 7001, '0712345678', 'SK-700100', '2026-12-15');
+    thibitisha($r1['duplicate'] === false && $r2['duplicate'] === true,
+        'onyo la vocha ni mara MOJA (mizunguko 576 -> SMS 1)');
+    // Onyo na taarifa ya kukatwa ni matukio TOFAUTI ya vocha ILE ILE.
+    $r3 = smsVochaImeisha($conn, 4, 7001, '0712345678', 'SK-700100');
+    thibitisha($r3['duplicate'] === false,
+        'onyo na kukatwa ni SMS mbili tofauti kwa vocha moja');
+}
+
+$conn->query("DROP TABLE IF EXISTS vouchers_t");
 
 kikundi('Kliqo DB: aina iliyozimwa HAIACHI rekodi');
 

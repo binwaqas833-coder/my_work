@@ -674,6 +674,24 @@ function smsTemplateVocha(string $kodi, int $siku): string
          . '. Hifadhi namba hii ili uingie tena. Asante.';
 }
 
+/**
+ * ONYO: vocha inakaribia kuisha.
+ *
+ * ── KWA NINI VOCHA ZA SIKU MOJA HAZIPATI ONYO ──
+ *
+ * Vocha 4,817 kati ya 5,061 ni za SIKU MOJA. Onyo kwa hizo
+ * lingemfikia mteja masaa machache baada ya kununua - hakuna
+ * kinachoweza kufanywa nalo, na ni SMS inayolipiwa. Onyo lina maana
+ * tu pale muda ni mrefu kiasi kwamba mteja anaweza kupanga: wiki na
+ * mwezi (244 pekee, lakini ndizo zinazogharimu zaidi kupoteza).
+ */
+function smsTemplateVochaOnyo(string $kodi, ?string $inaisha): string
+{
+    return 'Tech5G: Vocha yako ' . mb_substr($kodi, 0, 16)
+         . ' inaisha ' . smsTarehe($inaisha)
+         . '. Nunua nyingine mapema ili intaneti yako isikatike. Asante.';
+}
+
 /** Vocha muda wake umeisha. */
 function smsTemplateVochaImeisha(string $kodi): string
 {
@@ -735,6 +753,22 @@ function smsVochaImetolewa($conn, int $user_id, int $voucher_id, ?string $simu,
     }
     return smsTuma($conn, $simu, smsTemplateVocha($kodi, $siku),
                    smsRef('VOCHA', $voucher_id, ''), 'voucher_issued', $user_id);
+}
+
+/**
+ * Onyo la vocha. Reference HAINA tarehe: vocha moja inaisha MARA MOJA,
+ * hivyo onyo ni mara moja kabisa. Dirisha la siku 2 pamoja na cron ya
+ * dakika 5 kungemaanisha SMS 576 bila kinga hii.
+ */
+function smsVochaOnyo($conn, int $user_id, int $voucher_id, ?string $simu,
+                      string $kodi, ?string $inaisha): array
+{
+    if (!$simu) {
+        return ['ok' => false, 'imetumwa' => false, 'duplicate' => false,
+                'id' => null, 'hali' => 'no_phone', 'kosa' => 'Hakuna namba ya simu.'];
+    }
+    return smsTuma($conn, $simu, smsTemplateVochaOnyo($kodi, $inaisha),
+                   smsRef('VOCHAONYO', $voucher_id, ''), 'voucher_warning', $user_id);
 }
 
 /** Vocha imeisha muda. */
