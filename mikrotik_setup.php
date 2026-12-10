@@ -180,7 +180,7 @@ t5Head('MikroTik setup', 'my_mikrotiks.php', $is_admin ?? false, [
 </div>
 
 <?php if (isset($_GET['debug'])): ?>
-<div class="onyo" style="border-color:#C2D5FB;color:#1B3C9C;background:#EAF0FE;">
+<div class="onyo" style="border-color:var(--blue-200);color:var(--blue-700);background:var(--info-soft);">
   <strong>🔎 DEBUG — Hali ya kila faili kwenye server:</strong><br><br>
   <?php foreach ($faili_zinazoruhusiwa as $key => $f):
       $lipo = file_exists($f['path']);

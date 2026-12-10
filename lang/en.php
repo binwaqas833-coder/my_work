@@ -201,4 +201,13 @@ return [
     'muamala' => 'Method',
     'ilianzishwa' => 'Created',
     'dash_vocha_zimetumika' => '{n} vouchers used',
+
+    // Ukurasa wa kuingia wenye picha (t5HeadAuth ['hero' => true]).
+    'auth_back' => 'Back to home',
+    'auth_art_h' => 'Your network. Your revenue.',
+    'auth_art_h_em' => 'One place.',
+    'auth_art_p' => 'Tech 5G Wi-Fi runs your Zanzibar hotspots - vouchers, mobile money and router health - with no technical skill required.',
+    'auth_art_1' => 'Vouchers that generate themselves',
+    'auth_art_2' => 'M-Pesa, Airtel Money, Mixx and HaloPesa',
+    'auth_art_3' => '7-day free trial',
 ];

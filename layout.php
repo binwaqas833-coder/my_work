@@ -61,7 +61,10 @@ function t5Menu(): array
             ['ppp_profiles.php',  'sliders',          'nav_ppp_profiles', false],
         ],
         'nav_hotspot' => [
-            ['generate_vouchers.php', 'ticket', 'nav_tengeneza_vocha', false],
+            // SIYO generate_vouchers.php: hiyo ni endpoint ya AJAX
+            // inayorudisha JSON, siyo ukurasa. Kiungo chake kilikuwa
+            // kinamwonyesha mtumiaji JSON ghafi.
+            ['user_dashboard.php#vocha', 'ticket', 'nav_tengeneza_vocha', false],
             ['setup_tariffs.php',     'tags',   'nav_vifurushi',       false],
         ],
         'nav_biashara' => [
@@ -245,6 +248,11 @@ function t5Foot(string $extra = '', bool $footer = true): void
 function t5HeadAuth(string $kichwa, array $opts = []): void
 {
     $css_za_ziada = $opts['css'] ?? [];
+    // Muonekano wa picha ni wa KUOMBA ($opts['hero']); kurasa
+    // zisizoomba zinabaki na kadi ya katikati kama zilivyokuwa.
+    // t5FootAuth inahitaji kujua ili ifunge tag sahihi.
+    $hero = !empty($opts['hero']);
+    $GLOBALS['__t5_auth_hero'] = $hero;
 ?>
 <!DOCTYPE html>
 <html lang="<?= h(lang()) ?>">
@@ -278,15 +286,127 @@ function t5HeadAuth(string $kichwa, array $opts = []): void
         text-align: center; margin-top: var(--s-5);
         font-size: var(--fs-xs); color: var(--ink-500);
     }
+
+    /* ══ MUONEKANO WA PICHA (opts['hero']) ════════════════════════════
+       Kurasa za kuingia PEKEE ndizo zinazoomba muonekano huu. Kurasa
+       nyingine za t5HeadAuth (verify_email, start_subscription_payment)
+       zinabaki kama zilivyo - kadi iliyo katikati. */
+    .t5-auth-split {
+        display: grid; grid-template-columns: 1.04fr .96fr;
+        min-height: 100vh; padding: 0; place-items: stretch;
+    }
+    .t5-auth-art {
+        position: relative; overflow: hidden; isolation: isolate;
+        display: flex; flex-direction: column; justify-content: space-between;
+        padding: 44px 46px; color: #fff;
+    }
+    .t5-auth-art img.t5-art-photo {
+        position: absolute; inset: 0; z-index: 0;
+        width: 100%; height: 100%; object-fit: cover; object-position: center 40%;
+        filter: saturate(1.18) contrast(1.05);
+        transform: scale(1.06); animation: t5Ken 30s ease-in-out infinite alternate;
+        will-change: transform;
+    }
+    @keyframes t5Ken {
+        from { transform: scale(1.06) translate3d(0,0,0) }
+        to   { transform: scale(1.16) translate3d(-2%,-2%,0) }
+    }
+    /* Scrim imepimwa dhidi ya pikseli nyangavu zaidi ya picha, siyo
+       wastani: mchanga mweupe ndio hali mbaya zaidi. */
+    .t5-auth-art::before {
+        content: ""; position: absolute; inset: 0; z-index: 1;
+        background:
+          linear-gradient(180deg, rgba(4,14,34,.62) 0%, rgba(4,14,34,.46) 42%, rgba(4,14,34,.80) 100%),
+          radial-gradient(90% 60% at 20% 88%, rgba(4,14,34,.60) 0%, rgba(4,14,34,0) 70%),
+          linear-gradient(120deg, rgba(13,148,136,.22) 0%, rgba(7,24,56,0) 55%);
+    }
+    .t5-auth-art > * { position: relative; z-index: 2; }
+    .t5-art-brand {
+        display: flex; align-items: center; gap: 11px;
+        font-size: 18px; font-weight: 800; letter-spacing: -.02em; color: #fff;
+    }
+    .t5-art-brand img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover;
+        box-shadow: 0 6px 18px rgba(4,14,34,.4); }
+    .t5-art-copy h2 {
+        font-size: clamp(24px, 2.6vw, 33px); font-weight: 800; line-height: 1.18;
+        letter-spacing: -.02em; margin-bottom: 14px; color: #fff;
+        text-shadow: 0 2px 22px rgba(4,14,34,.5);
+    }
+    /* Kifungu cha dhahabu kisigawanyike katikati ya mistari. */
+    .t5-art-copy h2 em { font-style: normal; color: #F5B544; white-space: nowrap; }
+    .t5-art-copy > p {
+        color: #D8E3F5; font-size: 14.5px; line-height: 1.7; max-width: 42ch; margin-bottom: 22px;
+        text-shadow: 0 1px 12px rgba(4,14,34,.5);
+    }
+    .t5-art-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
+    .t5-art-list li {
+        display: flex; align-items: center; gap: 11px;
+        color: #fff; font-size: 13.5px; font-weight: 500;
+        text-shadow: 0 1px 10px rgba(4,14,34,.55);
+    }
+    .t5-art-list i {
+        width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center;
+        background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+        color: #35D0C4; font-size: 11px;
+    }
+    .t5-auth-panel {
+        display: grid; place-items: center; padding: 44px 28px;
+        background: var(--ink-50); position: relative;
+    }
+    .t5-auth-split .t5-auth-box { max-width: 408px; }
+    .t5-auth-split .t5-auth-brand { display: none; }   /* chapa iko kwenye picha */
+    .t5-auth-back {
+        position: absolute; top: 22px; right: 28px;
+        font-size: var(--fs-sm); color: var(--ink-500); text-decoration: none;
+        display: inline-flex; align-items: center; gap: 6px;
+    }
+    .t5-auth-back:hover { color: var(--blue-700); }
+
+    @media (max-width: 920px) {
+        .t5-auth-split { grid-template-columns: 1fr; min-height: 0; }
+        .t5-auth-art { min-height: 208px; padding: 22px 24px; }
+        .t5-auth-art .t5-art-copy > p, .t5-auth-art .t5-art-list { display: none; }
+        .t5-art-copy h2 { font-size: 21px; margin-bottom: 0; }
+        .t5-auth-panel { padding: 30px 20px 46px; }
+        .t5-auth-back { top: 14px; right: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .t5-auth-art img.t5-art-photo { animation: none; transform: scale(1.06); }
+    }
 </style>
 </head>
 <body>
+<?php if ($hero): ?>
+<div class="t5-auth t5-auth-split">
+    <!-- Upande wa picha ni wa MAPAMBO: kila neno muhimu lipo kwenye
+         fomu upande wa pili, hivyo alt="" ni sahihi hapa. -->
+    <aside class="t5-auth-art">
+        <img src="zanzibar.jpg" alt="" class="t5-art-photo" fetchpriority="high" decoding="async">
+        <a class="t5-art-brand" href="welcome.php">
+            <img src="logo.png" alt=""> Tech 5G Wi-Fi
+        </a>
+        <div class="t5-art-copy">
+            <h2><?= te('auth_art_h') ?> <em><?= te('auth_art_h_em') ?></em></h2>
+            <p><?= te('auth_art_p') ?></p>
+            <ul class="t5-art-list">
+                <li><i class="fa-solid fa-check" aria-hidden="true"></i> <?= te('auth_art_1') ?></li>
+                <li><i class="fa-solid fa-check" aria-hidden="true"></i> <?= te('auth_art_2') ?></li>
+                <li><i class="fa-solid fa-check" aria-hidden="true"></i> <?= te('auth_art_3') ?></li>
+            </ul>
+        </div>
+    </aside>
+    <main class="t5-auth-panel">
+        <a class="t5-auth-back" href="welcome.php">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> <?= te('auth_back') ?>
+        </a>
+        <div class="t5-auth-box">
+<?php else: ?>
 <div class="t5-auth">
     <div class="t5-auth-box">
         <div class="t5-auth-brand">
             <span class="t5-brand-mark">5G</span> Tech5G
         </div>
-<?php
+<?php endif;
 }
 
 /** Funga ukurasa wa kuingia. */
@@ -297,6 +417,9 @@ function t5FootAuth(string $extra = ''): void
             &copy; <?= date('Y') ?> Tech5G Wi-Fi &middot; <?= te('haki_zote') ?>
         </div>
     </div>
+<?php if (!empty($GLOBALS['__t5_auth_hero'])): ?>
+    </main>
+<?php endif; ?>
 </div>
 <div class="t5-toasts" aria-live="polite"></div>
 <?= $extra ?>

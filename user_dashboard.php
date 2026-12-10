@@ -1236,9 +1236,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <section class="panel">
             <div class="panel-title"><h3><i class="fa-solid fa-flag-checkered"></i> Msingi Mpya wa Kuanzia</h3></div>
 
-            <div style="border:1px solid #F0C27A;background:#FDF2E3;
+            <div style="border:1px solid #F0C27A;background:var(--warn-soft);
                         border-radius:10px;padding:12px 14px;margin-bottom:14px;
-                        font-size:12.5px;line-height:1.65;color:#8A3F07;">
+                        font-size:12.5px;line-height:1.65;color:var(--warn-ink);">
                 <strong>Hizi ni namba za KUMBUKUMBU, siyo pesa mpya.</strong>
                 Zinaonyesha mahali upatanishi wa mahesabu ulipoanzia —
                 <strong>HAZIJAWEKWA kwenye salio lako</strong>, hazitokani na
@@ -1261,7 +1261,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                             </span>
                             TSh <?php echo number_format((float)$bb['opening_amount'], 2); ?>
                             <?php if ((int)$bb['verified'] !== 1): ?>
-                                <span style="color:#8A3F07;font-size:11px;display:block;margin-top:2px;">
+                                <span style="color:var(--warn-ink);font-size:11px;display:block;margin-top:2px;">
                                     haijathibitishwa (ledger: TSh <?php echo number_format((float)$bb['led_position'], 2); ?>)
                                 </span>
                             <?php endif; ?>
@@ -1446,7 +1446,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <div class="modal-label">Idadi ya Vocha</div>
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
                 <input type="range" id="vm-qty" min="1" max="100" value="10" oninput="vmUpdateBatchPreview()" style="flex:1;accent-color:var(--good);height:4px;">
-                <div style="background:#EAF0FE;border:1px solid #C2D5FB;border-radius:8px;padding:6px 14px;font-family:var(--mono);font-weight:700;color:#1B3C9C;min-width:48px;text-align:center;" id="vm-qty-display">10</div>
+                <div style="background:var(--info-soft);border:1px solid var(--blue-200);border-radius:8px;padding:6px 14px;font-family:var(--mono);font-weight:700;color:var(--blue-700);min-width:48px;text-align:center;" id="vm-qty-display">10</div>
             </div>
             <div style="background:var(--ink-50);border:1px solid var(--ink-200);border-radius:10px;padding:14px;margin-bottom:18px;">
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;">
@@ -1603,7 +1603,16 @@ ob_start();
 // ══ TOAST ══
 function showToast(msg, type='success') {
     const icons={success:'fa-circle-check',error:'fa-circle-xmark',warning:'fa-triangle-exclamation',info:'fa-circle-info'};
-    const c=document.getElementById('toastContainer');
+    // Chombo hiki KILIKUWA HAKIPO kwenye user_dashboard.php, hivyo
+    // `c` ilikuwa null na KILA toast ilikuwa inatupa TypeError. Matokeo:
+    // mtumiaji anabonyeza kitufe, hakuna linalotokea, hakuna sababu.
+    // Sasa kinajitengeneza chenyewe - bridge tayari inakipa mtindo.
+    let c = document.getElementById('toastContainer');
+    if (!c) {
+        c = document.createElement('div');
+        c.id = 'toastContainer';
+        document.body.appendChild(c);
+    }
     const t=document.createElement('div');
     t.className='toast '+type;
     t.innerHTML=`<i class="fa-solid ${icons[type]||'fa-circle-info'} ti"></i><span>${msg}</span>`;
@@ -1634,9 +1643,21 @@ function onyeshaSection(id) {
 
 // Rudisha sehemu aliyokuwa nayo mara ya mwisho.
 document.addEventListener('DOMContentLoaded', function () {
-    var s = null;
-    try { s = localStorage.getItem('t5_sehemu'); } catch (e) {}
+    // #hash kwanza: viungo vya nav (mfano user_dashboard.php#vocha)
+    // lazima vifungue sehemu iliyoombwa, siyo ile ya mara ya mwisho.
+    var s = (location.hash || '').replace('#', '');
+    if (!s || !document.getElementById(s)) {
+        s = null;
+        try { s = localStorage.getItem('t5_sehemu'); } catch (e) {}
+    }
     if (s && document.getElementById(s)) onyeshaSection(s);
+});
+
+// Kubonyeza kiungo kile kile ukiwa tayari kwenye ukurasa hakuleti
+// upakiaji mpya - hashchange ndiyo tukio pekee linalotokea.
+window.addEventListener('hashchange', function () {
+    var h = (location.hash || '').replace('#', '');
+    if (h && document.getElementById(h)) onyeshaSection(h);
 });
 
 // ══ SIDEBAR ══
@@ -1668,12 +1689,12 @@ function fungaModal(id){document.getElementById(id).classList.remove('active');}
                 label: 'Mapato (TSh)',
                 data: <?php echo json_encode($grafu_data); ?>,
                 // --chart-1 ya mfumo (imepimwa kwa validate_palette.js)
-                borderColor: '#2450C4',
+                borderColor: 'var(--blue-600)',
                 backgroundColor: 'rgba(36,80,196,0.08)',
                 borderWidth: 2,
                 tension: 0.35,
                 fill: true,
-                pointBackgroundColor: '#2450C4',
+                pointBackgroundColor: 'var(--blue-600)',
                 pointBorderColor: '#fff',
                 pointBorderWidth: 2,
                 pointRadius: 4,
@@ -1686,7 +1707,7 @@ function fungaModal(id){document.getElementById(id).classList.remove('active');}
             plugins: {
                 legend: { display: false },   // series MOJA - hakuna haja ya legend
                 tooltip: {
-                    backgroundColor: '#141B23',
+                    backgroundColor: 'var(--ink-900)',
                     padding: 10,
                     displayColors: false,
                     callbacks: {
@@ -1698,11 +1719,11 @@ function fungaModal(id){document.getElementById(id).classList.remove('active');}
             },
             scales: {
                 x: { grid: { display: false },
-                     ticks: { color: '#616E80', font: { size: 11 } } },
+                     ticks: { color: 'var(--ink-500)', font: { size: 11 } } },
                 y: { beginAtZero: true,
-                     grid: { color: '#EDF1F7' },
+                     grid: { color: 'var(--ink-100)' },
                      border: { display: false },
-                     ticks: { color: '#616E80', font: { size: 11 },
+                     ticks: { color: 'var(--ink-500)', font: { size: 11 },
                               callback: function (v) { return Number(v).toLocaleString(); } } }
             }
         }

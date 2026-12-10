@@ -29,11 +29,11 @@ function onyeshaHitilafu($ujumbe) {
     http_response_code(400);
     echo "<!DOCTYPE html><html lang='sw'><head><meta charset='UTF-8'><title>Hitilafu</title>
     <meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
-    <body style='font-family:Inter,system-ui,-apple-system,sans-serif;text-align:center;padding:60px 20px;background:#F6F8FB;color:#141B23;'>
-    <div style='background:#fff;max-width:420px;margin:0 auto;padding:30px;border-radius:14px;border:1px solid #DFE5EE;box-shadow:0 8px 30px rgba(20,27,35,0.08);'>
-    <h2 style='color:#B42318;'>⚠️ Hitilafu</h2>
+    <body style='font-family:Inter,system-ui,-apple-system,sans-serif;text-align:center;padding:60px 20px;background:var(--ink-50);color:var(--ink-900);'>
+    <div style='background:var(--ink-0);max-width:420px;margin:0 auto;padding:30px;border-radius:14px;border:1px solid var(--ink-200);box-shadow:0 8px 30px rgba(20,27,35,0.08);'>
+    <h2 style='color:var(--danger);'>⚠️ Hitilafu</h2>
     <p>" . htmlspecialchars($ujumbe) . "</p>
-    <a href='subscribe.php' style='display:inline-block;margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;'>Rudi Nyuma</a>
+    <a href='subscribe.php' style='display:inline-block;margin-top:14px;padding:10px 20px;background:var(--blue-600);color:var(--on-accent);border-radius:8px;text-decoration:none;font-weight:700;'>Rudi Nyuma</a>
     </div></body></html>";
     exit();
 }
@@ -122,18 +122,18 @@ function onyeshaMafanikio(planJina) {
     document.getElementById('spinner').style.display = 'none';
     document.getElementById('card').innerHTML = `
         <div style="font-size:40px;">✅</div>
-        <h2 style="color:#0B5C37;">Umefanikiwa!</h2>
+        <h2 style="color:var(--good-ink);">Umefanikiwa!</h2>
         <p>Plan yako ya <b>${planJina}</b> sasa inatumika kwa mwaka mzima.</p>
-        <a href="user_dashboard.php" style="display:inline-block;margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Rudi Dashboard</a>
+        <a href="user_dashboard.php" style="display:inline-block;margin-top:14px;padding:10px 20px;background:var(--blue-600);color:var(--on-accent);border-radius:8px;text-decoration:none;font-weight:700;">Rudi Dashboard</a>
     `;
 }
 function onyeshaHitilafu(ujumbe) {
     document.getElementById('spinner').style.display = 'none';
     document.getElementById('card').innerHTML = `
         <div style="font-size:40px;">⚠️</div>
-        <h2 style="color:#B42318;">Hitilafu</h2>
+        <h2 style="color:var(--danger);">Hitilafu</h2>
         <p>${ujumbe}</p>
-        <a href="subscribe.php" style="display:inline-block;margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Rudi Nyuma</a>
+        <a href="subscribe.php" style="display:inline-block;margin-top:14px;padding:10px 20px;background:var(--blue-600);color:var(--on-accent);border-radius:8px;text-decoration:none;font-weight:700;">Rudi Nyuma</a>
     `;
 }
 

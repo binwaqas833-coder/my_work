@@ -67,15 +67,15 @@
 .btn:hover, .back-btn:hover, .btn-nav:hover { background: var(--ink-50); border-color: var(--ink-400); text-decoration: none; }
 
 .btn-main, .btn-primary, .btn-blue, .btn-save, .btn-green {
-    background: var(--blue-600); border-color: var(--blue-600); color: #fff;
+    background: var(--blue-600); border-color: var(--blue-600); color: var(--on-accent);
 }
 .btn-main:hover, .btn-primary:hover, .btn-blue:hover, .btn-save:hover, .btn-green:hover {
-    background: var(--blue-700); border-color: var(--blue-700); color: #fff;
+    background: var(--blue-700); border-color: var(--blue-700); color: var(--on-accent);
 }
 .btn-red, .btn-danger, .btn-delete {
     background: var(--danger); border-color: var(--danger); color: #fff;
 }
-.btn-red:hover, .btn-danger:hover, .btn-delete:hover { background: #991b12; color: #fff; }
+.btn-red:hover, .btn-danger:hover, .btn-delete:hover { background: var(--danger-hover); color: #fff; }
 .btn-ghost-red {
     background: var(--ink-0); border: 1px solid var(--ink-300); color: var(--danger-ink);
     border-radius: var(--r-md); padding: 5px 10px; cursor: pointer;
@@ -162,19 +162,19 @@ th.num, td.num, .num, .t-num { text-align: right; font-variant-numeric: tabular-
     border: 1px solid var(--ink-200);
 }
 .badge.used, .badge.active, .pill.p-active, .badge-ok, .badge.g, .badge.siku {
-    background: var(--good-soft); color: var(--good-ink); border-color: #CBEBDA;
+    background: var(--good-soft); color: var(--good-ink); border-color: var(--good-border);
 }
 .badge.unused, .pill.p-sync, .badge-info, .badge.b, .badge.wiki {
     background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-200);
 }
 .badge.expired, .pill.p-exp, .badge-danger, .badge-error {
-    background: var(--danger-soft); color: var(--danger-ink); border-color: #F8D4D0;
+    background: var(--danger-soft); color: var(--danger-ink); border-color: var(--danger-border);
 }
 .pill.p-susp, .badge-warn, .badge.o, .badge.mwezi {
-    background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2;
+    background: var(--warn-soft); color: var(--warn-ink); border-color: var(--warn-border);
 }
 .pill.p-dis, .badge-muted { background: var(--ink-100); color: var(--ink-500); }
-.badge-admin { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
+.badge-admin { background: var(--blue-600); color: var(--on-accent); border-color: var(--blue-600); }
 
 /* Beji hizi zilitumika kwenye markup LAKINI hazikuwa zimetafsiriwa popote:
    zilikuwa zinaonekana kama maandishi matupu, bila umbo wala rangi.
@@ -183,10 +183,10 @@ th.num, td.num, .num, .t-num { text-align: right; font-variant-numeric: tabular-
 .badge-online,
 .badge-approved,
 .badge-paid,
-.badge-completed         { background: var(--good-soft); color: var(--good-ink); border-color: #BFE5D0; }
-.badge-offline           { background: var(--danger-soft); color: var(--danger-ink); border-color: #F6CFCA; }
+.badge-completed         { background: var(--good-soft); color: var(--good-ink); border-color: var(--good-border); }
+.badge-offline           { background: var(--danger-soft); color: var(--danger-ink); border-color: var(--danger-border); }
 .badge-pending,
-.badge-checking          { background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2; }
+.badge-checking          { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--warn-border); }
 .badge-reset             { background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-100); }
 
 /* ── Kadi za takwimu ────────────────────────────────────────────────── */
@@ -241,7 +241,7 @@ th.num, td.num, .num, .t-num { text-align: right; font-variant-numeric: tabular-
 h1, h2, h3, h4 { color: var(--ink-900); }
 a { color: var(--blue-600); }
 .dim, .text-dim { color: var(--ink-500); }
-.muted, .text-muted { color: var(--ink-400); }
+.muted, .text-muted { color: var(--ink-500); }
 
 @media (max-width: 760px) {
     .field-row-2, .grid2, .form-row-2 { grid-template-columns: 1fr; }
@@ -321,7 +321,7 @@ a { color: var(--blue-600); }
 }
 .modal-close-x {
     background: none; border: 0; cursor: pointer; line-height: 1;
-    font-size: 20px; color: var(--ink-400); padding: 2px 6px; border-radius: var(--r-sm);
+    font-size: 20px; color: var(--ink-500); padding: 2px 6px; border-radius: var(--r-sm);
 }
 .modal-close-x:hover { color: var(--ink-900); background: var(--ink-100); }
 .modal-icon, .modal-icon-big, .micon { font-size: 30px; text-align: center; display: block; margin-bottom: var(--s-2); }
@@ -389,7 +389,7 @@ a { color: var(--blue-600); }
     background: var(--info-soft); color: var(--info-ink); border: 1px solid var(--blue-100);
 }
 .status-banner.trial { background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-100); }
-.status-banner.grace { background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2; }
+.status-banner.grace { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--warn-border); }
 
 /* ── dashboard_chaguo.php / user_dashboard.php: antena ───────────── */
 .stations-list { display: flex; flex-direction: column; gap: var(--s-2); }
@@ -408,7 +408,7 @@ a { color: var(--blue-600); }
     border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: var(--s-4);
 }
 .warnbox, .warn-note, .onyo {
-    background: var(--warn-soft); border-color: #F8E3C2; color: var(--warn-ink);
+    background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn-ink);
     font-size: var(--fs-sm);
 }
 .bal-title  { font-size: var(--fs-sm); color: var(--ink-500); }
@@ -449,7 +449,7 @@ a { color: var(--blue-600); }
 .r-stats { font-size: var(--fs-xs); color: var(--ink-500); margin-top: var(--s-1); }
 .tunnel-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
 .vpn-step   { font-size: var(--fs-sm); color: var(--ink-700); margin-bottom: var(--s-2); }
-.vpn-warn   { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid #F8E3C2;
+.vpn-warn   { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid var(--warn-border);
               border-radius: var(--r-md); padding: var(--s-3); font-size: var(--fs-sm); }
 .trial-toggle { display: flex; align-items: center; gap: var(--s-2); }
 .trial-label  { font-size: var(--fs-sm); color: var(--ink-700); }
@@ -481,7 +481,7 @@ a { color: var(--blue-600); }
 .brand-logo { display: flex; align-items: center; gap: var(--s-3); }
 .brand-icon {
     width: 38px; height: 38px; border-radius: var(--r-md); flex-shrink: 0;
-    display: grid; place-items: center; background: var(--blue-600); color: #fff;
+    display: grid; place-items: center; background: var(--blue-600); color: var(--on-accent);
 }
 .brand-name { font-weight: 650; color: var(--ink-900); }
 .brand-sub  { font-size: var(--fs-xs); color: var(--ink-500); }
@@ -495,7 +495,7 @@ a { color: var(--blue-600); }
 .alert-pending {
     display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
     background: var(--warn-soft); color: var(--warn-ink);
-    border: 1px solid #F8E3C2; border-radius: var(--r-md);
+    border: 1px solid var(--warn-border); border-radius: var(--r-md);
     padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); font-size: var(--fs-sm);
 }
 .rid-note { font-size: var(--fs-xs); color: var(--ink-500); }
@@ -531,35 +531,35 @@ a { color: var(--blue-600); }
     line-height: 1.4; cursor: pointer; text-decoration: none; white-space: nowrap;
     transition: background var(--t), border-color var(--t), color var(--t);
 }
-.btn-confirm      { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+.btn-confirm      { background: var(--blue-600); border-color: var(--blue-600); color: var(--on-accent); }
 .btn-confirm:hover{ background: var(--blue-700); border-color: var(--blue-700); }
 .btn-confirm-red      { background: var(--danger); border-color: var(--danger); color: #fff; }
-.btn-confirm-red:hover{ background: #991b12; }
+.btn-confirm-red:hover{ background: var(--danger-hover); }
 .btn-confirm-skip:hover, .btn-retry:hover, .trial-btn:hover { background: var(--ink-50); border-color: var(--ink-400); }
 .btn-submit {
-    background: var(--blue-600); border-color: var(--blue-600); color: #fff;
+    background: var(--blue-600); border-color: var(--blue-600); color: var(--on-accent);
     width: 100%; padding: 11px 16px; font-weight: 550;
 }
 .btn-submit:hover { background: var(--blue-700); border-color: var(--blue-700); }
 .btn-retry { padding: 5px 10px; font-size: var(--fs-sm); color: var(--blue-700); border-color: var(--blue-200); }
 .trial-btn { padding: 6px 12px; font-size: var(--fs-sm); }
-.trial-btn.on  { background: var(--good-soft);   border-color: #BFE5D0; color: var(--good-ink); }
-.trial-btn.off { background: var(--danger-soft); border-color: #F6CFCA; color: var(--danger-ink); }
+.trial-btn.on  { background: var(--good-soft);   border-color: var(--good-border); color: var(--good-ink); }
+.trial-btn.off { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-ink); }
 .logout-btn-header { padding: 6px 12px; font-size: var(--fs-sm); color: var(--ink-500); }
-.logout-btn-header:hover { background: var(--danger-soft); border-color: #F6CFCA; color: var(--danger-ink); }
+.logout-btn-header:hover { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-ink); }
 
 /* ── Vibadala vya vitufe vilivyo na `.btn` lakini bila rangi ───────── */
 .btn-approve  { background: var(--good); border-color: var(--good); color: #fff; }
-.btn-approve:hover { background: #0B6B40; border-color: #0B6B40; color: #fff; }
+.btn-approve:hover { background: var(--good-hover); border-color: var(--good-hover); color: #fff; }
 .btn-makeadmin, .btn-outline {
     background: var(--ink-0); border-color: var(--ink-300); color: var(--ink-700);
 }
 .btn-makeadmin:hover { background: var(--info-soft); border-color: var(--blue-300); color: var(--blue-700); }
 .btn-outline:hover   { background: var(--ink-50);   border-color: var(--ink-400); }
-.btn-nav.blue { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
-.btn-nav.blue:hover { background: var(--blue-700); border-color: var(--blue-700); color: #fff; }
+.btn-nav.blue { background: var(--blue-600); border-color: var(--blue-600); color: var(--on-accent); }
+.btn-nav.blue:hover { background: var(--blue-700); border-color: var(--blue-700); color: var(--on-accent); }
 .btn-nav.gray { background: var(--ink-0); border-color: var(--ink-300); color: var(--ink-700); }
-.btn-nav.red  { background: var(--ink-0); border-color: #F6CFCA; color: var(--danger-ink); }
+.btn-nav.red  { background: var(--ink-0); border-color: var(--danger-border); color: var(--danger-ink); }
 .btn-nav.red:hover { background: var(--danger-soft); border-color: var(--danger); }
 .btn.disabled, .disabled > a, a.disabled, .btn[disabled], button[disabled] {
     opacity: .5; pointer-events: none; cursor: default;
@@ -585,10 +585,10 @@ a { color: var(--blue-600); }
 
 /* ── Beji zilizobaki ───────────────────────────────────────────────── */
 .badge-failed, .badge-rejected, .badge-expired, .badge-cancelled {
-    background: var(--danger-soft); color: var(--danger-ink); border-color: #F6CFCA;
+    background: var(--danger-soft); color: var(--danger-ink); border-color: var(--danger-border);
 }
-.badge-active { background: var(--good-soft); color: var(--good-ink); border-color: #BFE5D0; }
-.badge-grace  { background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2; }
+.badge-active { background: var(--good-soft); color: var(--good-ink); border-color: var(--good-border); }
+.badge-grace  { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--warn-border); }
 .badge-trial  { background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-100); }
 .badge-used, .badge-unused { background: var(--ink-100); color: var(--ink-700); border-color: var(--ink-200); }
 
@@ -605,7 +605,7 @@ a { color: var(--blue-600); }
     border: 1px solid var(--blue-100); border-radius: var(--r-md);
     padding: var(--s-3); margin-top: var(--s-3);
 }
-.limit-note.full { color: var(--warn-ink); background: var(--warn-soft); border-color: #F8E3C2; }
+.limit-note.full { color: var(--warn-ink); background: var(--warn-soft); border-color: var(--warn-border); }
 .info { font-size: var(--fs-sm); color: var(--ink-500); }
 .voucher-code {
     font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600;
