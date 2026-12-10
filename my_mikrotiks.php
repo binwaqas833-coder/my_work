@@ -358,15 +358,15 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
     <?php elseif ($tunnel_count > 0): ?>
         <div class="vpn-box">
             <h3><i class="fa-solid fa-shield-halved"></i> Tunnel zako
-                <span style="font-weight:400;font-size:13px;color:var(--text-dim);">
+                <span style="font-weight:400;font-size:13px;color:var(--ink-500);">
                     (<?php echo $tunnel_count; ?><?php echo $is_admin ? '' : ' kati ya ' . (int)$tunnel_ruhusa; ?>)
                 </span>
             </h3>
             <?php foreach ($tunnels_zangu as $i => $t): ?>
                 <div class="tunnel-row">
                     <span>
-                        <b style="font-family:'Space Mono',monospace;color:var(--accent);"><?php echo htmlspecialchars($t['tunnel_ip']); ?></b>
-                        <span style="color:var(--text-muted);font-size:12px;">
+                        <b style="font-family:var(--mono);color:var(--good);"><?php echo htmlspecialchars($t['tunnel_ip']); ?></b>
+                        <span style="color:var(--ink-500);font-size:12px;">
                             · tangu <?php echo date('d M Y', strtotime($t['created_at'])); ?>
                         </span>
                     </span>
@@ -389,10 +389,10 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Niandalie tunnel nyingine</button>
                 </form>
             <?php else: ?>
-                <p style="margin-top:12px;color:var(--text-muted);">
+                <p style="margin-top:12px;color:var(--ink-500);">
                     <i class="fa-solid fa-circle-info"></i>
                     Umefikia kikomo cha mpango wako (<?php echo (int)$tunnel_ruhusa; ?>).
-                    <a href="subscribe.php" style="color:var(--accent2);">Fanya upgrade</a> ili kuongeza zaidi.
+                    <a href="subscribe.php" style="color:var(--blue-600);">Fanya upgrade</a> ili kuongeza zaidi.
                 </p>
             <?php endif; ?>
         </div>
@@ -416,7 +416,7 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
     </div>
 
     <?php if (empty($current_routers)): ?>
-        <p style="color:var(--text-dim); text-align:center; padding:30px;">Bado hujaongeza router yoyote.</p>
+        <p style="color:var(--ink-500); text-align:center; padding:30px;">Bado hujaongeza router yoyote.</p>
     <?php else: foreach ($current_routers as $r):
         $is_active = ((int)$r['router_id'] === (int)$active_router_id);
         $st        = $router_stats[(int)$r['router_id']] ?? null;
@@ -424,7 +424,7 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
         <div class="card <?php echo $is_active ? 'active' : ''; ?>">
             <div>
                 <div class="r-name">
-                    <i class="fa-solid fa-router" style="margin-right:8px; color:var(--accent);"></i>
+                    <i class="fa-solid fa-router" style="margin-right:8px; color:var(--good);"></i>
                     <?php echo htmlspecialchars($r['router_label']); ?>
                     <?php if ($is_active): ?><span class="tag">ACTIVE</span><?php endif; ?>
                 </div>
@@ -474,7 +474,7 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
 
     <?php if ($router_count < $max_routers): ?>
     <div class="add-card">
-        <h3><i class="fa-solid fa-circle-plus" style="color:var(--accent);"></i> Ongeza Router Mpya</h3>
+        <h3><i class="fa-solid fa-circle-plus" style="color:var(--good);"></i> Ongeza Router Mpya</h3>
         <form method="POST">
             <input type="hidden" name="action" value="add_router">
             <label>Jina la Router (mfano: Duka Kariakoo)</label>
@@ -498,14 +498,14 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
         <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
-            <i class="fa-solid fa-right-from-bracket" style="color:var(--red);"></i> Unahakika Unataka Kutoka?
+            <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
             <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
-            <a href="logout.php" style="background:var(--red);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
+            <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>
 </div>

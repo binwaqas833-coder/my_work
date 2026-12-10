@@ -180,12 +180,12 @@ t5Head('MikroTik setup', 'my_mikrotiks.php', $is_admin ?? false, [
 </div>
 
 <?php if (isset($_GET['debug'])): ?>
-<div class="onyo" style="border-color:rgba(63,199,253,0.35);color:#3fc7fd;background:rgba(63,199,253,0.08);">
+<div class="onyo" style="border-color:#C2D5FB;color:#1B3C9C;background:#EAF0FE;">
   <strong>🔎 DEBUG — Hali ya kila faili kwenye server:</strong><br><br>
   <?php foreach ($faili_zinazoruhusiwa as $key => $f):
       $lipo = file_exists($f['path']);
   ?>
-    <div style="margin-bottom:8px;font-family:'Space Mono',monospace;font-size:11.5px;line-height:1.6;">
+    <div style="margin-bottom:8px;font-family:var(--mono);font-size:11.5px;line-height:1.6;">
       <?php echo $lipo ? '✅' : '❌'; ?> <strong><?php echo htmlspecialchars($f['jina_kwa_mtumiaji']); ?></strong><br>
       Path: <?php echo htmlspecialchars($f['path']); ?><br>
       Hali: <?php echo $lipo ? 'IPO (readable: '.(is_readable($f['path'])?'ndiyo':'HAPANA - angalia permissions').')' : 'HAIPO kwenye path hiyo hasa'; ?>

@@ -358,7 +358,7 @@ t5Head(t(nav_resellers), 'admin.php', true, [
             </button>
         </div>
         <?php if (mysqli_num_rows($plans_result) === 0): ?>
-            <p style="color:var(--text-dim);font-size:13px;padding:14px 0;">
+            <p style="color:var(--ink-500);font-size:13px;padding:14px 0;">
                 <i class="fa-solid fa-circle-info"></i>
                 Hakuna plan yoyote bado. Bila plan, kila reseller anabaki kwenye trial
                 (router <b>1</b> tu) na hawezi kuongeza router ya pili. Bonyeza
@@ -390,15 +390,15 @@ t5Head(t(nav_resellers), 'admin.php', true, [
         <div>
             <strong>Maombi yanayosubiri idhini yako:</strong> &nbsp;&nbsp;
             <?php if($total_pending > 0): ?>
-                <span style="color:var(--accent);"><i class="fa-solid fa-user-plus" style="font-size:11px;"></i> Usajili mpya: <strong><?php echo $total_pending; ?></strong></span>
+                <span style="color:var(--good);"><i class="fa-solid fa-user-plus" style="font-size:11px;"></i> Usajili mpya: <strong><?php echo $total_pending; ?></strong></span>
             <?php endif; ?>
             <?php if($total_resets > 0): ?>
                 &nbsp;·&nbsp;
-                <span style="color:var(--accent2);"><i class="fa-solid fa-key" style="font-size:11px;"></i> Password Reset: <strong><?php echo $total_resets; ?></strong></span>
+                <span style="color:var(--blue-600);"><i class="fa-solid fa-key" style="font-size:11px;"></i> Password Reset: <strong><?php echo $total_resets; ?></strong></span>
             <?php endif; ?>
             <?php if($total_payouts > 0): ?>
                 &nbsp;·&nbsp;
-                <span style="color:var(--accent3);"><i class="fa-solid fa-hand-holding-dollar" style="font-size:11px;"></i> Cash Out: <strong><?php echo $total_payouts; ?></strong></span>
+                <span style="color:var(--warn);"><i class="fa-solid fa-hand-holding-dollar" style="font-size:11px;"></i> Cash Out: <strong><?php echo $total_payouts; ?></strong></span>
             <?php endif; ?>
         </div>
     </div>
@@ -441,14 +441,14 @@ t5Head(t(nav_resellers), 'admin.php', true, [
     <!-- ── PAYOUT REQUESTS PANEL ── -->
     <div class="panel" style="border-color: rgba(255,107,53,0.30);">
         <div class="panel-title">
-            <h3><i class="fa-solid fa-money-bill-transfer" style="color:var(--accent3);"></i> Maombi ya Cash Out (Payout Requests)</h3>
-            <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);"><?php echo $total_payouts; ?> yanayosubiri</span>
+            <h3><i class="fa-solid fa-money-bill-transfer" style="color:var(--warn);"></i> Maombi ya Cash Out (Payout Requests)</h3>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--ink-500);"><?php echo $total_payouts; ?> yanayosubiri</span>
         </div>
 
         <div class="table-wrap">
             <?php if (mysqli_num_rows($payout_result) == 0): ?>
-                <p style="text-align:center; color:var(--text-dim); padding:20px; font-size:13px;">
-                    <i class="fa-solid fa-circle-check" style="color:var(--accent);"></i> Hakuna maombi mapya ya Cash Out kwa sasa.
+                <p style="text-align:center; color:var(--ink-500); padding:20px; font-size:13px;">
+                    <i class="fa-solid fa-circle-check" style="color:var(--good);"></i> Hakuna maombi mapya ya Cash Out kwa sasa.
                 </p>
             <?php else: ?>
                 <table>
@@ -467,12 +467,12 @@ t5Head(t(nav_resellers), 'admin.php', true, [
                     <tbody>
                     <?php $p_no = 1; while($p = mysqli_fetch_assoc($payout_result)): ?>
                     <tr id="payout-row-<?php echo $p['id']; ?>">
-                        <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:11px;"><?php echo $p_no++; ?></td>
+                        <td style="color:var(--ink-500);font-family:var(--mono);font-size:11px;"><?php echo $p_no++; ?></td>
                         <td><strong><?php echo htmlspecialchars($p['username']); ?></strong></td>
-                        <td style="font-size:12px;color:var(--text-dim);"><?php echo htmlspecialchars($p['router_label'] ?? '—'); ?></td>
-                        <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent2);"><?php echo htmlspecialchars($p['phone_number']); ?></td>
-                        <td style="font-family:'Space Mono',monospace;font-size:13px;color:var(--accent);font-weight:700;">TSh <?php echo number_format($p['amount'], 2); ?></td>
-                        <td style="font-size:11px;color:var(--text-dim);"><?php echo date('d M Y, H:i', strtotime($p['created_at'])); ?></td>
+                        <td style="font-size:12px;color:var(--ink-500);"><?php echo htmlspecialchars($p['router_label'] ?? '—'); ?></td>
+                        <td style="font-family:var(--mono);font-size:12px;color:var(--blue-600);"><?php echo htmlspecialchars($p['phone_number']); ?></td>
+                        <td style="font-family:var(--mono);font-size:13px;color:var(--good);font-weight:700;">TSh <?php echo number_format($p['amount'], 2); ?></td>
+                        <td style="font-size:11px;color:var(--ink-500);"><?php echo date('d M Y, H:i', strtotime($p['created_at'])); ?></td>
                         <td><span class="badge badge-pending">PENDING</span></td>
                         <td>
                             <div class="actions-wrap">
@@ -496,7 +496,7 @@ t5Head(t(nav_resellers), 'admin.php', true, [
     <div class="panel">
         <div class="panel-title">
             <h3><i class="fa-solid fa-users-gear"></i> Orodha ya Watumiaji</h3>
-            <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);"><?php echo $total_users; ?> watumiaji wote</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--ink-500);"><?php echo $total_users; ?> watumiaji wote</span>
         </div>
 
         <div class="search-wrap">
@@ -543,24 +543,24 @@ t5Head(t(nav_resellers), 'admin.php', true, [
                     $created = $row['created_at'] ? date('d M Y', strtotime($row['created_at'])) : '—';
                 ?>
                 <tr id="user-row-<?php echo $row['id']; ?>">
-                    <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:11px;"><?php echo $no++; ?></td>
+                    <td style="color:var(--ink-500);font-family:var(--mono);font-size:11px;"><?php echo $no++; ?></td>
                     <td><strong><?php echo htmlspecialchars($row['username']); ?></strong> <?php if($is_me): ?><span class="badge-me">Wewe</span><?php endif; ?></td>
-                    <td style="color:var(--text-dim);font-size:12px;"><?php echo htmlspecialchars($row['email'] ?? '—'); ?></td>
-                    <td style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);"><?php echo htmlspecialchars($row['phone'] ?? '—'); ?></td>
-                    <td style="font-size:11px;color:var(--text-dim);white-space:nowrap;"><?php echo $created; ?></td>
+                    <td style="color:var(--ink-500);font-size:12px;"><?php echo htmlspecialchars($row['email'] ?? '—'); ?></td>
+                    <td style="font-family:var(--mono);font-size:11px;color:var(--blue-600);"><?php echo htmlspecialchars($row['phone'] ?? '—'); ?></td>
+                    <td style="font-size:11px;color:var(--ink-500);white-space:nowrap;"><?php echo $created; ?></td>
                     <td><?php echo $status_badge; ?></td>
                     <td><?php echo $role_badge; ?></td>
-                    <td style="font-family:'Space Mono',monospace;font-size:12px;">
+                    <td style="font-family:var(--mono);font-size:12px;">
                         <?php if (!empty($row['router_ids'])): $rid_list = explode(',', $row['router_ids']); ?>
                             <?php foreach ($rid_list as $rid): ?>
-                                <span style="color:var(--accent);font-weight:700;cursor:pointer;display:inline-block;margin:1px 3px 1px 0;"
+                                <span style="color:var(--good);font-weight:700;cursor:pointer;display:inline-block;margin:1px 3px 1px 0;"
                                       onclick="navigator.clipboard.writeText('<?php echo (int)$rid; ?>');showToast('Router ID imenakiliwa: <?php echo (int)$rid; ?>','info');">
                                     #<?php echo (int)$rid; ?>
                                 </span>
                             <?php endforeach; ?>
-                            <div style="color:var(--text-dim);font-size:10px;"><?php echo (int)$row['router_count']; ?> router(s)</div>
+                            <div style="color:var(--ink-500);font-size:10px;"><?php echo (int)$row['router_count']; ?> router(s)</div>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-style:italic;">Hajasajili</span>
+                            <span style="color:var(--ink-500);font-style:italic;">Hajasajili</span>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -569,21 +569,24 @@ t5Head(t(nav_resellers), 'admin.php', true, [
                                 <i class="fa-solid fa-circle-notch fa-spin"></i> Inakagua...
                             </span>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-style:italic;font-size:11.5px;">—</span>
+                            <span style="color:var(--ink-500);font-style:italic;font-size:11.5px;">—</span>
                         <?php endif; ?>
                     </td>
-                    <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);font-weight:700;">Tsh <?php echo number_format($row['mapato_mwezi'] ?? 0); ?></td>
+                    <td style="font-family:var(--mono);font-size:12px;color:var(--good);font-weight:700;">Tsh <?php echo number_format($row['mapato_mwezi'] ?? 0); ?></td>
                     <td style="font-size:11px;">
                         <?php
                         $ss = $row['sub_status'] ?? null;
-                        $sub_colors = ['trial' => '#3fc7fd', 'active' => '#07f793', 'grace' => '#ffb020', 'expired' => '#ff5c5c'];
-                        $sub_color  = $sub_colors[$ss] ?? '#8fa89c';
+                        // Palette ya HALI kutoka assets/tech5g.css. Rangi za zamani
+                        // zilipimwa juu ya mandhari ya giza; juu ya nyeupe
+                        // #07f793 ni 1.4:1 na #3fc7fd ni 1.9:1 - hazisomeki.
+                        $sub_colors = ['trial' => '#2450C4', 'active' => '#0E7C4A', 'grace' => '#B45309', 'expired' => '#B42318'];
+                        $sub_color  = $sub_colors[$ss] ?? '#616E80';
                         ?>
                         <?php if ($ss): ?>
                             <span style="color:<?php echo $sub_color; ?>;font-weight:700;text-transform:uppercase;"><?php echo htmlspecialchars($ss); ?></span>
-                            <?php if ($row['sub_plan_name']): ?><div style="color:var(--text-dim);"><?php echo htmlspecialchars($row['sub_plan_name']); ?></div><?php endif; ?>
+                            <?php if ($row['sub_plan_name']): ?><div style="color:var(--ink-500);"><?php echo htmlspecialchars($row['sub_plan_name']); ?></div><?php endif; ?>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-style:italic;">—</span>
+                            <span style="color:var(--ink-500);font-style:italic;">—</span>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -599,7 +602,7 @@ t5Head(t(nav_resellers), 'admin.php', true, [
                             <?php endif; ?>
                             <button class="btn btn-delete" onclick="funguaConfirm('delete',<?php echo $row['id']; ?>,'<?php echo htmlspecialchars($row['username'],ENT_QUOTES); ?>')"><i class="fa-solid fa-trash-can"></i> Futa</button>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-size:12px;font-style:italic;">Mstari wako</span>
+                            <span style="color:var(--ink-500);font-size:12px;font-style:italic;">Mstari wako</span>
                         <?php endif; ?>
                         </div>
                     </td>

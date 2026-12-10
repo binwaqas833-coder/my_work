@@ -111,16 +111,24 @@ if (isset($conn)) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        /* ══ TOKENS ZA TECH5G ═══════════════════════════════════════
+           Thamani PEKEE ndizo zimebadilika - hakuna sheria ya
+           mpangilio iliyoguswa. Ukurasa huu ndio njia YOTE ya mapato
+           ya hotspot; muundo wake (kadi za vifurushi, CTA kubwa,
+           nembo za malipo) unafanya kazi, hivyo haukugusanywa.
+           Kilichobadilika ni utambulisho: kijani -> bluu ya Tech5G,
+           na Poppins -> Inter, ili mteja aone brand ILE ILE
+           anayoiona kwenye SMS na kwenye risiti. */
         :root{
-            --brand: #1f8a3d;
-            --brand-dark: #145a28;
-            --brand-soft: #e8f6ec;
-            --ink: #10241a;
-            --ink-soft: #4a5a51;
-            --error: #e74c3c;
+            --brand: #2450C4;        /* blue-600 - sawa na mfumo mpya */
+            --brand-dark: #1B3C9C;   /* blue-700 */
+            --brand-soft: #EAF0FE;   /* info-soft */
+            --ink: #141B23;          /* ink-900 */
+            --ink-soft: #616E80;     /* ink-500 - 5.18:1, imepimwa */
+            --error: #B42318;        /* danger - 6.57:1 */
         }
 
         * { box-sizing: border-box; }
@@ -137,7 +145,7 @@ if (isset($conn)) {
             justify-content: center;
             align-items: center;
             min-height: 100vh;
-            font-family: 'Poppins', sans-serif, Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
 
         .main-wrapper {

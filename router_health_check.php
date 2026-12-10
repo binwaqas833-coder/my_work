@@ -267,7 +267,7 @@ function arifuReseller(array $r, bool $imezima, string $kosa): void
         $ujumbe = "
             <p>Habari {$r['username']},</p>
             <p>Router yako <strong>{$r['router_label']}</strong> ({$r['mikrotik_ip']})
-               <strong style='color:#07f793;'>imerudi mtandaoni</strong>.</p>
+               <strong style='color:#0E7C4A;'>imerudi mtandaoni</strong>.</p>
             <p>Vocha zote za wateja waliolipa wakati router ilikuwa imezima
                zinatolewa sasa hivi kiotomatiki.</p>
             <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>

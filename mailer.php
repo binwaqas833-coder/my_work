@@ -152,12 +152,12 @@ function tech5gEmailTemplate(string $username, string $bodyHtml): string
     return "
     <div style='font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px;'>
         <div style='max-width: 600px; background: #ffffff; padding: 20px; border-radius: 10px; margin: auto; box-shadow: 0 4px 10px rgba(0,0,0,0.05);'>
-            <div style='background: #0b1329; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 20px;'>
-                <h2 style='color: #07f793; margin: 0;'>Tech 5G Wi-Fi System</h2>
+            <div style='background: #0E1B40; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 20px;'>
+                <h2 style='color: #ffffff; margin: 0;'>Tech 5G Wi-Fi System</h2>
                 <span style='color: #a0aec0; font-size: 12px;'>tech5g.co.tz</span>
             </div>
             <p style='font-size: 16px; color: #1a202c;'>Habari <strong>{$jina}</strong>,</p>
-            <div style='font-size: 14px; color: #4a5568; line-height: 1.6; background: #f8fafc; padding: 15px; border-left: 4px solid #07f793; border-radius: 4px; margin: 15px 0;'>
+            <div style='font-size: 14px; color: #4a5568; line-height: 1.6; background: #f8fafc; padding: 15px; border-left: 4px solid #2450C4; border-radius: 4px; margin: 15px 0;'>
                 {$bodyHtml}
             </div>
             <hr style='border: none; border-top: 1px solid #edf2f7; margin: 20px 0;'>

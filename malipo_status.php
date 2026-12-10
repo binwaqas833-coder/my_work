@@ -135,20 +135,20 @@ t5Head(t(nav_malipo), 'malipo_status.php', $is_admin ?? false, [
             $dakika_deni  = $ni_deni ? (int)round((time() - strtotime($r['created_at'])) / 60) : 0;
         ?>
             <tr id="row-<?php echo htmlspecialchars($r['transaction_id']); ?>">
-                <td style="color:var(--text-dim); font-size:12px;"><?php echo date('d M, H:i', strtotime($r['created_at'])); ?></td>
+                <td style="color:var(--ink-500); font-size:12px;"><?php echo date('d M, H:i', strtotime($r['created_at'])); ?></td>
                 <td style="font-weight:600;"><?php echo htmlspecialchars($r['phone']); ?></td>
                 <td><?php echo htmlspecialchars($r['package_type']); ?></td>
-                <td style="font-weight:700; color:var(--accent);"><?php echo number_format($r['amount']); ?>/=</td>
+                <td style="font-weight:700; color:var(--good);"><?php echo number_format($r['amount']); ?>/=</td>
                 <?php // fee_amount/net_amount zinawekwa MARA MOJA muamala unapokamilika
                       // (payment_helper.php). Hazikokotolewi tena hapa - ni zilezile
                       // zinazotumika kwenye cash_out.php. ?>
-                <td style="font-family:'Space Mono',monospace; font-size:12px; color:#ffb547;">
+                <td style="font-family:var(--mono); font-size:12px; color:#ffb547;">
                     <?php echo $r['status'] === 'completed' ? number_format($r['fee_amount']) . '/=' : '-'; ?>
                 </td>
-                <td style="font-family:'Space Mono',monospace; font-size:12px; font-weight:700;">
+                <td style="font-family:var(--mono); font-size:12px; font-weight:700;">
                     <?php echo $r['status'] === 'completed' ? number_format($r['net_amount']) . '/=' : '-'; ?>
                 </td>
-                <td style="font-family:'Space Mono',monospace; font-size:11px; color:var(--text-dim);"><?php echo htmlspecialchars($r['transaction_id']); ?></td>
+                <td style="font-family:var(--mono); font-size:11px; color:var(--ink-500);"><?php echo htmlspecialchars($r['transaction_id']); ?></td>
                 <td>
                     <span class="badge <?php echo $badge_class; ?>" data-status-label><?php echo $status_label; ?></span>
                     <?php if ($ni_pending_kwama): ?><span class="stuck"><i class="fa-solid fa-triangle-exclamation"></i> Imekwama > <?php echo $STUCK_MINUTES; ?>m</span><?php endif; ?>
@@ -205,14 +205,14 @@ t5Head(t(nav_malipo), 'malipo_status.php', $is_admin ?? false, [
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
         <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
-            <i class="fa-solid fa-right-from-bracket" style="color:var(--red);"></i> Unahakika Unataka Kutoka?
+            <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
             <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
-            <a href="logout.php" style="background:var(--red);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
+            <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>
 </div>

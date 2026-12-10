@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="panel">
         <div class="panel-title">
             <h3><i class="fa-solid fa-users-gear"></i> Wateja (Owners & Resellers)</h3>
-            <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);">
+            <span style="font-family:var(--mono);font-size:11px;color:var(--ink-500);">
                 <?php echo count($wateja); ?> watumiaji
             </span>
         </div>
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <tr>
                     <!-- Jina -->
                     <td>
-                        <strong style="color:var(--accent2);"><?php echo htmlspecialchars($row['username']); ?></strong>
+                        <strong style="color:var(--blue-600);"><?php echo htmlspecialchars($row['username']); ?></strong>
                         <?php if($is_me): ?>
                         <span class="badge-admin" style="margin-left:6px;display:block;margin-top:4px;">Wewe</span>
                         <?php endif; ?>
@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <input type="hidden" name="user_id"    value="<?php echo $row['id']; ?>">
                             <input type="hidden" name="router_id"  value="<?php echo (int)$mt['router_id']; ?>">
                             <input type="hidden" name="mteja_name" value="<?php echo htmlspecialchars($row['username']); ?>">
-                            <div style="font-size:11px;color:var(--accent2);margin-bottom:2px;">
+                            <div style="font-size:11px;color:var(--blue-600);margin-bottom:2px;">
                                 #<?php echo (int)$mt['router_id']; ?> &middot; <?php echo htmlspecialchars($mt['router_label']); ?>
                             </div>
                             <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router"
@@ -207,7 +207,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <form action="save_mikrotik.php" method="POST" class="mini-form">
                             <input type="hidden" name="user_id"    value="<?php echo $row['id']; ?>">
                             <input type="hidden" name="mteja_name" value="<?php echo htmlspecialchars($row['username']); ?>">
-                            <div style="font-size:11px;color:var(--accent2);margin-bottom:2px;">+ Router mpya</div>
+                            <div style="font-size:11px;color:var(--blue-600);margin-bottom:2px;">+ Router mpya</div>
                             <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router" required>
                             <input type="text"     name="api_user"    class="mini-input" placeholder="API User" required>
                             <input type="password" name="api_pass"    class="mini-input" placeholder="API Pass"
@@ -234,7 +234,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             <div class="station-item" id="station-item-<?php echo $st['id']; ?>">
                                 <div class="station-info">
                                     <div class="station-name">
-                                        <i class="fa-solid fa-tower-broadcast" style="font-size:10px;color:var(--accent2);margin-right:4px;"></i>
+                                        <i class="fa-solid fa-tower-broadcast" style="font-size:10px;color:var(--blue-600);margin-right:4px;"></i>
                                         <?php echo htmlspecialchars($st['jina_la_ap']); ?>
                                     </div>
                                     <div class="station-ip"><?php echo htmlspecialchars($st['ip_address']); ?></div>
@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             <div class="modal-label">Mteja</div>
             <div id="station_mteja_display"
-                 style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:9px;padding:10px 14px;margin-bottom:14px;font-weight:700;color:var(--accent2);">
+                 style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:9px;padding:10px 14px;margin-bottom:14px;font-weight:700;color:var(--blue-600);">
             </div>
 
             <div class="modal-label">Jina la Antena</div>
@@ -324,7 +324,7 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="modal-content sm">
         <div class="modal-icon-big">🗑️</div>
         <h4 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:8px;">Futa Antena?</h4>
-        <p id="deleteStationMsg" style="color:var(--text-dim);font-size:13px;margin-bottom:22px;line-height:1.6;"></p>
+        <p id="deleteStationMsg" style="color:var(--ink-500);font-size:13px;margin-bottom:22px;line-height:1.6;"></p>
         <div class="modal-footer center">
             <button class="btn-cancel" onclick="fungaModal('deleteStationModal')">Ghairi</button>
             <button class="btn-confirm-red" id="confirmDeleteBtn" onclick="tekelezaFutaStation()">
@@ -400,7 +400,7 @@ function funguaFutaStation(stationId, jinaStation, userId) {
     pendingUserId    = userId;
     document.getElementById('deleteStationMsg').innerHTML =
         'Una uhakika unataka kufuta antena <strong>' + jinaStation + '</strong>?<br>' +
-        '<small style="color:var(--red);">Kitendo hiki hakiwezi kurudishwa!</small>';
+        '<small style="color:var(--danger);">Kitendo hiki hakiwezi kurudishwa!</small>';
     funguaModal('deleteStationModal');
 }
 

@@ -799,7 +799,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
     --red:         var(--danger);
     --text:        var(--ink-900);
     --text-dim:    var(--ink-500);
-    --text-muted:  var(--ink-400);
+    --text-muted:  var(--ink-500);   /* siyo ink-400: markup ya zamani huitumia kwa MAANDISHI */
     --surface:     var(--ink-50);
     --surface2:    var(--ink-100);
     --border:      var(--ink-200);

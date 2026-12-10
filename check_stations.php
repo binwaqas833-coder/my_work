@@ -92,7 +92,7 @@ while ($station = $result->fetch_assoc()) {
         $ujumbe = "
             <p>Habari! Ndugu</p>
             <p>{$username}</p>
-            <p>Station yako <strong>{$jina}</strong> yenye (IP: {$ip}) iliopo <strong>{$eneo}</strong> imerudi <strong style='color:#07f793;'>ONLINE</strong> Asante kwa kuchagua Tech 5G Wi-Fi kuwa msimamizi ya mfumo wako.</p>
+            <p>Station yako <strong>{$jina}</strong> yenye (IP: {$ip}) iliopo <strong>{$eneo}</strong> imerudi <strong style='color:#0E7C4A;'>ONLINE</strong> Asante kwa kuchagua Tech 5G Wi-Fi kuwa msimamizi ya mfumo wako.</p>
             <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
         ";
     }

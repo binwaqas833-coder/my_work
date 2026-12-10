@@ -66,7 +66,7 @@ t5Head(t(nav_vifurushi), 'setup_tariffs.php', $is_admin ?? false, [
         <div class="head">
             <div class="icon"><i class="fa-solid fa-tags"></i></div>
             <h1>Weka Bei za Vifurushi Vyako</h1>
-            <p>Kwa router: <strong style="color:var(--accent);"><?php echo htmlspecialchars($router_label); ?></strong> —
+            <p>Kwa router: <strong style="color:var(--good);"><?php echo htmlspecialchars($router_label); ?></strong> —
                weka bei za vifurushi vitatu vya msingi. Unaweza kuvibadilisha wakati wowote baadaye kwenye Mipangilio.</p>
         </div>
 

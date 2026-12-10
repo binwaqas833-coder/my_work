@@ -105,12 +105,12 @@ t5Head(t('nav_kumbukumbu'), 'admin_error_logs.php', true, [
         <button class="btn btn-red" onclick="futaLogs(7)"><i class="fa-solid fa-trash-can"></i> Futa > siku 7</button>
         <button class="btn btn-red" onclick="futaLogs(30)"><i class="fa-solid fa-trash-can"></i> Futa > siku 30</button>
         <button class="btn btn-red" onclick="futaLogs(0)"><i class="fa-solid fa-dumpster"></i> Futa Zote</button>
-        <span style="color:var(--text-dim);font-size:12.5px;margin-left:auto;">Jumla: <b><?php echo number_format($total); ?></b></span>
+        <span style="color:var(--ink-500);font-size:12.5px;margin-left:auto;">Jumla: <b><?php echo number_format($total); ?></b></span>
     </div>
 
     <?php if (empty($rows)): ?>
         <div class="empty">
-            <i class="fa-solid fa-circle-check" style="font-size:36px;color:var(--accent);margin-bottom:10px;display:block;"></i>
+            <i class="fa-solid fa-circle-check" style="font-size:36px;color:var(--good);margin-bottom:10px;display:block;"></i>
             Hakuna error logs zilizopatikana. Mfumo uko safi! 🎉
         </div>
     <?php else: ?>
@@ -128,11 +128,11 @@ t5Head(t('nav_kumbukumbu'), 'admin_error_logs.php', true, [
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
-                    <td style="white-space:nowrap;color:var(--text-dim);font-size:11.5px;font-family:'Space Mono',monospace;">
+                    <td style="white-space:nowrap;color:var(--ink-500);font-size:11.5px;font-family:var(--mono);">
                         <?php echo date('d M, H:i:s', strtotime($r['created_at'])); ?>
                     </td>
                     <td><span class="src-tag"><?php echo htmlspecialchars($r['source']); ?></span></td>
-                    <td style="font-size:11.5px;font-family:'Space Mono',monospace;">
+                    <td style="font-size:11.5px;font-family:var(--mono);">
                         <?php echo $r['user_id'] ? 'U:' . (int)$r['user_id'] : '—'; ?>
                         <?php echo $r['router_id'] ? ' / R:' . (int)$r['router_id'] : ''; ?>
                     </td>
@@ -160,14 +160,14 @@ t5Head(t('nav_kumbukumbu'), 'admin_error_logs.php', true, [
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
         <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
-            <i class="fa-solid fa-right-from-bracket" style="color:var(--red);"></i> Unahakika Unataka Kutoka?
+            <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo wa Admin?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
             <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
-            <a href="logout.php" style="background:var(--red);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
+            <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>
 </div>

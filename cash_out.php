@@ -161,11 +161,11 @@ if ($selected_id > 0) {
 function payoutStatusLabel(string $status): array
 {
     switch ($status) {
-        case 'success':            return ['Imelipwa',           'var(--accent)'];
-        case 'failed':             return ['Imeshindikana',      'var(--red)'];
-        case 'rejected':           return ['Imekataliwa',        'var(--red)'];
+        case 'success':            return ['Imelipwa',           'var(--good)'];
+        case 'failed':             return ['Imeshindikana',      'var(--danger)'];
+        case 'rejected':           return ['Imekataliwa',        'var(--danger)'];
         case 'awaiting_approval':  return ['Inasubiri Gateway',  '#ffb547'];
-        case 'approved':           return ['Imeidhinishwa',      'var(--accent2)'];
+        case 'approved':           return ['Imeidhinishwa',      'var(--blue-600)'];
         default:                   return ['Inasubiri Admin',    '#ffb547'];
     }
 }
@@ -209,8 +209,8 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
     <?php if (!$routers): ?>
 
     <div class="form-card" style="text-align:center;">
-        <h3 style="justify-content:center;"><i class="fa-solid fa-router" style="color:var(--accent2);"></i> Huna Router Yoyote</h3>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
+        <h3 style="justify-content:center;"><i class="fa-solid fa-router" style="color:var(--blue-600);"></i> Huna Router Yoyote</h3>
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:16px;">
             Cash out inafanyika kwa kila router. Sajili router yako kwanza.
         </p>
         <a class="back-btn" href="my_mikrotiks.php"><i class="fa-solid fa-plus"></i> Ongeza Router</a>
@@ -240,7 +240,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
             Salio Linalopatikana · <?php echo htmlspecialchars($selected['router_label']); ?>
         </div>
         <div class="bal-amount">TSh <?php echo number_format($available, 2); ?></div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">
+        <div style="font-size:11px;color:var(--ink-500);margin-top:4px;">
             Kimeshakatwa ada ya Snippe ya <?php echo GATEWAY_FEE_PERCENT; ?>% (Tech5G hatutozi chochote)
         </div>
 
@@ -293,7 +293,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
             </div>
             <div class="bal-cell">
                 <span class="k">Inayoweza Kutolewa Sasa</span>
-                <span class="v" style="color:var(--accent);font-weight:700;">
+                <span class="v" style="color:var(--good);font-weight:700;">
                     TSh <?php echo number_format($fin['inayoweza_kutolewa'], 2); ?>
                 </span>
             </div>
@@ -307,7 +307,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
             <strong>haiwezi kutolewa kwa sasa</strong>. Historia yako HAIJABADILISHWA.
             Kama unaamini hii ni kosa, wasiliana na Tech5G na uwe na ushahidi wa malipo.
             <?php if (!empty($fin['upatanishi_wa_mwisho'])): ?>
-            <br><span style="color:var(--text-dim);">Upatanishi wa mwisho:
+            <br><span style="color:var(--ink-500);">Upatanishi wa mwisho:
                 <?php echo htmlspecialchars($fin['upatanishi_wa_mwisho']); ?></span>
             <?php endif; ?>
         </div>
@@ -320,14 +320,14 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
         </div>
         <?php endif; ?>
 
-        <div style="font-size:10.5px;color:var(--text-dim);margin-top:12px;font-family:'Space Mono',monospace;">
+        <div style="font-size:10.5px;color:var(--ink-500);margin-top:12px;font-family:var(--mono);">
             <?php echo (int)$selected['txn_count']; ?> malipo yaliyokamilika kwenye router hii
         </div>
     </div>
 
     <!-- Cash Out Form -->
     <div class="form-card">
-        <h3><i class="fa-solid fa-hand-holding-dollar" style="color:var(--accent);"></i> Tuma Ombi la Payout</h3>
+        <h3><i class="fa-solid fa-hand-holding-dollar" style="color:var(--good);"></i> Tuma Ombi la Payout</h3>
 
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
@@ -340,7 +340,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
             <label>Namba ya Simu ya Kupokelea (Registration Phone)</label>
             <input type="text" value="<?php echo htmlspecialchars($phone_display); ?>" readonly>
             <?php if ($user_phone === '' || $phone_provider === null): ?>
-                <p style="font-size:12px;color:var(--red);margin:-10px 0 16px;">
+                <p style="font-size:12px;color:var(--danger);margin:-10px 0 16px;">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                     <?php echo $user_phone === ''
                         ? 'Huna namba ya simu. Iweke kwenye Mipangilio kabla ya kuomba cash out.'
@@ -348,7 +348,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
                 </p>
             <?php endif; ?>
 
-            <p style="font-size:12px;color:var(--text-dim);margin:-6px 0 14px;line-height:1.6;">
+            <p style="font-size:12px;color:var(--ink-500);margin:-6px 0 14px;line-height:1.6;">
                 <i class="fa-solid fa-circle-info"></i>
                 Snippe hutoza <strong>TSh <?php echo number_format(calculatePayoutFee()); ?></strong>
                 kwa kila cash-out. Utapokea kiasi <strong>kamili</strong> unachoomba;
@@ -364,7 +364,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
                    <?php echo $can_submit ? '' : 'disabled'; ?> required>
 
             <?php if ($selected !== null && $available < MIN_PAYOUT): ?>
-                <p style="font-size:12px;color:var(--red);margin:-10px 0 16px;">
+                <p style="font-size:12px;color:var(--danger);margin:-10px 0 16px;">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                     Salio la router hii (TSh <?php echo number_format($available, 2); ?>)
                     halijafikia kiwango cha chini cha TSh <?php echo number_format(MIN_PAYOUT); ?>.
@@ -380,9 +380,9 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
 
     <!-- Historia ya cash-out ya router hii -->
     <div class="form-card" style="margin-top:20px;">
-        <h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--accent2);"></i> Historia ya Cash Out · <?php echo htmlspecialchars($selected['router_label']); ?></h3>
+        <h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--blue-600);"></i> Historia ya Cash Out · <?php echo htmlspecialchars($selected['router_label']); ?></h3>
         <?php if (!$history): ?>
-            <p style="font-size:13px;color:var(--text-dim);">Bado hujaomba cash out kwenye router hii.</p>
+            <p style="font-size:13px;color:var(--ink-500);">Bado hujaomba cash out kwenye router hii.</p>
         <?php else: ?>
         <div class="table-scroll">
             <table class="router-table">
@@ -397,14 +397,14 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
                 <?php foreach ($history as $hrow):
                     list($hlabel, $hcolor) = payoutStatusLabel($hrow['status']); ?>
                     <tr>
-                        <td style="font-family:'Space Mono',monospace;font-size:11.5px;color:var(--text-dim);">
+                        <td style="font-family:var(--mono);font-size:11.5px;color:var(--ink-500);">
                             <?php echo date('d M Y, H:i', strtotime($hrow['created_at'])); ?>
                         </td>
                         <td><?php echo number_format($hrow['amount'], 2); ?></td>
                         <td style="color:<?php echo $hcolor; ?>;font-family:'DM Sans',sans-serif;font-size:12px;">
                             <?php echo $hlabel; ?>
                             <?php if (!empty($hrow['fail_reason']) && in_array($hrow['status'], ['failed','rejected'], true)): ?>
-                                <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px;">
+                                <div style="font-size:10.5px;color:var(--ink-500);margin-top:2px;">
                                     <?php echo htmlspecialchars($hrow['fail_reason']); ?>
                                 </div>
                             <?php endif; ?>
@@ -414,7 +414,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
                 </tbody>
             </table>
         </div>
-        <p style="font-size:11px;color:var(--text-dim);margin-top:12px;">
+        <p style="font-size:11px;color:var(--ink-500);margin-top:12px;">
             Maombi yaliyo <strong>Inasubiri</strong> au <strong>Imelipwa</strong> tayari yamepunguzwa
             kwenye salio hapo juu. Ombi likikataliwa, pesa inarudi yenyewe.
         </p>
@@ -424,7 +424,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
     <!-- Muhtasari wa routers ZOTE: pesa za router moja haziingiliani na nyingine -->
     <?php if (count($routers) > 1): ?>
     <div class="form-card" style="margin-top:20px;">
-        <h3><i class="fa-solid fa-list-ul" style="color:var(--accent2);"></i> Salio la Kila Router</h3>
+        <h3><i class="fa-solid fa-list-ul" style="color:var(--blue-600);"></i> Salio la Kila Router</h3>
         <div class="table-scroll">
             <table class="router-table">
                 <thead>
@@ -445,7 +445,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
                         </td>
                         <td><?php echo number_format($r['gross'], 2); ?></td>
                         <td style="color:#ffb547;"><?php echo number_format($r['fees'], 2); ?></td>
-                        <td style="color:var(--accent);font-weight:700;"><?php echo number_format($r['available'], 2); ?></td>
+                        <td style="color:var(--good);font-weight:700;"><?php echo number_format($r['available'], 2); ?></td>
                     </tr>
                 <?php endforeach; ?>
                     <tr class="total-row">
@@ -468,14 +468,14 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
         <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
-            <i class="fa-solid fa-right-from-bracket" style="color:var(--red);"></i> Unahakika Unataka Kutoka?
+            <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
             <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
-            <a href="logout.php" style="background:var(--red);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
+            <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>
 </div>

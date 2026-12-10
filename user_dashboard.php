@@ -1446,7 +1446,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <div class="modal-label">Idadi ya Vocha</div>
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
                 <input type="range" id="vm-qty" min="1" max="100" value="10" oninput="vmUpdateBatchPreview()" style="flex:1;accent-color:var(--accent);height:4px;">
-                <div style="background:rgba(7,247,147,0.1);border:1px solid rgba(7,247,147,0.25);border-radius:8px;padding:6px 14px;font-family:'Space Mono',monospace;font-weight:700;color:var(--accent);min-width:48px;text-align:center;" id="vm-qty-display">10</div>
+                <div style="background:#EAF0FE;border:1px solid #C2D5FB;border-radius:8px;padding:6px 14px;font-family:var(--mono);font-weight:700;color:#1B3C9C;min-width:48px;text-align:center;" id="vm-qty-display">10</div>
             </div>
             <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:14px;margin-bottom:18px;">
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;">
