@@ -117,6 +117,14 @@ label, .modal-label, .field-label {
     display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--s-4);
 }
 .mini-form { display: flex; gap: var(--s-2); align-items: flex-end; flex-wrap: wrap; }
+/* .mini-input ilirithi width:100% kutoka kanuni ya jumla ya input hapo juu,
+   hivyo ndani ya .mini-form (flex) KILA sehemu ilichukua mstari wake peke
+   yake. Fomu ya router yenye sehemu tatu ilikuwa na urefu wa ~200px, na
+   safu ya mteja mwenye routers mbili ilizidi 800px. Sasa zinakaa mstari
+   mmoja na kujikunja zenyewe kwenye skrini nyembamba. */
+.mini-form .mini-input { flex: 1 1 130px; width: auto; min-width: 0; }
+.mini-form .btn        { flex: 0 0 auto; }
+.mini-form > .mini-head { flex: 0 0 100%; }
 
 /* ── Jedwali ────────────────────────────────────────────────────────── */
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
@@ -142,7 +150,11 @@ th.num, td.num, .num, .t-num { text-align: right; font-variant-numeric: tabular-
 .mono, code, .code { font-family: var(--mono); font-size: 0.92em; }
 
 /* ── Beji ───────────────────────────────────────────────────────────── */
-.badge, .pill, .tag, .chip, .speed-tag {
+.badge, .pill, .tag, .chip, .speed-tag,
+.badge-admin, .badge-user, .badge-me, .badge-online, .badge-offline,
+.badge-pending, .badge-checking, .badge-approved, .badge-paid,
+.badge-completed, .badge-reset, .badge-ok, .badge-info, .badge-warn,
+.badge-danger, .badge-error, .badge-muted {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 3px 9px; border-radius: var(--r-full);
     font-size: var(--fs-xs); font-weight: 500; white-space: nowrap;
@@ -164,8 +176,21 @@ th.num, td.num, .num, .t-num { text-align: right; font-variant-numeric: tabular-
 .pill.p-dis, .badge-muted { background: var(--ink-100); color: var(--ink-500); }
 .badge-admin { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
 
+/* Beji hizi zilitumika kwenye markup LAKINI hazikuwa zimetafsiriwa popote:
+   zilikuwa zinaonekana kama maandishi matupu, bila umbo wala rangi.
+   Kila moja sasa inachukua rangi ya HALI kutoka assets/tech5g.css. */
+.badge-user, .badge-me   { background: var(--ink-100); color: var(--ink-700); border-color: var(--ink-200); }
+.badge-online,
+.badge-approved,
+.badge-paid,
+.badge-completed         { background: var(--good-soft); color: var(--good-ink); border-color: #BFE5D0; }
+.badge-offline           { background: var(--danger-soft); color: var(--danger-ink); border-color: #F6CFCA; }
+.badge-pending,
+.badge-checking          { background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2; }
+.badge-reset             { background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-100); }
+
 /* ── Kadi za takwimu ────────────────────────────────────────────────── */
-.cards-grid, .stats, .stat-grid {
+.cards-grid, .stats, .stats-row, .stat-grid {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
     gap: var(--s-4); margin-bottom: var(--s-5);
 }
@@ -222,3 +247,374 @@ a { color: var(--blue-600); }
     .field-row-2, .grid2, .form-row-2 { grid-template-columns: 1fr; }
     .page-header { flex-direction: column; align-items: stretch; }
 }
+
+/* ── dashboard_chaguo.php: mhariri wa router kwa kila mteja ─────────────
+   Jedwali hili lina fomu ndani ya kila seli. Bila mpangilio, safu ya
+   mteja mmoja ilikuwa ukuta wa sehemu zilizopangwa wima. */
+.mini-head {
+    display: flex; align-items: center; gap: var(--s-2);
+    margin-bottom: var(--s-1);
+}
+.rtr-chip {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    background: var(--blue-50); color: var(--blue-700);
+    border: 1px solid var(--blue-100);
+    padding: 1px 7px; border-radius: var(--r-full);
+}
+.rtr-name {
+    font-size: var(--fs-xs); font-weight: 600; color: var(--ink-700);
+    text-transform: uppercase; letter-spacing: .04em;
+}
+.mini-form { padding: var(--s-3); border: 1px solid var(--ink-100);
+             border-radius: var(--r-md); background: var(--ink-50); }
+.mini-form + .mini-form { margin-top: var(--s-2); }
+
+/* Kifungua cha "Router mpya" - kimekunjwa hadi kibonyezwe. */
+.rtr-add { margin-top: var(--s-2); }
+.rtr-add > summary {
+    cursor: pointer; list-style: none;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: var(--fs-xs); font-weight: 600; color: var(--blue-600);
+    padding: 5px 10px; border-radius: var(--r-full);
+    border: 1px dashed var(--blue-200); background: var(--ink-0);
+}
+.rtr-add > summary::-webkit-details-marker { display: none; }
+.rtr-add > summary:hover { background: var(--blue-50); }
+.rtr-add[open] > summary { margin-bottom: var(--s-2); border-style: solid; }
+.rtr-add .mini-form { background: var(--ink-0); border-color: var(--ink-200); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   MODAL
+   ----------------------------------------------------------------------
+   Kurasa SABA zilikuwa na markup ya modal bila mtindo wowote: kwa kuwa
+   .modal-overlay haikuwa `display:none`, maudhui ya modal yalikuwa
+   yanamwagika chini ya footer kwenye kila upakiaji wa ukurasa
+   ("Hariri Plan", sehemu zake, vitufe) - mtumiaji aliona takataka
+   mwisho wa ukurasa. Sheria hizi ZIKO HAPA (siyo legacy-dashboard.css)
+   ili kurasa zote zenye bridge zizipate.
+   ══════════════════════════════════════════════════════════════════════ */
+.modal-overlay {
+    position: fixed; inset: 0; z-index: 1500;
+    background: rgba(20, 27, 35, .45);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    padding: var(--s-4);
+}
+.modal-overlay.active, .modal-overlay.show, .modal-overlay[open] { display: flex; }
+.modal-content {
+    background: var(--ink-0); color: var(--ink-700);
+    border: 1px solid var(--ink-200); border-radius: var(--r-xl);
+    box-shadow: 0 24px 60px rgba(20,27,35,.18);
+    padding: var(--s-5); width: 100%; max-width: 440px;
+    max-height: calc(100vh - 2 * var(--s-5)); overflow: auto;
+    animation: t5ModalIn .22s ease;
+}
+@keyframes t5ModalIn { from { transform: translateY(12px); opacity: 0 } to { transform: none; opacity: 1 } }
+.modal-content h3, .modal-content h4 {
+    font-size: var(--fs-lg); font-weight: 650; color: var(--ink-900);
+    display: flex; align-items: center; gap: var(--s-2);
+}
+.modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: var(--s-3); margin-bottom: var(--s-4);
+    padding-bottom: var(--s-3); border-bottom: 1px solid var(--ink-100);
+}
+.modal-close-x {
+    background: none; border: 0; cursor: pointer; line-height: 1;
+    font-size: 20px; color: var(--ink-400); padding: 2px 6px; border-radius: var(--r-sm);
+}
+.modal-close-x:hover { color: var(--ink-900); background: var(--ink-100); }
+.modal-icon, .modal-icon-big, .micon { font-size: 30px; text-align: center; display: block; margin-bottom: var(--s-2); }
+.modal-icon-big { font-size: 40px; }
+.modal-footer, .modal-btns, .modal-footer-center {
+    display: flex; gap: var(--s-2); margin-top: var(--s-5);
+    padding-top: var(--s-4); border-top: 1px solid var(--ink-100);
+}
+.modal-footer, .modal-btns { justify-content: flex-end; }
+.modal-footer-center { justify-content: center; }
+.plan-edit-field, .modal-field { margin-bottom: var(--s-3); }
+.checkbox-label {
+    display: flex; align-items: center; gap: var(--s-2);
+    font-size: var(--fs-sm); color: var(--ink-700); font-weight: 400; margin: var(--s-3) 0;
+}
+.checkbox-label input { width: auto; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   VIPENGELE VYA KURASA - vilikuwa vinatajwa kwenye markup lakini
+   havikuwa vimetafsiriwa popote, hivyo vilionekana kama maandishi matupu.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── admin.php: kadi za plan ──────────────────────────────────────── */
+.plans-cards-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px,1fr));
+    gap: var(--s-3); margin-top: var(--s-3);
+}
+.plan-mini-card {
+    background: var(--ink-0); border: 1px solid var(--ink-200);
+    border-radius: var(--r-lg); padding: var(--s-4); box-shadow: var(--sh-1);
+}
+.plan-mini-name {
+    font-weight: 650; color: var(--ink-900); font-size: var(--fs-md);
+    display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
+}
+.plan-inactive-tag {
+    font-size: 10px; font-weight: 600; letter-spacing: .04em;
+    background: var(--ink-100); color: var(--ink-500);
+    border: 1px solid var(--ink-200); border-radius: var(--r-full); padding: 1px 7px;
+}
+.plan-mini-price {
+    font-size: var(--fs-xl); font-weight: 650; color: var(--blue-700);
+    margin-top: var(--s-2); font-variant-numeric: tabular-nums;
+}
+.plan-mini-routers { font-size: var(--fs-xs); color: var(--ink-500); margin-top: 2px; }
+
+/* ── subscribe.php: kadi za mpango ────────────────────────────────── */
+.plans-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px,1fr));
+    gap: var(--s-4); margin-top: var(--s-4);
+}
+.plan-card {
+    background: var(--ink-0); border: 1px solid var(--ink-200);
+    border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--sh-1);
+    display: flex; flex-direction: column; gap: var(--s-1);
+}
+.plan-card:hover { border-color: var(--blue-300); }
+.plan-name  { font-weight: 650; font-size: var(--fs-lg); color: var(--ink-900); }
+.plan-price { font-size: var(--fs-2xl); font-weight: 650; color: var(--blue-700); font-variant-numeric: tabular-nums; }
+.plan-routers { font-size: var(--fs-sm); color: var(--ink-500); margin-bottom: var(--s-3); }
+.status-banner {
+    display: flex; align-items: center; gap: var(--s-2);
+    padding: var(--s-3) var(--s-4); border-radius: var(--r-md);
+    font-size: var(--fs-sm); margin-bottom: var(--s-4);
+    background: var(--info-soft); color: var(--info-ink); border: 1px solid var(--blue-100);
+}
+.status-banner.trial { background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-100); }
+.status-banner.grace { background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2; }
+
+/* ── dashboard_chaguo.php / user_dashboard.php: antena ───────────── */
+.stations-list { display: flex; flex-direction: column; gap: var(--s-2); }
+.station-item, .station-box {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-3);
+    background: var(--ink-50); border: 1px solid var(--ink-200);
+    border-radius: var(--r-md); padding: var(--s-3);
+}
+.station-name { font-weight: 600; font-size: var(--fs-sm); color: var(--ink-900); }
+.station-ip   { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ink-500); margin-top: 2px; }
+.station-eneo { font-size: var(--fs-xs); color: var(--ink-500); margin-top: 2px; }
+
+/* ── cash_out.php: kadi ya salio ──────────────────────────────────── */
+.form-card, .bal-card, .router-picker, .vpn-box, .add-card, .warnbox, .warn-note, .onyo, .renew-info-box {
+    background: var(--ink-0); border: 1px solid var(--ink-200);
+    border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: var(--s-4);
+}
+.warnbox, .warn-note, .onyo {
+    background: var(--warn-soft); border-color: #F8E3C2; color: var(--warn-ink);
+    font-size: var(--fs-sm);
+}
+.bal-title  { font-size: var(--fs-sm); color: var(--ink-500); }
+.bal-amount {
+    font-size: var(--fs-3xl); font-weight: 650; color: var(--ink-900);
+    font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin: var(--s-1) 0 var(--s-3);
+}
+.bal-breakdown {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr));
+    gap: var(--s-2); border-top: 1px solid var(--ink-100); padding-top: var(--s-3);
+}
+.bal-cell .k { display: block; font-size: var(--fs-xs); color: var(--ink-500); }
+.bal-cell .v { display: block; font-weight: 600; color: var(--ink-900); font-variant-numeric: tabular-nums; }
+.bal-cell.fee  .v { color: var(--warn-ink); }
+.bal-cell.held .v { color: var(--danger-ink); }
+.total-row td, .total-row th { font-weight: 650; background: var(--ink-50); }
+
+/* ── setup_tariffs.php: kadi za vifurushi ─────────────────────────── */
+.pkg-card {
+    background: var(--ink-0); border: 1px solid var(--ink-200);
+    border-radius: var(--r-lg); padding: var(--s-4); margin-bottom: var(--s-3);
+}
+.pkg-head { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-3); }
+.pkg-icon {
+    width: 36px; height: 36px; border-radius: var(--r-md); flex-shrink: 0;
+    display: grid; place-items: center; background: var(--blue-50); color: var(--blue-600);
+}
+.pkg-title { font-weight: 650; color: var(--ink-900); }
+.pkg-sub   { font-size: var(--fs-xs); color: var(--ink-500); }
+.field-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr));
+    gap: var(--s-3);
+}
+
+/* ── my_mikrotiks.php: router na tunnel ───────────────────────────── */
+.r-name  { font-weight: 650; color: var(--ink-900); }
+.r-ip    { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ink-500); }
+.r-stats { font-size: var(--fs-xs); color: var(--ink-500); margin-top: var(--s-1); }
+.tunnel-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.vpn-step   { font-size: var(--fs-sm); color: var(--ink-700); margin-bottom: var(--s-2); }
+.vpn-warn   { background: var(--warn-soft); color: var(--warn-ink); border: 1px solid #F8E3C2;
+              border-radius: var(--r-md); padding: var(--s-3); font-size: var(--fs-sm); }
+.trial-toggle { display: flex; align-items: center; gap: var(--s-2); }
+.trial-label  { font-size: var(--fs-sm); color: var(--ink-700); }
+
+/* ── malipo_status.php / admin_error_logs.php ─────────────────────── */
+.search-bar, .toolbar, .top-actions, .actions-wrap, .search-wrap, .actions {
+    display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap;
+}
+.search-bar, .toolbar { margin-bottom: var(--s-4); }
+.pager, .page-footer {
+    display: flex; gap: var(--s-1); align-items: center; justify-content: center;
+    margin-top: var(--s-4); flex-wrap: wrap;
+}
+.stuck { color: var(--ink-500); font-size: var(--fs-xs); }
+.deni  { color: var(--danger-ink); font-weight: 600; }
+.src-tag {
+    font-family: var(--mono); font-size: 10.5px;
+    background: var(--ink-100); color: var(--ink-700);
+    border-radius: var(--r-sm); padding: 1px 6px;
+}
+.ctx, .msg { font-size: var(--fs-xs); color: var(--ink-500); word-break: break-word; }
+.table-responsive { overflow-x: auto; }
+
+/* ── Kichwa cha ukurasa (kurasa nne) ──────────────────────────────── */
+.header-card {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: var(--s-4); flex-wrap: wrap; margin-bottom: var(--s-5);
+}
+.brand-logo { display: flex; align-items: center; gap: var(--s-3); }
+.brand-icon {
+    width: 38px; height: 38px; border-radius: var(--r-md); flex-shrink: 0;
+    display: grid; place-items: center; background: var(--blue-600); color: #fff;
+}
+.brand-name { font-weight: 650; color: var(--ink-900); }
+.brand-sub  { font-size: var(--fs-xs); color: var(--ink-500); }
+
+/* ── Arifa (toast) ────────────────────────────────────────────────── */
+.toast-msg   { flex: 1; font-size: var(--fs-sm); }
+.toast-close { background: none; border: 0; cursor: pointer; color: inherit; opacity: .6; font-size: 16px; }
+.toast-close:hover { opacity: 1; }
+
+/* ── Hali ndogo ───────────────────────────────────────────────────── */
+.alert-pending {
+    display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
+    background: var(--warn-soft); color: var(--warn-ink);
+    border: 1px solid #F8E3C2; border-radius: var(--r-md);
+    padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); font-size: var(--fs-sm);
+}
+.rid-note { font-size: var(--fs-xs); color: var(--ink-500); }
+.rid-tag  { font-family: var(--mono); font-size: var(--fs-xs);
+            background: var(--blue-50); color: var(--blue-700);
+            border-radius: var(--r-sm); padding: 1px 6px; }
+.otp-input {
+    font-family: var(--mono); font-size: var(--fs-2xl); font-weight: 600;
+    text-align: center; letter-spacing: .4em;
+}
+.btn-link { background: none; border: 0; color: var(--blue-600); cursor: pointer;
+            font: inherit; text-decoration: underline; padding: 0; }
+.foot { text-align: center; font-size: var(--fs-xs); color: var(--ink-500); margin-top: var(--s-4); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   MABAKI YA MWISHO - madarasa yaliyokuwa kwenye markup bila ufafanuzi
+   ----------------------------------------------------------------------
+   Ukaguzi wa HTML iliyorenderwa (classcheck.py) ulionyesha madarasa 151
+   yakitumika bila kufafanuliwa; baada ya kuongeza modals na vipengele
+   vilibaki haya. Mengi ni vitufe YASIYO na darasa-mwenza `.btn`, hivyo
+   yalionekana kama maandishi tupu, siyo vitufe.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* .hide-sm iko kwenye assets/tech5g.css (620px) - kurasa zote ziipate. */
+
+/* ── Vitufe vinavyojitegemea (hayana `.btn`) ───────────────────────── */
+.btn-confirm, .btn-confirm-red, .btn-confirm-skip,
+.btn-submit, .btn-retry, .trial-btn, .logout-btn-header {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    padding: 8px 14px; border: 1px solid var(--ink-300); border-radius: var(--r-md);
+    background: var(--ink-0); color: var(--ink-700);
+    font-family: inherit; font-size: var(--fs-md); font-weight: 500;
+    line-height: 1.4; cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: background var(--t), border-color var(--t), color var(--t);
+}
+.btn-confirm      { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+.btn-confirm:hover{ background: var(--blue-700); border-color: var(--blue-700); }
+.btn-confirm-red      { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-confirm-red:hover{ background: #991b12; }
+.btn-confirm-skip:hover, .btn-retry:hover, .trial-btn:hover { background: var(--ink-50); border-color: var(--ink-400); }
+.btn-submit {
+    background: var(--blue-600); border-color: var(--blue-600); color: #fff;
+    width: 100%; padding: 11px 16px; font-weight: 550;
+}
+.btn-submit:hover { background: var(--blue-700); border-color: var(--blue-700); }
+.btn-retry { padding: 5px 10px; font-size: var(--fs-sm); color: var(--blue-700); border-color: var(--blue-200); }
+.trial-btn { padding: 6px 12px; font-size: var(--fs-sm); }
+.trial-btn.on  { background: var(--good-soft);   border-color: #BFE5D0; color: var(--good-ink); }
+.trial-btn.off { background: var(--danger-soft); border-color: #F6CFCA; color: var(--danger-ink); }
+.logout-btn-header { padding: 6px 12px; font-size: var(--fs-sm); color: var(--ink-500); }
+.logout-btn-header:hover { background: var(--danger-soft); border-color: #F6CFCA; color: var(--danger-ink); }
+
+/* ── Vibadala vya vitufe vilivyo na `.btn` lakini bila rangi ───────── */
+.btn-approve  { background: var(--good); border-color: var(--good); color: #fff; }
+.btn-approve:hover { background: #0B6B40; border-color: #0B6B40; color: #fff; }
+.btn-makeadmin, .btn-outline {
+    background: var(--ink-0); border-color: var(--ink-300); color: var(--ink-700);
+}
+.btn-makeadmin:hover { background: var(--info-soft); border-color: var(--blue-300); color: var(--blue-700); }
+.btn-outline:hover   { background: var(--ink-50);   border-color: var(--ink-400); }
+.btn-nav.blue { background: var(--blue-600); border-color: var(--blue-600); color: #fff; }
+.btn-nav.blue:hover { background: var(--blue-700); border-color: var(--blue-700); color: #fff; }
+.btn-nav.gray { background: var(--ink-0); border-color: var(--ink-300); color: var(--ink-700); }
+.btn-nav.red  { background: var(--ink-0); border-color: #F6CFCA; color: var(--danger-ink); }
+.btn-nav.red:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn.disabled, .disabled > a, a.disabled, .btn[disabled], button[disabled] {
+    opacity: .5; pointer-events: none; cursor: default;
+}
+
+/* ── Kadi za takwimu: utepe wa rangi juu (thamani zinabaki ink-900) ── */
+.stat-card[class*="c"]::before { content: none; }
+.stat-card.c1::before, .stat-card.c2::before, .stat-card.c3::before,
+.stat-card.c4::before, .stat-card.c5::before, .stat-card.c6::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+}
+.stat-card.c1::before { background: var(--chart-1); }
+.stat-card.c2::before { background: var(--chart-2); }
+.stat-card.c3::before { background: var(--chart-3); }
+.stat-card.c4::before { background: var(--chart-4); }
+.stat-card.c5::before { background: var(--chart-5); }
+.stat-card.c6::before { background: var(--chart-6); }
+.stat-card.c2 .stat-icon { color: var(--chart-2); }
+.stat-card.c3 .stat-icon { color: var(--chart-3); }
+.stat-card.c4 .stat-icon { color: var(--chart-4); }
+.stat-card.c5 .stat-icon { color: var(--chart-5); }
+.stat-card.c6 .stat-icon { color: var(--chart-6); }
+
+/* ── Beji zilizobaki ───────────────────────────────────────────────── */
+.badge-failed, .badge-rejected, .badge-expired, .badge-cancelled {
+    background: var(--danger-soft); color: var(--danger-ink); border-color: #F6CFCA;
+}
+.badge-active { background: var(--good-soft); color: var(--good-ink); border-color: #BFE5D0; }
+.badge-grace  { background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2; }
+.badge-trial  { background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-100); }
+.badge-used, .badge-unused { background: var(--ink-100); color: var(--ink-700); border-color: var(--ink-200); }
+
+/* ── Jedwali la routers, nav ya juu, madokezo, safu iliyochaguliwa ─── */
+.router-table { border: 1px solid var(--ink-200); border-radius: var(--r-lg); overflow: hidden; }
+.router-table tr.is-selected > td { background: var(--info-soft); }
+.router-table tr.is-selected > td:first-child { box-shadow: inset 3px 0 0 var(--blue-600); }
+.topnav {
+    display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+    padding: var(--s-3) 0; margin-bottom: var(--s-4); border-bottom: 1px solid var(--ink-200);
+}
+.limit-note {
+    font-size: var(--fs-sm); color: var(--info-ink); background: var(--info-soft);
+    border: 1px solid var(--blue-100); border-radius: var(--r-md);
+    padding: var(--s-3); margin-top: var(--s-3);
+}
+.limit-note.full { color: var(--warn-ink); background: var(--warn-soft); border-color: #F8E3C2; }
+.info { font-size: var(--fs-sm); color: var(--ink-500); }
+.voucher-code {
+    font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600;
+    letter-spacing: .04em; color: var(--ink-900);
+    background: var(--ink-100); border: 1px solid var(--ink-200);
+    border-radius: var(--r-sm); padding: 2px 7px; white-space: nowrap;
+}
+.modal-content.sm { max-width: 360px; }
+.center { text-align: center; }
+
+/* Vitiki vya JS - lazima vizuiwe kurithi `width:100%` ya fomu. */
+.vm-check, .vu-check { width: auto; margin: 0; }
