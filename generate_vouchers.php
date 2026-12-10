@@ -3,6 +3,18 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+// Hii ni endpoint ya AJAX; wateja wake WOTE wawili hutumia POST.
+// GET inamaanisha binadamu - alibonyeza kiungo au aliandika anwani.
+// Zamani alikuwa anaonyeshwa JSON ghafi ({"status":"error"...}), jambo
+// linaloonekana kama tovuti imevunjika. Sasa anapelekwa kwenye UI
+// halisi ya kutengeneza vocha.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Location: ' . (isset($_SESSION['user_id'])
+        ? 'user_dashboard.php#vocha'
+        : 'index.php?msg=' . rawurlencode('Tafadhali ingia kwanza ili kutengeneza vocha.')));
+    exit();
+}
+
 header('Content-Type: application/json');
 
 include 'login_signup.php';             // inaleta config.php + $conn

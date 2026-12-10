@@ -42,6 +42,20 @@
     --blue-900: #152A63;
     --blue-950: #0E1B40;   /* sidebar                  nyeupe 16.81:1 juu yake */
 
+    /* Maandishi YALIYO JUU ya ujazo wa lafudhi (button, beji hai, pager).
+       Yalikuwa `#fff` iliyoandikwa moja kwa moja. Kwenye giza --blue-600
+       inakuwa NYEUPEPE (ili viungo visomeke juu ya mandhari ya giza),
+       hivyo nyeupe juu yake isingesomeka - token hii ndiyo inayopinduka. */
+    --on-accent: #FFFFFF;
+
+    /* Sidebar ina mandhari ya GIZA kwenye hali zote mbili, hivyo
+       maandishi yake HAYAPASWI kufuata mizani ya bluu inayogeuzwa.
+       Yalikuwa yanatumia --blue-100; kwenye giza --blue-100 ikawa
+       kivuli cha giza, na viungo vya menyu vikashuka hadi 1.25:1 -
+       havikuonekana kabisa. Thamani hizi ni MOJA kwa hali zote. */
+    --sb-fg:     #DEE9FD;
+    --sb-fg-dim: #6190F0;
+
     /* ── Ink: blue-grey neutrals ──────────────────────────────────────── */
     --ink-900: #141B23;    /* vichwa        17.34:1 */
     --ink-700: #3A4552;    /* mwili          9.75:1 */
@@ -60,6 +74,14 @@
     --warn:        #B45309;  --warn-soft:    #FDF2E3;  --warn-ink:    #8A3F07;
     --danger:      #B42318;  --danger-soft:  #FDECEA;  --danger-ink:  #8C1B12;
     --info:        #2450C4;  --info-soft:    #EAF0FE;  --info-ink:    #1B3C9C;
+
+    /* Mpaka wa beji laini na rangi ya hover ya ujazo. Zilikuwa pastel
+       zilizoandikwa moja kwa moja kwenye tech5g-bridge.css, hivyo
+       hazingepinduka kwenda giza - zingebaki pastel kali juu ya giza. */
+    --good-border:   #BFE5D0;  --good-hover:   #0B6B40;
+    --warn-border:   #F8E3C2;  --warn-hover:   #8A3F07;
+    --danger-border: #F6CFCA;  --danger-hover: #991B12;
+    --info-border:   #C2D5FB;
 
     /* ── Chati: MPANGILIO HUU UMEPIMWA. Usiubadilishe bila kupima. ───── */
     --chart-1: #2450C4;   /* bluu     */
@@ -173,7 +195,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
     width: var(--sidebar-w);
     flex: 0 0 var(--sidebar-w);
     background: var(--blue-950);
-    color: var(--blue-100);
+    color: var(--sb-fg);
     display: flex;
     flex-direction: column;
     position: sticky;
@@ -190,7 +212,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 }
 .t5-brand-mark {
     width: 28px; height: 28px; border-radius: var(--r-sm);
-    background: var(--blue-600); color: #fff;
+    background: var(--blue-600); color: var(--on-accent);
     display: grid; place-items: center;
     font-size: var(--fs-sm); font-weight: 800;
 }
@@ -202,14 +224,14 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
     padding: 0 var(--s-3) var(--s-2);
     font-size: var(--fs-xs); font-weight: 600;
     text-transform: uppercase; letter-spacing: .06em;
-    color: var(--blue-400);          /* 5.41:1 juu ya sidebar */
+    color: var(--sb-fg-dim);         /* 5.41:1 juu ya sidebar */
 }
 
 .t5-nav-item {
     display: flex; align-items: center; gap: var(--s-3);
     padding: 9px var(--s-3);
     border-radius: var(--r-md);
-    color: var(--blue-100);           /* 13.75:1 */
+    color: var(--sb-fg);              /* 13.75:1 */
     font-size: var(--fs-md);
     text-decoration: none;
     transition: background var(--t), color var(--t);
@@ -218,7 +240,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
     background: rgba(255,255,255,.07); color: #fff; text-decoration: none;
 }
 .t5-nav-item[aria-current="page"] {
-    background: var(--blue-600); color: #fff; font-weight: 500;
+    background: var(--blue-600); color: var(--on-accent); font-weight: 500;
 }
 .t5-nav-item i { width: 18px; text-align: center; font-size: 15px; }
 
@@ -329,9 +351,9 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 .t5-btn:active { background: var(--ink-100); }
 
 .t5-btn-primary {
-    background: var(--blue-600); border-color: var(--blue-600); color: #fff;
+    background: var(--blue-600); border-color: var(--blue-600); color: var(--on-accent);
 }
-.t5-btn-primary:hover { background: var(--blue-700); border-color: var(--blue-700); color: #fff; }
+.t5-btn-primary:hover { background: var(--blue-700); border-color: var(--blue-700); color: var(--on-accent); }
 
 .t5-btn-danger {
     background: var(--ink-0); border-color: var(--ink-300); color: var(--danger-ink);
@@ -523,7 +545,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 .t5-toast-info .t5-toast-icon   { color: var(--info); }
 .t5-toast-x {
     margin-left: auto; background: none; border: 0; cursor: pointer;
-    color: var(--ink-400); padding: 0 2px; font-size: 14px; line-height: 1;
+    color: var(--ink-500); padding: 0 2px; font-size: 14px; line-height: 1;
 }
 .t5-toast-x:hover { color: var(--ink-700); }
 
@@ -577,7 +599,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 .t5-confirm-icon {
     width: 40px; height: 40px; border-radius: 50%;
     display: grid; place-items: center; flex: 0 0 40px;
-    background: var(--danger-soft); color: var(--danger);
+    background: var(--danger-soft); color: var(--danger-ink);
     font-size: 16px;
 }
 
@@ -634,7 +656,7 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 }
 .t5-pager-btn:hover { background: var(--ink-50); text-decoration: none; }
 .t5-pager-btn[aria-current="true"] {
-    background: var(--blue-600); border-color: var(--blue-600); color: #fff;
+    background: var(--blue-600); border-color: var(--blue-600); color: var(--on-accent);
 }
 .t5-pager-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 
@@ -651,13 +673,13 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
     width: 48px; height: 48px; margin: 0 auto var(--s-4);
     border-radius: var(--r-lg);
     display: grid; place-items: center;
-    background: var(--blue-50); color: var(--blue-400);
+    background: var(--blue-50); color: var(--blue-600);
     font-size: 20px;
 }
 .t5-empty h3 { margin-bottom: var(--s-2); }
 .t5-empty p { max-width: 380px; margin: 0 auto var(--s-4); font-size: var(--fs-sm); }
 
-.t5-empty-error .t5-empty-icon { background: var(--danger-soft); color: var(--danger); }
+.t5-empty-error .t5-empty-icon { background: var(--danger-soft); color: var(--danger-ink); }
 
 /* Skeleton: sura ya kile kinachokuja, siyo spinner isiyoeleza kitu */
 .t5-skel {
@@ -674,6 +696,20 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 /* Tab panels: `hidden` ndiyo mamlaka. Hakuna class ya ".active"
    inayolazimisha display - mifumo miwili ikipigana, mmoja hushinda
    kimya kimya na sehemu mbili zinaonekana kwa pamoja. */
+/* ══════════════════════════════════════════════════════════════════════
+   SIFA `hidden` NI YA MWISHO
+   ----------------------------------------------------------------------
+   UA stylesheet inatoa `[hidden]{display:none}`, lakini sheria YOYOTE ya
+   mwandishi inayoweka `display` inaishinda - kwa mfano `.t5-btn` ina
+   `display:inline-flex`. Matokeo: `<button class="t5-btn" hidden>`
+   ILIKUWA INAONEKANA DAIMA. Kitufe "Futa zilizochaguliwa" kilikuwa
+   kinaonekana hata bila kuchagua kitu, na kikibonyezwa hakuna lolote
+   lililotokea - kilionekana kimevunjika.
+
+   Sheria hii inarudisha maana ya `hidden` kwa ukurasa mzima. Imekaguliwa:
+   hakuna sehemu inayoweka `hidden` kisha kuionyesha kwa style.display.
+   ══════════════════════════════════════════════════════════════════════ */
+[hidden] { display: none !important; }
 .t5-tab[hidden], [data-sehemu][hidden] { display: none !important; }
 
 /* ==========================================================================
@@ -814,3 +850,91 @@ code, .t5-mono { font-family: var(--mono); font-size: 0.92em; }
 .t5-remap table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .t5-remap th { text-align: left; color: var(--ink-500); font-weight: 600; }
 .t5-remap td, .t5-remap th { border-bottom: 1px solid var(--ink-100); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   MFUMO WA GIZA - UNAFUATA MFUMO WA KIFAA
+   ----------------------------------------------------------------------
+   Hakuna kitufe cha kubadilisha: ukurasa unafuata `prefers-color-scheme`
+   ya mfumo wa mtumiaji. Majina YOTE ya token yanabaki yale yale, hivyo
+   kila kipengele kinachotumia token kinapinduka pamoja - hakuna ukurasa
+   unaohitaji kuandikwa upya.
+
+   MAANA ya kila token haibadiliki, THAMANI pekee ndiyo inabadilika:
+     --ink-0   = uso wa kadi      (nyeupe -> bluu-nyeusi)
+     --ink-50  = mandhari ya app  (kijivu hafifu -> nyeusi zaidi)
+     --ink-900 = maandishi makuu  (karibu nyeusi -> karibu nyeupe)
+
+   MAAMUZI MAWILI YA MAKUSUDI:
+
+   1. --blue-600/700 zinakuwa NYEUPEPE kwenye giza, kwa sababu ndizo
+      rangi ya VIUNGO (`a { color: var(--blue-600) }`) na bluu ya giza
+      haisomeki juu ya uso wa giza. Kwa hiyo ujazo wa vitufe sasa
+      unabeba maandishi ya GIZA kupitia --on-accent.
+
+   2. --good/--warn/--danger HAZIBADILIKI sana: ni rangi za UJAZO
+      zinazobeba maandishi meupe (mfano .btn-approve). Zikiwa nyepesi,
+      nyeupe juu yake ingeshindwa. Zinazopinduka ni -soft (mandhari)
+      na -ink (maandishi juu ya -soft).
+
+   Kila jozi hapa imepimwa; tazama jedwali kwenye commit.
+   ══════════════════════════════════════════════════════════════════════ */
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;        /* scrollbar, form control, caret za mfumo */
+
+        /* ── Bluu: viungo na lafudhi, sasa nyepesi ──────────────────── */
+        --blue-50:  #0E1A33;
+        --blue-100: #15264F;
+        --blue-200: #1D3570;
+        --blue-300: #2B4D9E;
+        --blue-400: #3E6AC9;
+        --blue-500: #5A88E8;
+        --blue-600: #86ADFF;   /* kiungo / lafudhi   8.17:1 juu ya --ink-0 */
+        --blue-700: #AAC6FF;   /* hover: NYEPESI zaidi, siyo nyeusi zaidi */
+        --blue-800: #C7DAFF;
+        --blue-900: #E0EBFF;
+        --blue-950: #0A1222;   /* sidebar: inabaki giza pande zote mbili */
+
+        --on-accent: #0A1326;  /* maandishi juu ya ujazo wa bluu nyepesi */
+
+        /* ── Ink: mizani imegeuzwa ──────────────────────────────────── */
+        --ink-900: #F2F6FC;    /* vichwa */
+        --ink-700: #C8D4E4;    /* mwili */
+        --ink-500: #96A5BB;    /* hafifu - kiwango cha chini cha maandishi */
+        --ink-400: #64728A;    /* SIYO YA MAANDISHI: icon/disabled/mpaka */
+        --ink-300: #3C4759;
+        --ink-200: #2B3444;
+        --ink-100: #202835;
+        --ink-50:  #0D1117;    /* mandhari ya app */
+        --ink-0:   #161D28;    /* kadi */
+
+        /* ── Hali: ujazo unabaki, -soft/-ink zinapinduka ────────────── */
+        --good:   #107F4B;  --good-soft:   #102A1E;  --good-ink:   #6EDBA4;
+        --warn:   #A85C0A;  --warn-soft:   #2B1E0B;  --warn-ink:   #F0BE6B;
+        --danger: #B4332A;  --danger-soft: #2E1512;  --danger-ink: #FF9A8F;
+        --info:   #2B5BD0;  --info-soft:   #13203C;  --info-ink:   #AAC6FF;
+
+        --good-border:   #1D4A34;  --good-hover:   #0C6B40;
+        --warn-border:   #4A3415;  --warn-hover:   #8A4A08;
+        --danger-border: #5A2A24;  --danger-hover: #93291F;
+        --info-border:   #243A66;
+
+        /* ── Chati: hatua nyepesi ili zionekane juu ya giza ─────────── */
+        --chart-1: #86ADFF;
+        --chart-2: #F59356;
+        --chart-3: #3FC9BA;
+        --chart-4: #C08CF0;
+        --chart-5: #9BD44A;
+        --chart-6: #F77BA8;
+
+        /* ── Vivuli: rgba(20,27,35,...) haionekani juu ya giza ──────── */
+        --sh-1: 0 1px 2px rgba(0,0,0,.45);
+        --sh-2: 0 1px 3px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.35);
+        --sh-3: 0 4px 12px rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.35);
+        --sh-4: 0 12px 32px rgba(0,0,0,.6), 0 4px 8px rgba(0,0,0,.4);
+    }
+
+    /* Picha na ramani ni kali mno zikiwa peke yake kwenye giza. */
+    .t5-page img:not(.t5-keep-bright),
+    iframe { filter: brightness(.92) contrast(1.02); }
+}

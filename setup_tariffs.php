@@ -165,7 +165,16 @@ t5Head(t('nav_vifurushi'), 'setup_tariffs.php', $is_admin ?? false, [
 // ══ TOAST (sawa na user_dashboard.php) ══
 function showToast(msg, type='success') {
     const icons={success:'fa-circle-check',error:'fa-circle-xmark',warning:'fa-triangle-exclamation',info:'fa-circle-info'};
-    const c=document.getElementById('toastContainer');
+    // Chombo hiki KILIKUWA HAKIPO kwenye user_dashboard.php, hivyo
+    // `c` ilikuwa null na KILA toast ilikuwa inatupa TypeError. Matokeo:
+    // mtumiaji anabonyeza kitufe, hakuna linalotokea, hakuna sababu.
+    // Sasa kinajitengeneza chenyewe - bridge tayari inakipa mtindo.
+    let c = document.getElementById('toastContainer');
+    if (!c) {
+        c = document.createElement('div');
+        c.id = 'toastContainer';
+        document.body.appendChild(c);
+    }
     const t=document.createElement('div');
     t.className='toast '+type;
     t.innerHTML=`<i class="fa-solid ${icons[type]||'fa-circle-info'} ti"></i><span>${msg}</span>`;

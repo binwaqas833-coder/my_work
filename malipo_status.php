@@ -142,7 +142,7 @@ t5Head(t('nav_malipo'), 'malipo_status.php', $is_admin ?? false, [
                 <?php // fee_amount/net_amount zinawekwa MARA MOJA muamala unapokamilika
                       // (payment_helper.php). Hazikokotolewi tena hapa - ni zilezile
                       // zinazotumika kwenye cash_out.php. ?>
-                <td style="font-family:var(--mono); font-size:12px; color:#B45309;">
+                <td style="font-family:var(--mono); font-size:12px; color:var(--warn);">
                     <?php echo $r['status'] === 'completed' ? number_format($r['fee_amount']) . '/=' : '-'; ?>
                 </td>
                 <td style="font-family:var(--mono); font-size:12px; font-weight:700;">
@@ -161,7 +161,7 @@ t5Head(t('nav_malipo'), 'malipo_status.php', $is_admin ?? false, [
                     <?php // Nakala: onyesha muamala ULIOTOA vocha, ili mtu asiwaze
                           // pesa imepotea. Hakuna kitufe cha "Kukamilisha" hapa. ?>
                     <?php if ($ni_nakala && !empty($r['fail_reason'])): ?>
-                    <span class="stuck" style="color:#616E80;"><i class="fa-solid fa-copy"></i> <?php echo htmlspecialchars($r['fail_reason']); ?></span>
+                    <span class="stuck" style="color:var(--ink-500);"><i class="fa-solid fa-copy"></i> <?php echo htmlspecialchars($r['fail_reason']); ?></span>
                     <?php endif; ?>
                 </td>
                 <td data-voucher><?php echo $r['voucher_code'] ? "<span class='voucher-code'>{$r['voucher_code']}</span>" : '-'; ?></td>

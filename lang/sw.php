@@ -201,4 +201,13 @@ return [
     'muamala' => 'Muamala',
     'ilianzishwa' => 'Ilianzishwa',
     'dash_vocha_zimetumika' => 'vocha {n} zimetumika',
+
+    // Ukurasa wa kuingia wenye picha (t5HeadAuth ['hero' => true]).
+    'auth_back' => 'Rudi mwanzo',
+    'auth_art_h' => 'Mtandao wako. Mapato yako.',
+    'auth_art_h_em' => 'Sehemu moja.',
+    'auth_art_p' => 'Tech 5G Wi-Fi inaendesha hotspot zako za Zanzibar - vocha, malipo ya simu, na afya ya router - bila kuhitaji ujuzi wa kiufundi.',
+    'auth_art_1' => 'Vocha zinazotengenezwa zenyewe',
+    'auth_art_2' => 'M-Pesa, Airtel Money, Mixx na HaloPesa',
+    'auth_art_3' => 'Trial ya siku 7 bila malipo',
 ];

@@ -287,7 +287,7 @@ t5Head(t('nav_cashout'), 'cash_out.php', $is_admin ?? false, [
             </div>
             <div class="bal-cell">
                 <span class="k">Salio Halisi Lililobaki</span>
-                <span class="v" style="<?php echo $fin['salio_halisi'] < 0 ? 'color:#B42318;' : ''; ?>">
+                <span class="v" style="<?php echo $fin['salio_halisi'] < 0 ? 'color:var(--danger);' : ''; ?>">
                     TSh <?php echo number_format($fin['salio_halisi'], 2); ?>
                 </span>
             </div>
@@ -301,7 +301,7 @@ t5Head(t('nav_cashout'), 'cash_out.php', $is_admin ?? false, [
 
         <?php if ($fin['hali'] === 'ukaguzi_unahitajika'): ?>
         <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,181,71,.10);border:1px solid rgba(255,181,71,.35);font-size:11.5px;line-height:1.6;">
-            <strong style="color:#B45309;">Ukaguzi wa malipo unaendelea.</strong><br>
+            <strong style="color:var(--warn);">Ukaguzi wa malipo unaendelea.</strong><br>
             TSh <?php echo number_format($fin['mashakani'], 2); ?> ya salio lako inatokana na
             miamala ambayo upatanishi na Snippe unaonyesha haikukamilika, hivyo
             <strong>haiwezi kutolewa kwa sasa</strong>. Historia yako HAIJABADILISHWA.
@@ -315,7 +315,7 @@ t5Head(t('nav_cashout'), 'cash_out.php', $is_admin ?? false, [
 
         <?php if (!PAYOUTS_ENABLED): ?>
         <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.35);font-size:11.5px;line-height:1.6;">
-            <strong style="color:#B42318;">Cash-out imesimama kwa muda.</strong><br>
+            <strong style="color:var(--danger);">Cash-out imesimama kwa muda.</strong><br>
             Tunafanya ukaguzi wa mahesabu. Salio lako ni salama na linaendelea kukua.
         </div>
         <?php endif; ?>
@@ -439,12 +439,12 @@ t5Head(t('nav_cashout'), 'cash_out.php', $is_admin ?? false, [
                 <?php foreach ($routers as $rid => $r): ?>
                     <tr class="<?php echo $rid === $selected_id ? 'is-selected' : ''; ?>">
                         <td>
-                            <a href="?router_id=<?php echo $rid; ?>" style="color:#fff;text-decoration:none;">
+                            <a href="?router_id=<?php echo $rid; ?>" style="color:var(--blue-700);text-decoration:none;">
                                 <?php echo htmlspecialchars($r['router_label']); ?>
                             </a>
                         </td>
                         <td><?php echo number_format($r['gross'], 2); ?></td>
-                        <td style="color:#B45309;"><?php echo number_format($r['fees'], 2); ?></td>
+                        <td style="color:var(--warn);"><?php echo number_format($r['fees'], 2); ?></td>
                         <td style="color:var(--good);font-weight:700;"><?php echo number_format($r['available'], 2); ?></td>
                     </tr>
                 <?php endforeach; ?>

@@ -12,7 +12,7 @@ require_once 'layout.php';
 // inapuuzwa.
 $fomu = in_array($_GET['form'] ?? '', ['signup', 'forgot'], true) ? $_GET['form'] : 'login';
 
-t5HeadAuth('Ingia');
+t5HeadAuth('Ingia', ['hero' => true]);
 ?>
 
 <?php if (isset($_GET['msg'])): ?>
