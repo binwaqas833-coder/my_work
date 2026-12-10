@@ -202,7 +202,7 @@ function onyaDeniLaVocha($conn, array $txn, string $sababu, int $dakika): bool
          <p>Mfumo unaendelea kujaribu kila baada ya muda kiotomatiki - vocha
          itatoka yenyewe mara router itakaporudi mtandaoni. <strong>Angalia
          umeme na intaneti kwenye eneo la router yako.</strong></p>
-         <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>"
+         <p style='color:#616E80;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>"
     );
 
     return $jibu['status'] === 'success';

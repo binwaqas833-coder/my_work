@@ -228,7 +228,7 @@ function formatWA($phone) {
 // Paneli mbili za Mipangilio (Madai ya Kurejesha Pesa, Msingi Mpya)
 // zina mantiki ya PESA ndani ya markup yao. Hazijaandikwa upya;
 // zimefungwa kwenye .t5-remap ambayo inaelekeza tokens zao za zamani
-// (var(--accent), var(--text-dim)) kwenye palette mpya.
+// (var(--good), var(--ink-500)) kwenye palette mpya.
 
 $tabs = [
     'dashboard'    => ['chart-pie',    'nav_dashibodi'],
@@ -1065,7 +1065,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 
         <!-- 6) MADAI  7) MSINGI — mantiki ya PESA haijaguswa.
              Zimefungwa kwenye .t5-remap ili tokens zao za zamani
-             (var(--accent), var(--text-dim)) zielekee palette MPYA
+             (var(--good), var(--ink-500)) zielekee palette MPYA
              bila kuandika upya hesabu zilizo ndani. -->
         <div class="t5-remap">
 <?php
@@ -1236,9 +1236,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <section class="panel">
             <div class="panel-title"><h3><i class="fa-solid fa-flag-checkered"></i> Msingi Mpya wa Kuanzia</h3></div>
 
-            <div style="border:1px solid var(--amber,#d29922);background:rgba(210,153,34,.08);
+            <div style="border:1px solid #F0C27A;background:#FDF2E3;
                         border-radius:10px;padding:12px 14px;margin-bottom:14px;
-                        font-size:12.5px;line-height:1.65;color:#e3c07b;">
+                        font-size:12.5px;line-height:1.65;color:#8A3F07;">
                 <strong>Hizi ni namba za KUMBUKUMBU, siyo pesa mpya.</strong>
                 Zinaonyesha mahali upatanishi wa mahesabu ulipoanzia —
                 <strong>HAZIJAWEKWA kwenye salio lako</strong>, hazitokani na
@@ -1261,7 +1261,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                             </span>
                             TSh <?php echo number_format((float)$bb['opening_amount'], 2); ?>
                             <?php if ((int)$bb['verified'] !== 1): ?>
-                                <span style="color:var(--amber,#d29922);font-size:11px;display:block;margin-top:2px;">
+                                <span style="color:#8A3F07;font-size:11px;display:block;margin-top:2px;">
                                     haijathibitishwa (ledger: TSh <?php echo number_format((float)$bb['led_position'], 2); ?>)
                                 </span>
                             <?php endif; ?>
@@ -1420,10 +1420,10 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                 </select>
             </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px;font-size:12px;color:var(--text-dim);">
-            <i class="fa-solid fa-eye"></i> Mfano wa vocha: <span id="vm-code-preview" style="font-family:'Space Mono',monospace;font-weight:700;color:var(--accent);letter-spacing:2px;">483920</span>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px;font-size:12px;color:var(--ink-500);">
+            <i class="fa-solid fa-eye"></i> Mfano wa vocha: <span id="vm-code-preview" style="font-family:var(--mono);font-weight:700;color:var(--good);letter-spacing:2px;">483920</span>
         </div>
-        <div style="display:flex;gap:0;margin-bottom:20px;background:rgba(255,255,255,0.06);border-radius:10px;padding:4px;">
+        <div style="display:flex;gap:0;margin-bottom:20px;background:var(--ink-100);border-radius:10px;padding:4px;">
             <button class="vm-tab-btn active" id="tab-batch" onclick="vmSwitchTab('batch')" style="flex:1;padding:9px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;font-family:'DM Sans',sans-serif;transition:all 0.2s;"><i class="fa-solid fa-layer-group"></i> Batch (Nyingi)</button>
             <button class="vm-tab-btn" id="tab-single" onclick="vmSwitchTab('single')" style="flex:1;padding:9px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;font-family:'DM Sans',sans-serif;transition:all 0.2s;"><i class="fa-solid fa-user"></i> Moja (na Simu)</button>
         </div>
@@ -1445,18 +1445,18 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             </select>
             <div class="modal-label">Idadi ya Vocha</div>
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
-                <input type="range" id="vm-qty" min="1" max="100" value="10" oninput="vmUpdateBatchPreview()" style="flex:1;accent-color:var(--accent);height:4px;">
+                <input type="range" id="vm-qty" min="1" max="100" value="10" oninput="vmUpdateBatchPreview()" style="flex:1;accent-color:var(--good);height:4px;">
                 <div style="background:#EAF0FE;border:1px solid #C2D5FB;border-radius:8px;padding:6px 14px;font-family:var(--mono);font-weight:700;color:#1B3C9C;min-width:48px;text-align:center;" id="vm-qty-display">10</div>
             </div>
-            <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:14px;margin-bottom:18px;">
+            <div style="background:var(--ink-50);border:1px solid var(--ink-200);border-radius:10px;padding:14px;margin-bottom:18px;">
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center;">
-                    <div><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Idadi</div><div style="font-family:'Space Mono',monospace;font-weight:700;color:#fff;" id="prev-qty">10</div></div>
-                    <div><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Bei/Moja</div><div style="font-family:'Space Mono',monospace;font-weight:700;color:var(--accent);" id="prev-price">—</div></div>
-                    <div><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Jumla</div><div style="font-family:'Space Mono',monospace;font-weight:700;color:var(--accent2);" id="prev-total">—</div></div>
+                    <div><div style="font-size:10px;color:var(--ink-500);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Idadi</div><div style="font-family:var(--mono);font-weight:700;color:var(--ink-900);" id="prev-qty">10</div></div>
+                    <div><div style="font-size:10px;color:var(--ink-500);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Bei/Moja</div><div style="font-family:var(--mono);font-weight:700;color:var(--good);" id="prev-price">—</div></div>
+                    <div><div style="font-size:10px;color:var(--ink-500);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Jumla</div><div style="font-family:var(--mono);font-weight:700;color:var(--blue-600);" id="prev-total">—</div></div>
                 </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-dim);"><input type="checkbox" id="vm-sync-mikrotik" checked style="accent-color:var(--accent);width:16px;height:16px;"> Panda kwenye MikroTik Hotspot moja kwa moja</label>
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--ink-500);"><input type="checkbox" id="vm-sync-mikrotik" checked style="accent-color:var(--good);width:16px;height:16px;"> Panda kwenye MikroTik Hotspot moja kwa moja</label>
             </div>
             <div class="modal-footer">
                 <button class="btn-cancel" onclick="fungaModal('vmGenModal')"><?= te('ghairi') ?></button>
@@ -1483,7 +1483,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                 <option value="M-Pesa">M-Pesa</option><option value="Tigo Pesa">Tigo Pesa</option><option value="Airtel Money">Airtel Money</option><option value="Halopesa">Halopesa</option><option value="Mkoba">Mkoba</option><option value="Cash">Cash</option><option value="Bure">Bure (Free)</option>
             </select>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-dim);"><input type="checkbox" id="vm-sync-single" checked style="accent-color:var(--accent);width:16px;height:16px;"> Panda kwenye MikroTik Hotspot</label>
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--ink-500);"><input type="checkbox" id="vm-sync-single" checked style="accent-color:var(--good);width:16px;height:16px;"> Panda kwenye MikroTik Hotspot</label>
             </div>
             <div class="modal-footer">
                 <button class="btn-cancel" onclick="fungaModal('vmGenModal')"><?= te('ghairi') ?></button>
@@ -1500,9 +1500,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <h4><i class="fa-solid fa-user-plus"></i> Assign Namba ya Simu</h4>
             <button class="modal-close-x" onclick="fungaModal('vmAssignModal')">&times;</button>
         </div>
-        <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:10px;">
-            <i class="fa-solid fa-ticket" style="color:var(--accent);font-size:18px;"></i>
-            <div><div style="font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;">Kodi ya Vocha</div><div style="font-family:'Space Mono',monospace;font-weight:700;font-size:15px;color:var(--accent2);" id="vmAssignCode">—</div></div>
+        <div style="background:var(--ink-50);border:1px solid var(--ink-200);border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:10px;">
+            <i class="fa-solid fa-ticket" style="color:var(--good);font-size:18px;"></i>
+            <div><div style="font-size:10px;color:var(--ink-500);text-transform:uppercase;letter-spacing:1px;">Kodi ya Vocha</div><div style="font-family:var(--mono);font-weight:700;font-size:15px;color:var(--blue-600);" id="vmAssignCode">—</div></div>
         </div>
         <input type="hidden" id="vmAssignId">
         <div class="modal-label">Namba ya Simu ya Mteja</div>
@@ -1526,9 +1526,9 @@ if (($subscription_info['status'] ?? '') === 'grace') {
             <button class="modal-close-x" onclick="fungaModal('renewModal')">&times;</button>
         </div>
         <div class="renew-info-box">
-            <i class="fa-solid fa-user" style="color:var(--accent2);font-size:16px;"></i>
-            <div><div style="font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;">Mteja</div><div style="font-weight:700;font-size:15px;" id="renew_phone_display">—</div></div>
-            <div style="margin-left:auto;text-align:right;"><div style="font-size:11px;color:var(--text-dim);">Kifurushi cha awali</div><div id="renew_old_pkg" style="font-size:12px;font-weight:600;color:var(--accent3);">—</div></div>
+            <i class="fa-solid fa-user" style="color:var(--blue-600);font-size:16px;"></i>
+            <div><div style="font-size:11px;color:var(--ink-500);text-transform:uppercase;letter-spacing:1px;">Mteja</div><div style="font-weight:700;font-size:15px;" id="renew_phone_display">—</div></div>
+            <div style="margin-left:auto;text-align:right;"><div style="font-size:11px;color:var(--ink-500);">Kifurushi cha awali</div><div id="renew_old_pkg" style="font-size:12px;font-weight:600;color:var(--warn);">—</div></div>
         </div>
         <input type="hidden" id="renew_username">
         <div class="modal-label">Chagua Kifurushi Kipya</div>
@@ -1555,8 +1555,8 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 <div class="modal-overlay" id="confirmModal">
     <div class="modal-content" style="text-align:center;max-width:360px;">
         <div style="font-size:44px;margin-bottom:14px;">🗑️</div>
-        <h4 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:8px;">Una uhakika?</h4>
-        <p id="confirmMsg" style="color:var(--text-dim);font-size:13px;margin-bottom:22px;line-height:1.6;">Unataka kufuta?</p>
+        <h4 style="font-size:18px;font-weight:800;margin-bottom:8px;">Una uhakika?</h4>
+        <p id="confirmMsg" style="color:var(--ink-500);font-size:13px;margin-bottom:22px;line-height:1.6;">Unataka kufuta?</p>
         <div style="display:flex;gap:10px;justify-content:center;">
             <button class="btn-cancel" onclick="fungaModal('confirmModal')"><?= te('ghairi') ?></button>
             <button class="btn-danger" id="confirmBtn" onclick="tekelezaFuta()"><i class="fa-solid fa-trash-can"></i> Ndiyo, Futa</button>
@@ -2104,11 +2104,11 @@ function vmPrintSelected(){
     .vm-print-card{border:2px dashed #333;border-radius:8px;padding:14px;text-align:center;page-break-inside:avoid;}
     .vm-print-card .pc-brand{font-size:11px;font-weight:700;color:#000;margin-bottom:8px;letter-spacing:1px;}
     .vm-print-card .pc-code{font-family:'Courier New',monospace;font-size:22px;font-weight:900;color:#000;letter-spacing:3px;margin:10px 0;border:1px solid #ddd;padding:8px;border-radius:4px;background:#f9f9f9;}
-    .vm-print-card .pc-pkg{font-size:12px;color:#555;margin-bottom:4px;}
+    .vm-print-card .pc-pkg{font-size:12px;color:#3A4552;margin-bottom:4px;}
     .vm-print-card .pc-price{font-size:16px;font-weight:700;color:#000;}
-    .vm-print-card .pc-days{font-size:11px;color:#777;margin-top:4px;}
+    .vm-print-card .pc-days{font-size:11px;color:#616E80;margin-top:4px;}
     .vm-print-card .pc-line{border:none;border-top:1px dashed #ccc;margin:8px 0;}
-    .vm-print-card .pc-wifi{font-size:10px;color:#999;}
+    .vm-print-card .pc-wifi{font-size:10px;color:#616E80;}
     @media print{ @page{ margin:10mm; } }
 </style>
 <link rel="stylesheet" href="responsive.css">

@@ -142,7 +142,7 @@ t5Head(t(nav_malipo), 'malipo_status.php', $is_admin ?? false, [
                 <?php // fee_amount/net_amount zinawekwa MARA MOJA muamala unapokamilika
                       // (payment_helper.php). Hazikokotolewi tena hapa - ni zilezile
                       // zinazotumika kwenye cash_out.php. ?>
-                <td style="font-family:var(--mono); font-size:12px; color:#ffb547;">
+                <td style="font-family:var(--mono); font-size:12px; color:#B45309;">
                     <?php echo $r['status'] === 'completed' ? number_format($r['fee_amount']) . '/=' : '-'; ?>
                 </td>
                 <td style="font-family:var(--mono); font-size:12px; font-weight:700;">
@@ -161,7 +161,7 @@ t5Head(t(nav_malipo), 'malipo_status.php', $is_admin ?? false, [
                     <?php // Nakala: onyesha muamala ULIOTOA vocha, ili mtu asiwaze
                           // pesa imepotea. Hakuna kitufe cha "Kukamilisha" hapa. ?>
                     <?php if ($ni_nakala && !empty($r['fail_reason'])): ?>
-                    <span class="stuck" style="color:#94a3b8;"><i class="fa-solid fa-copy"></i> <?php echo htmlspecialchars($r['fail_reason']); ?></span>
+                    <span class="stuck" style="color:#616E80;"><i class="fa-solid fa-copy"></i> <?php echo htmlspecialchars($r['fail_reason']); ?></span>
                     <?php endif; ?>
                 </td>
                 <td data-voucher><?php echo $r['voucher_code'] ? "<span class='voucher-code'>{$r['voucher_code']}</span>" : '-'; ?></td>
@@ -204,14 +204,14 @@ t5Head(t(nav_malipo), 'malipo_status.php', $is_admin ?? false, [
 <!-- Pop-up Modal ya Logout Confirmation -->
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
-        <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
+        <h4 style="font-size:17px;font-weight:800;margin-bottom:12px;color:var(--ink-900);">
             <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
         <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
+            <button onclick="fungaModal('logoutModal')" style="background:var(--ink-100);color:var(--ink-700);border:1px solid var(--ink-200);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
             <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>

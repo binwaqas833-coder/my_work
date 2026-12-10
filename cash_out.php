@@ -287,7 +287,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
             </div>
             <div class="bal-cell">
                 <span class="k">Salio Halisi Lililobaki</span>
-                <span class="v" style="<?php echo $fin['salio_halisi'] < 0 ? 'color:#ff6b6b;' : ''; ?>">
+                <span class="v" style="<?php echo $fin['salio_halisi'] < 0 ? 'color:#B42318;' : ''; ?>">
                     TSh <?php echo number_format($fin['salio_halisi'], 2); ?>
                 </span>
             </div>
@@ -301,7 +301,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
 
         <?php if ($fin['hali'] === 'ukaguzi_unahitajika'): ?>
         <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,181,71,.10);border:1px solid rgba(255,181,71,.35);font-size:11.5px;line-height:1.6;">
-            <strong style="color:#ffb547;">Ukaguzi wa malipo unaendelea.</strong><br>
+            <strong style="color:#B45309;">Ukaguzi wa malipo unaendelea.</strong><br>
             TSh <?php echo number_format($fin['mashakani'], 2); ?> ya salio lako inatokana na
             miamala ambayo upatanishi na Snippe unaonyesha haikukamilika, hivyo
             <strong>haiwezi kutolewa kwa sasa</strong>. Historia yako HAIJABADILISHWA.
@@ -315,7 +315,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
 
         <?php if (!PAYOUTS_ENABLED): ?>
         <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.35);font-size:11.5px;line-height:1.6;">
-            <strong style="color:#ff6b6b;">Cash-out imesimama kwa muda.</strong><br>
+            <strong style="color:#B42318;">Cash-out imesimama kwa muda.</strong><br>
             Tunafanya ukaguzi wa mahesabu. Salio lako ni salama na linaendelea kukua.
         </div>
         <?php endif; ?>
@@ -444,7 +444,7 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
                             </a>
                         </td>
                         <td><?php echo number_format($r['gross'], 2); ?></td>
-                        <td style="color:#ffb547;"><?php echo number_format($r['fees'], 2); ?></td>
+                        <td style="color:#B45309;"><?php echo number_format($r['fees'], 2); ?></td>
                         <td style="color:var(--good);font-weight:700;"><?php echo number_format($r['available'], 2); ?></td>
                     </tr>
                 <?php endforeach; ?>
@@ -467,14 +467,14 @@ t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
 <!-- Pop-up Modal ya Logout Confirmation -->
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
-        <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
+        <h4 style="font-size:17px;font-weight:800;margin-bottom:12px;color:var(--ink-900);">
             <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
         <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
+            <button onclick="fungaModal('logoutModal')" style="background:var(--ink-100);color:var(--ink-700);border:1px solid var(--ink-200);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
             <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>

@@ -159,14 +159,14 @@ t5Head(t('nav_kumbukumbu'), 'admin_error_logs.php', true, [
 <!-- Modal ya Logout Confirmation -->
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
-        <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
+        <h4 style="font-size:17px;font-weight:800;margin-bottom:12px;color:var(--ink-900);">
             <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
         <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo wa Admin?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
+            <button onclick="fungaModal('logoutModal')" style="background:var(--ink-100);color:var(--ink-700);border:1px solid var(--ink-200);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
             <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>

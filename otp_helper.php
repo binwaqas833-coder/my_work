@@ -87,7 +87,7 @@ function otpGenerateAndSend($conn, int $user_id, string $email, string $username
                   background:#EAF0FE;border:2px dashed #2450C4;border-radius:8px;
                   padding:14px;text-align:center;margin:0 0 12px;'>{$code}</p>
         <p style='margin:0;'>Code hii itaisha baada ya <strong>" . OTP_TTL_MINUTES . " dakika</strong>.</p>
-        <p style='margin:12px 0 0;font-size:13px;color:#718096;'>
+        <p style='margin:12px 0 0;font-size:13px;color:#616E80;'>
             Kama hukuomba code hii, ipuuze - hakuna kitakachobadilika kwenye akaunti yako.
             KAMWE usimpe mtu yeyote code hii.
         </p>";

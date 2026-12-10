@@ -83,9 +83,9 @@ while ($station = $result->fetch_assoc()) {
         $ujumbe = "
             <p>Habari! Ndugu</p>
             <p>{$username}</p>
-            <p>Station yako <strong>{$jina}</strong> yenye (IP: {$ip}) iliopo <strong>{$eneo}</strong> imekuwa <strong style='color:#ff3d57;'>OFFLINE</strong>.</p>
+            <p>Station yako <strong>{$jina}</strong> yenye (IP: {$ip}) iliopo <strong>{$eneo}</strong> imekuwa <strong style='color:#B42318;'>OFFLINE</strong>.</p>
             <p>Tafadhali angalia hali ya Umeme au Mtandao kwenye eneo hilo Asante.</p>
-            <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi Asante.</p>
+            <p style='color:#616E80;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi Asante.</p>
         ";
     } else {
         $mada = "✅ Station Imerudi Online: {$jina}";
@@ -93,7 +93,7 @@ while ($station = $result->fetch_assoc()) {
             <p>Habari! Ndugu</p>
             <p>{$username}</p>
             <p>Station yako <strong>{$jina}</strong> yenye (IP: {$ip}) iliopo <strong>{$eneo}</strong> imerudi <strong style='color:#0E7C4A;'>ONLINE</strong> Asante kwa kuchagua Tech 5G Wi-Fi kuwa msimamizi ya mfumo wako.</p>
-            <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
+            <p style='color:#616E80;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
         ";
     }
 

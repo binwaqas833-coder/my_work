@@ -252,7 +252,7 @@ function arifuReseller(array $r, bool $imezima, string $kosa): void
             <p>Habari {$r['username']},</p>
             <p>Router yako <strong>{$r['router_label']}</strong> ({$r['mikrotik_ip']})
                haifikiki na mfumo wa Tech 5G.</p>
-            <p><strong style='color:#ff3d57;'>Wateja wanaolipa kwenye router hii
+            <p><strong style='color:#B42318;'>Wateja wanaolipa kwenye router hii
                hawatapata vocha mpaka irudi mtandaoni.</strong> Pesa zao
                HAZITAPOTEA - mfumo utatoa vocha zao kiotomatiki router
                itakaporudi.</p>
@@ -260,7 +260,7 @@ function arifuReseller(array $r, bool $imezima, string $kosa): void
             <p>Tafadhali angalia: <strong>umeme</strong>, <strong>intaneti ya
                router</strong>, na kwamba <strong>WireGuard (wg-tech5g)</strong>
                bado inafanya kazi.</p>
-            <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
+            <p style='color:#616E80;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
         ";
     } else {
         $mada = "🟢 Router imerudi online: {$r['router_label']}";
@@ -270,7 +270,7 @@ function arifuReseller(array $r, bool $imezima, string $kosa): void
                <strong style='color:#0E7C4A;'>imerudi mtandaoni</strong>.</p>
             <p>Vocha zote za wateja waliolipa wakati router ilikuwa imezima
                zinatolewa sasa hivi kiotomatiki.</p>
-            <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
+            <p style='color:#616E80;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>
         ";
     }
 

@@ -240,7 +240,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                     <div class="station-ip"><?php echo htmlspecialchars($st['ip_address']); ?></div>
                                     <?php if($st['eneo_ilipo']): ?>
                                     <div class="station-eneo">
-                                        <i class="fa-solid fa-location-dot" style="font-size:9px;color:#ff4d4d;"></i>
+                                        <i class="fa-solid fa-location-dot" style="font-size:9px;color:#B42318;"></i>
                                         <?php echo htmlspecialchars($st['eneo_ilipo']); ?>
                                     </div>
                                     <?php endif; ?>
@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             <div class="modal-label">Mteja</div>
             <div id="station_mteja_display"
-                 style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:9px;padding:10px 14px;margin-bottom:14px;font-weight:700;color:var(--blue-600);">
+                 style="background:var(--ink-50);border:1px solid var(--ink-200);border-radius:9px;padding:10px 14px;margin-bottom:14px;font-weight:700;color:var(--blue-600);">
             </div>
 
             <div class="modal-label">Jina la Antena</div>
@@ -323,7 +323,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <div class="modal-overlay" id="deleteStationModal">
     <div class="modal-content sm">
         <div class="modal-icon-big">🗑️</div>
-        <h4 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:8px;">Futa Antena?</h4>
+        <h4 style="font-size:18px;font-weight:800;margin-bottom:8px;">Futa Antena?</h4>
         <p id="deleteStationMsg" style="color:var(--ink-500);font-size:13px;margin-bottom:22px;line-height:1.6;"></p>
         <div class="modal-footer center">
             <button class="btn-cancel" onclick="fungaModal('deleteStationModal')">Ghairi</button>

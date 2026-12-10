@@ -42,11 +42,11 @@ if ($conn->query("SHOW TABLES LIKE 'reseller_opening_baselines'")->num_rows === 
     http_response_code(503);
     echo '<!DOCTYPE html><html lang="sw"><meta charset="utf-8"><title>Migration inahitajika</title>'
        . '<body style="font-family:system-ui;max-width:680px;margin:60px auto;padding:0 20px;'
-       . 'background:#0d1117;color:#c9d1d9;line-height:1.7">'
+       . 'background:#F6F8FB;color:#3A4552;line-height:1.7">'
        . '<h1 style="font-size:20px">Migration bado haijakimbia</h1>'
-       . '<pre style="background:#161b22;padding:14px;border-radius:8px">'
+       . '<pre style="background:#EDF1F7;padding:14px;border-radius:8px">'
        . 'migrations/2026-10-31_opening_baselines.sql</pre>'
-       . '<p style="color:#8b949e;font-size:13px">Hakuna rekodi ya kifedha iliyoguswa. '
+       . '<p style="color:#616E80;font-size:13px">Hakuna rekodi ya kifedha iliyoguswa. '
        . 'Jedwali hili HALIATHIRI salio la mtu yeyote.</p></body></html>';
     exit;
 }
