@@ -1,0 +1,14 @@
+/var/log/php8.3-fpm-tech5g.log {
+	rotate 12
+	weekly
+	missingok
+	notifempty
+	compress
+	delaycompress
+	create 640 tech5g adm
+	postrotate
+		if [ -x /usr/lib/php/php8.3-fpm-reopenlogs ]; then
+			/usr/lib/php/php8.3-fpm-reopenlogs;
+		fi
+	endscript
+}

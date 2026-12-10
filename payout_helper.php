@@ -34,6 +34,9 @@
 
 require_once __DIR__ . '/snippe_client.php';
 require_once __DIR__ . '/error_logger.php';
+require_once __DIR__ . '/sms_helper.php';   // SMS ya cash-out (Kliqo)
+require_once __DIR__ . '/balance_helper.php';  // getRouterBalance() - uthibitisho kabla ya kutuma
+require_once __DIR__ . '/payout_hold_helper.php';  // payoutActiveHold() - hold ya reseller mmoja
 
 /**
  * Rudisha salio la reseller na weka hali ya mwisho ya ombi.
@@ -93,6 +96,131 @@ function refundPayout($conn, int $payout_id, string $status, string $reason): bo
  */
 function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
 {
+    // ── 0a. SWICHI YA DHARURA ──
+    // Hapa ndipo pesa INATOKA kweli, hivyo swichi LAZIMA iwe hapa pia -
+    // siyo kwenye ukurasa wa kuomba peke yake. Maombi yaliyokwisha kuwa
+    // 'pending' yangeweza kuidhinishwa na pesa kutoka wakati swichi imezimwa.
+    if (defined('PAYOUTS_ENABLED') && !PAYOUTS_ENABLED) {
+        return ['ok' => false, 'status' => 'unchanged',
+                'message' => 'Kutuma cash-out kumesimamishwa kwa muda (PAYOUTS_ENABLED=0). '
+                           . 'Ombi limeachwa kama lilivyo.'];
+    }
+
+    // ── 0a2. HOLD YA RESELLER MMOJA ──
+    // Hapa ndipo pesa INATOKA, hivyo hold LAZIMA ikaguliwe hapa pia.
+    // Kuzuia kuomba pekee hakutoshi: maombi yaliyokwisha kuwa 'pending'
+    // kabla hold iwekwe yangeweza kuidhinishwa na pesa kutoka. Hii ni
+    // safu ya pili, siyo kurudia bure.
+    //
+    // Ombi linasomwa mapema kidogo kuliko ilivyokuwa, kwa sababu
+    // tunahitaji user_id na router_id kujua hold ipi inatumika.
+    $who = $conn->prepare(
+        "SELECT user_id, router_id, amount FROM payout_requests WHERE id = ? LIMIT 1"
+    );
+    $who->bind_param("i", $payout_id);
+    $who->execute();
+    $w = $who->get_result()->fetch_assoc();
+    $who->close();
+
+    if ($w) {
+        $hold = payoutActiveHold($conn, (int)$w['user_id'],
+                    $w['router_id'] !== null ? (int)$w['router_id'] : null);
+        if (!empty($hold['found'])) {
+            payoutHoldEvent($conn, [
+                'hold_id'   => isset($hold['hold']['id']) ? (int)$hold['hold']['id'] : null,
+                'user_id'   => (int)$w['user_id'],
+                'actor_user_id' => $admin_id,
+                'actor_role'    => 'admin',
+                'action'    => 'dispatch.blocked',
+                'scope'     => (string)($hold['hold']['scope'] ?? ''),
+                'router_id' => $w['router_id'] !== null ? (int)$w['router_id'] : null,
+                'amount'    => (string)$w['amount'],
+                'reason'    => (string)($hold['hold']['reason'] ?? ($hold['error'] ?? '')),
+                'authorization_ref' => $hold['hold']['authorization_ref'] ?? null,
+                'detail'    => ['payout_id' => $payout_id, 'error' => $hold['error'] ?? null],
+            ]);
+            logSystemError($conn, 'payout_helper.php',
+                'Kutuma cash-out kumezuiwa na hold ya reseller.',
+                ['user_id' => (int)$w['user_id'],
+                 'router_id' => $w['router_id'] !== null ? (int)$w['router_id'] : null,
+                 'context' => ['payout_id' => $payout_id,
+                               'hold_ref'  => $hold['hold']['hold_ref'] ?? null,
+                               'error'     => $hold['error'] ?? null]]);
+            return ['ok' => false, 'status' => 'unchanged', 'held' => true,
+                    'message' => payoutHoldBlockMessage($hold, true)
+                               . ' Ombi limeachwa kama lilivyo.'];
+        }
+    }
+
+    // ── 0b. THIBITISHA TENA KABLA YA KUTUMA ──
+    // Salio linaweza kuwa limebadilika kati ya kuomba na kuidhinisha -
+    // na muhimu zaidi, upatanishi unaweza kuwa umeweka alama kwenye
+    // miamala iliyozalisha salio hilo.
+    //
+    // Tukio la 2026-10-28: maombi #98 (390,000) na #99 (440,000) yalitoka
+    // kwenye mkopo wa hewa. Yote mawili yalikuwa 'pending' yakisubiri
+    // admin. Bila ukaguzi huu, mbofyo mmoja wa admin ungetoa pesa ambayo
+    // HAIKUWAHI KUINGIA.
+    //
+    // net_position tayari inahesabu hold ya ombi hili lenyewe, hivyo
+    // thamani HASI inamaanisha: ombi hili halisimamiwi na mapato
+    // yaliyothibitishwa.
+    $chk = $conn->prepare(
+        "SELECT user_id, router_id, amount, fee_amount, status
+           FROM payout_requests WHERE id = ? LIMIT 1"
+    );
+    $chk->bind_param("i", $payout_id);
+    $chk->execute();
+    $ombi = $chk->get_result()->fetch_assoc();
+    $chk->close();
+
+    if (!$ombi) {
+        return ['ok' => false, 'status' => 'unchanged', 'message' => 'Ombi halijapatikana.'];
+    }
+
+    if ($ombi['router_id'] !== null) {
+        $bal = getRouterBalance($conn, (int)$ombi['user_id'], (int)$ombi['router_id']);
+        $nafasi = (float)($bal['net_position'] ?? 0);
+        $mashakani = (float)($bal['under_review'] ?? 0);
+
+        if ($nafasi < 0) {
+            logSystemError($conn, 'payout_helper.php',
+                'Kutuma cash-out kumezuiwa: ombi halisimamiwi na mapato yaliyothibitishwa.',
+                ['user_id' => (int)$ombi['user_id'], 'router_id' => (int)$ombi['router_id'],
+                 'context' => ['payout_id'    => $payout_id,
+                               'kiasi'        => (float)$ombi['amount'],
+                               'net_position' => $nafasi,
+                               'mashakani'    => $mashakani]]);
+
+            return ['ok' => false, 'status' => 'unchanged',
+                    'message' => 'Ombi hili haliwezi kutumwa: salio lake linatokana na miamala '
+                               . 'TSh ' . number_format($mashakani, 2) . ' ambayo upatanishi na '
+                               . 'Snippe unaonyesha HAIKULIPWA. Ombi limeachwa kama lilivyo '
+                               . '(hakuna pesa iliyotoka). Linahitaji uamuzi wa biashara.'];
+        }
+    }
+
+    // ── 0c. FLOAT YETU INATOSHA? ──
+    // Snippe hukata kiasi + ada kwenye float YETU. Float isipotosha, ombi
+    // linafeli upande wao - lakini tunaweza kuliona mapema na kuliacha
+    // 'pending' badala ya kuliharibu. HATUPUNGUZI haki ya mmiliki: ombi
+    // linabaki, pesa yake inabaki, float pekee ndiyo inayosubiriwa.
+    $jumla = (float)$ombi['amount'] + (float)$ombi['fee_amount'];
+    $float = snippeBalance();
+    if ($float['ok'] && $float['available'] !== null && (float)$float['available'] < $jumla) {
+        logSystemError($conn, 'payout_helper.php',
+            'Float ya Snippe haitoshi kwa ombi hili - limeachwa pending.',
+            ['user_id' => (int)$ombi['user_id'],
+             'context' => ['payout_id' => $payout_id, 'inahitajika' => $jumla,
+                           'float' => (float)$float['available']]]);
+
+        return ['ok' => false, 'status' => 'unchanged',
+                'message' => 'Float ya Snippe haitoshi kwa sasa (inahitajika TSh '
+                           . number_format($jumla, 2) . ', ipo TSh '
+                           . number_format((float)$float['available'], 2) . '). '
+                           . 'Ongeza float kisha jaribu tena - ombi na salio la mmiliki ni salama.'];
+    }
+
     // ── 1. DAI OMBI HILI (atomic) ──
     // external_id inawekwa HAPA, kabla ya kuita API, na ni UNIQUE. Hii
     // ndiyo inayozuia malipo mawili endapo admin atabofya mara mbili au
@@ -174,8 +302,10 @@ function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
         refundPayout($conn, $payout_id, 'failed', $res['error']);
         logSystemError($conn, 'payout_helper.php', 'Cash-out imekataliwa: ' . $res['error'],
             ['user_id' => (int)$po['user_id'],
-             'context' => ['payout_id' => $payout_id, 'http' => (int)($res['http'] ?? 0),
-                           'ilitumwa' => (bool)($res['sent'] ?? false)]]);
+             'context' => ['payout_id'  => $payout_id,
+                           'http'       => (int)($res['http'] ?? 0),
+                           'error_code' => (string)($res['error_code'] ?? ''),
+                           'ilitumwa'   => (bool)($res['sent'] ?? false)]]);
         return ['ok' => false, 'status' => 'failed',
                 'message' => $res['error'] . ' (salio limerudishwa - hakuna pesa iliyotoka)'];
     }
@@ -206,11 +336,42 @@ function sendPayoutToGateway($conn, int $payout_id, int $admin_id): array
  */
 function pollPayoutStatus($conn, array $payout): string
 {
+    // ── OMBI BILA REFERENCE YAO: TAFUTA KWA REJEA YETU ──
+    // Ombi lililoisha muda wakati wa kutuma halina gateway_reference, na
+    // hapo awali tawi hili lilirudisha 'awaiting_approval' MILELE - hivyo
+    // ombi #12 (TSh 23,000) likakwama mwezi mzima wakati Snippe walikwisha
+    // tuma pesa 2026-09-26. Cron ilikuwa inaliruka kila dakika 5.
+    //
+    // Hatubahatishi: tunaorodhesha cash-out zao na kulinganisha
+    // metadata.payout_id. Tusipoipata KWA UHAKIKA (orodha imekwisha),
+    // ndiyo pale tunasema haikuwahi kutumwa.
     if (empty($payout['gateway_reference'])) {
-        return 'awaiting_approval'; // haikuwahi kufika gateway - ukaguzi wa mkono
+        $tafuta = snippeFindPayoutByOurRef((string)$payout['external_id']);
+
+        if (!$tafuta['ok']) {
+            return 'awaiting_approval'; // hatujui bado - jaribu tena baadaye
+        }
+
+        if (!$tafuta['found']) {
+            // UHAKIKA: Snippe hawakutengeneza chochote - hakuna pesa iliyosonga.
+            refundPayout($conn, (int)$payout['id'], 'failed',
+                'Snippe hawana rekodi ya ombi hili - hakuna pesa iliyotoka.');
+            return 'failed';
+        }
+
+        // Tumeipata. Hifadhi reference yao ili mara ijayo iwe ya haraka.
+        $id  = (int)$payout['id'];
+        $ref = (string)$tafuta['reference'];
+        $g = $conn->prepare("UPDATE payout_requests SET gateway_reference=?, updated_at=NOW() WHERE id=? AND gateway_reference IS NULL");
+        $g->bind_param("si", $ref, $id);
+        $g->execute();
+        $g->close();
+
+        $hali = ['ok' => true, 'status' => $tafuta['status'], 'error' => ''];
+    } else {
+        $hali = snippePayoutStatus($payout['gateway_reference']);
     }
 
-    $hali = snippePayoutStatus($payout['gateway_reference']);
     if (!$hali['ok']) {
         return 'awaiting_approval'; // hitilafu ya mtandao - jaribu tena baadaye
     }
@@ -221,7 +382,19 @@ function pollPayoutStatus($conn, array $payout): string
         $u = $conn->prepare("UPDATE payout_requests SET status='success', updated_at=NOW() WHERE id=? AND status='awaiting_approval'");
         $u->bind_param("i", $id);
         $u->execute();
+        $zimebadilika = $u->affected_rows;
         $u->close();
+
+        // ── SMS: pesa zimetumwa ──
+        // affected_rows > 0 pekee: poll inakimbia kila dakika 5, na
+        // hali ikiwa 'success' tayari, SMS ya pili haitakiwi. Reference
+        // ya payout_id ni kinga ya pili.
+        if ($zimebadilika > 0 && function_exists('smsCashOutImelipwa')) {
+            smsCashOutImelipwa($conn, (int) $payout['user_id'], $id,
+                               $payout['phone_number'] ?? null,
+                               $payout['amount'] ?? 0);
+        }
+
         return 'success';
     }
 

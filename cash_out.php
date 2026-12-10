@@ -24,6 +24,7 @@
 session_start();
 include 'auth_check.php';
 include 'login_signup.php';
+require_once 'layout.php';   // mpangilio wa pamoja
 require_once 'snippe_client.php';   // snippeNetworkName() - kuthibitisha namba MAPEMA
 require_once 'balance_helper.php';  // CHANZO KIMOJA cha ada ya 3.8% na salio
 
@@ -33,8 +34,12 @@ require_once 'balance_helper.php';  // CHANZO KIMOJA cha ada ya 3.8% na salio
 // cha zamani (TSh 1,000) kilikuwa kidogo kuliko ada yenyewe - mmiliki
 // angelipa 1,500 kutoa 1,000. Sasa ada ni 30% ya ombi dogo kabisa, na
 // inapungua kadri ombi linavyokuwa kubwa.
-define('MIN_PAYOUT', 5000);
-define('MAX_PAYOUT', 5000000); // kikomo cha juu cha ombi moja
+// Vikomo HALISI vya Snippe (config.php) - siyo namba tulizozibuni.
+// MAX_PAYOUT ilikuwa 5,000,000 hapa: MARA TANO kikomo cha gateway, hivyo
+// ombi la TSh 1,135,000 (#95, 2026-10-28) lilipita ukaguzi wetu wote na
+// likazuiwa na Snippe PEKEE. Kikomo ni lazima kiwe chetu.
+define('MIN_PAYOUT', SNIPPE_PAYOUT_MIN);
+define('MAX_PAYOUT', SNIPPE_PAYOUT_MAX);
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -86,7 +91,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_cashout'])) {
     $amount        = (float)($_POST['amount'] ?? 0);
     $post_router   = (int)($_POST['router_id'] ?? 0);
 
-    if ($post_router <= 0) {
+    // ── SWICHI YA DHARURA ──
+    // Ukaguzi uko upande wa SEVER, siyo kwenye HTML - ombi lililotengenezwa
+    // kwa mkono halipiti. Kuona salio na kuuza vocha vinaendelea kama kawaida;
+    // maombi MAPYA ya cash-out pekee yanazuiwa. Angalia config.php.
+    if (!PAYOUTS_ENABLED) {
+        $toast = ['type' => 'error',
+                  'msg'  => 'Cash-out imesimama kwa muda tunapofanya ukaguzi wa mahesabu. '
+                          . 'Salio lako ni salama. Tafadhali jaribu baadaye. ⏸️'];
+    } elseif ($post_router <= 0) {
         $toast = ['type' => 'error', 'msg' => 'Tafadhali chagua router unayotaka kutoa pesa zake. ⚠️'];
     } elseif ($user_phone === '') {
         $toast = ['type' => 'error', 'msg' => 'Huna namba ya simu kwenye akaunti yako. Iweke kwenye Mipangilio kabla ya kuomba cash out. 🚫'];
@@ -148,11 +161,11 @@ if ($selected_id > 0) {
 function payoutStatusLabel(string $status): array
 {
     switch ($status) {
-        case 'success':            return ['Imelipwa',           'var(--accent)'];
-        case 'failed':             return ['Imeshindikana',      'var(--red)'];
-        case 'rejected':           return ['Imekataliwa',        'var(--red)'];
+        case 'success':            return ['Imelipwa',           'var(--good)'];
+        case 'failed':             return ['Imeshindikana',      'var(--danger)'];
+        case 'rejected':           return ['Imekataliwa',        'var(--danger)'];
         case 'awaiting_approval':  return ['Inasubiri Gateway',  '#ffb547'];
-        case 'approved':           return ['Imeidhinishwa',      'var(--accent2)'];
+        case 'approved':           return ['Imeidhinishwa',      'var(--blue-600)'];
         default:                   return ['Inasubiri Admin',    '#ffb547'];
     }
 }
@@ -163,391 +176,14 @@ $can_submit = $selected !== null
               && $user_phone !== ''
               && $phone_provider !== null;
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cash Out · Tech 5G Wi-Fi</title>
-<link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="preload" as="image" href="beach5.jpg">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-    :root{
-        --surface: rgba(255,255,255,0.18);
-        --surface2: rgba(255,255,255,0.10);
-        --border: rgba(255,255,255,0.35);
-        --border2: rgba(255,255,255,0.20);
-        --accent: #07f793;
-        --accent2: #3fc7fd;
-        --text: #fff;
-        --text-dim: rgba(255,255,255,0.65);
-        --red: #ff3d57;
-        --radius: 14px;
-        --blur: blur(18px);
-    }
-    *{box-sizing:border-box;margin:0;padding:0;}
-    body{
-        font-family:'DM Sans',sans-serif;
-        background-color:#0d1b17;
-        background-image:linear-gradient(rgba(0,0,0,0.5)),url(beach5.jpg);
-        background-size:cover;
-        background-position:center;
-        background-attachment:fixed;
-        color:var(--text);
-        min-height:100vh;
-        padding:26px 16px;
-        display:flex;
-        flex-direction:column;
-    }
-    body::before{
-        content:'';
-        position:fixed;
-        inset:0;
-        background:rgba(0,0,0,0.30);
-        pointer-events:none;
-        z-index:0;
-    }
-    .wrap{
-        max-width:650px;
-        margin:0 auto;
-        width:100%;
-        position:relative;
-        z-index:1;
-        flex:1;
-    }
-    .header-card{
-        background:var(--surface);
-        backdrop-filter:var(--blur);
-        -webkit-backdrop-filter:var(--blur);
-        border:1px solid var(--border2);
-        border-radius:var(--radius);
-        padding:20px 24px;
-        margin-bottom:20px;
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        gap:16px;
-        flex-wrap:wrap;
-    }
-    .brand-logo{
-        display:flex;
-        align-items:center;
-        gap:14px;
-    }
-    .brand-icon{
-        width:42px;
-        height:42px;
-        background:linear-gradient(135deg,var(--accent),#00a86b);
-        border-radius:10px;
-        display:grid;
-        place-items:center;
-        font-size:18px;
-        color:#000;
-        box-shadow:0 0 20px rgba(7,247,147,0.35);
-    }
-    .brand-name{
-        font-family:'Syne',sans-serif;
-        font-weight:800;
-        font-size:19px;
-        color:#fff;
-        line-height:1.2;
-    }
-    .brand-sub{
-        font-size:11px;
-        color:var(--text-dim);
-        letter-spacing:1px;
-    }
-    .top-actions{
-        display:flex;
-        align-items:center;
-        gap:10px;
-    }
-    .back-btn{
-        background:rgba(255,255,255,0.10);
-        border:1px solid var(--border2);
-        color:#fff;
-        text-decoration:none;
-        font-size:12.5px;
-        font-weight:600;
-        padding:9px 16px;
-        border-radius:8px;
-        display:inline-flex;
-        align-items:center;
-        gap:6px;
-        transition:all 0.2s;
-    }
-    .back-btn:hover{
-        background:rgba(255,255,255,0.18);
-        border-color:var(--border);
-    }
-    .logout-btn-header{
-        background:rgba(255,61,87,0.15);
-        border:1px solid rgba(255,61,87,0.35);
-        color:var(--red);
-        text-decoration:none;
-        font-size:12.5px;
-        font-weight:700;
-        padding:9px 16px;
-        border-radius:8px;
-        display:inline-flex;
-        align-items:center;
-        gap:6px;
-        cursor:pointer;
-        transition:all 0.2s;
-    }
-    .logout-btn-header:hover{
-        background:rgba(255,61,87,0.25);
-    }
-
-    .bal-card{
-        background:var(--surface);
-        backdrop-filter:var(--blur);
-        -webkit-backdrop-filter:var(--blur);
-        border:1px solid var(--accent);
-        border-radius:var(--radius);
-        padding:22px;
-        margin-bottom:20px;
-        text-align:center;
-        box-shadow:0 0 20px rgba(7,247,147,0.15);
-    }
-    .bal-title{
-        font-size:12px;
-        color:var(--text-dim);
-        text-transform:uppercase;
-        letter-spacing:1px;
-    }
-    .bal-amount{
-        font-family:'Syne',sans-serif;
-        font-size:32px;
-        font-weight:800;
-        color:var(--accent);
-        margin-top:6px;
-    }
-
-    /* ── Mchanganuo wa salio: gross -> ada 3.8% -> available ── */
-    .bal-breakdown{
-        display:grid;
-        grid-template-columns:1fr 1fr;
-        gap:10px;
-        margin-top:18px;
-        padding-top:16px;
-        border-top:1px solid var(--border2);
-        text-align:left;
-    }
-    .bal-cell .k{
-        font-size:10.5px;
-        color:var(--text-dim);
-        text-transform:uppercase;
-        letter-spacing:0.8px;
-        display:block;
-        margin-bottom:3px;
-    }
-    .bal-cell .v{
-        font-family:'Space Mono',monospace;
-        font-size:14px;
-        font-weight:700;
-        color:#fff;
-    }
-    .bal-cell .v.fee{ color:#ffb547; }
-    .bal-cell .v.held{ color:var(--accent2); }
-
-    .router-picker{
-        background:var(--surface);
-        backdrop-filter:var(--blur);
-        -webkit-backdrop-filter:var(--blur);
-        border:1px solid var(--border2);
-        border-radius:var(--radius);
-        padding:16px 20px;
-        margin-bottom:20px;
-    }
-    .router-picker label{
-        display:block;
-        font-size:11px;
-        color:var(--text-dim);
-        text-transform:uppercase;
-        letter-spacing:0.8px;
-        margin-bottom:8px;
-    }
-    .router-picker select{
-        width:100%;
-        padding:11px 14px;
-        border-radius:9px;
-        border:1px solid rgba(255,255,255,0.20);
-        background:rgba(0,0,0,0.45);
-        color:#fff;
-        font-size:14px;
-        font-family:'DM Sans',sans-serif;
-        outline:none;
-        cursor:pointer;
-    }
-    .router-picker select:focus{ border-color:var(--accent); }
-    .router-picker option{ background:#0d1b17; color:#fff; }
-
-    .router-table{
-        width:100%;
-        border-collapse:collapse;
-        font-size:12.5px;
-        margin-top:12px;
-    }
-    .router-table th{
-        text-align:right;
-        font-size:10px;
-        color:var(--text-dim);
-        text-transform:uppercase;
-        letter-spacing:0.7px;
-        font-weight:600;
-        padding:7px 8px;
-        border-bottom:1px solid var(--border2);
-    }
-    .router-table th:first-child{ text-align:left; }
-    .router-table td{
-        padding:9px 8px;
-        border-bottom:1px solid rgba(255,255,255,0.08);
-        text-align:right;
-        font-family:'Space Mono',monospace;
-        font-size:12px;
-    }
-    .router-table td:first-child{
-        text-align:left;
-        font-family:'DM Sans',sans-serif;
-        font-size:13px;
-    }
-    .router-table tr.is-selected td{ background:rgba(7,247,147,0.08); }
-    .router-table tr.total-row td{
-        border-bottom:none;
-        border-top:1px solid var(--border2);
-        font-weight:700;
-        color:var(--accent);
-    }
-    .table-scroll{ overflow-x:auto; }
-
-    .form-card{
-        background:var(--surface);
-        backdrop-filter:var(--blur);
-        -webkit-backdrop-filter:var(--blur);
-        border:1px solid var(--border2);
-        border-radius:var(--radius);
-        padding:24px;
-    }
-    .form-card h3{
-        margin:0 0 16px;
-        font-size:17px;
-        font-family:'Syne',sans-serif;
-        color:#fff;
-        display:flex;
-        align-items:center;
-        gap:8px;
-    }
-    .form-card label{
-        display:block;
-        font-size:11.5px;
-        color:var(--text-dim);
-        margin-bottom:6px;
-        letter-spacing:0.5px;
-        text-transform:uppercase;
-    }
-    .form-card input{
-        width:100%;
-        padding:12px 14px;
-        margin-bottom:16px;
-        border-radius:9px;
-        border:1px solid rgba(255,255,255,0.20);
-        background:rgba(0,0,0,0.30);
-        color:var(--text);
-        font-size:14px;
-        outline:none;
-        transition:border-color 0.2s;
-    }
-    .form-card input:focus{
-        border-color:var(--accent);
-    }
-    .form-card input[readonly]{
-        background:rgba(255,255,255,0.05);
-        color:var(--text-dim);
-    }
-
-    .btn-submit{
-        width:100%;
-        padding:12px;
-        border-radius:8px;
-        border:none;
-        background:var(--accent);
-        color:#04231a;
-        font-weight:800;
-        font-size:14px;
-        cursor:pointer;
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
-        gap:8px;
-        transition:all 0.2s;
-    }
-    .btn-submit:hover{
-        filter:brightness(1.1);
-        transform:translateY(-1px);
-    }
-
-    .toast-box{
-        padding:14px 18px;
-        border-radius:12px;
-        font-size:13px;
-        margin-bottom:20px;
-        backdrop-filter:var(--blur);
-    }
-    .toast-box.success{
-        background:rgba(7,247,147,0.15);
-        border:1px solid rgba(7,247,147,0.3);
-        color:var(--accent);
-    }
-    .toast-box.error{
-        background:rgba(255,92,92,0.15);
-        border:1px solid rgba(255,92,92,0.3);
-        color:var(--red);
-    }
-
-    /* Modal Styling for Logout */
-    .modal-overlay{
-        position:fixed;
-        inset:0;
-        background:rgba(0,0,0,0.7);
-        backdrop-filter:blur(8px);
-        -webkit-backdrop-filter:blur(8px);
-        display:none;
-        justify-content:center;
-        align-items:center;
-        z-index:1500;
-    }
-    .modal-overlay.active{ display:flex; }
-    .modal-content{
-        background:rgba(15,30,50,0.92);
-        backdrop-filter:blur(20px);
-        border:1px solid rgba(255,255,255,0.18);
-        box-shadow:0 8px 40px rgba(0,0,0,0.5);
-        padding:26px;
-        border-radius:16px;
-        width:90%;
-        max-width:400px;
-        color:#fff;
-        animation:modalIn 0.3s ease;
-    }
-    @keyframes modalIn{ from{transform:translateY(20px);opacity:0;} to{transform:translateY(0);opacity:1;} }
-
-    .footer{
-        text-align:center;
-        padding:22px 10px 10px;
-        font-size:11px;
-        color:rgba(255,255,255,0.40);
-        font-family:'Space Mono',monospace;
-        position:relative;
-        z-index:1;
-        margin-top:auto;
-    }
-</style>
-<link rel="stylesheet" href="responsive.css">
-</head>
-<body>
+<?php
+// Mwonekano: mpangilio wa pamoja (assets/tech5g.css).
+// Markup ya ndani imebaki ILE ILE - assets/tech5g-bridge.css
+// inaipaka kwa muundo mpya. Ona kichwa cha faili hiyo.
+t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
+    'css' => ['assets/tech5g-bridge.css'],
+]);
+?>
 
 <div class="wrap">
 
@@ -573,8 +209,8 @@ $can_submit = $selected !== null
     <?php if (!$routers): ?>
 
     <div class="form-card" style="text-align:center;">
-        <h3 style="justify-content:center;"><i class="fa-solid fa-router" style="color:var(--accent2);"></i> Huna Router Yoyote</h3>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px;">
+        <h3 style="justify-content:center;"><i class="fa-solid fa-router" style="color:var(--blue-600);"></i> Huna Router Yoyote</h3>
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:16px;">
             Cash out inafanyika kwa kila router. Sajili router yako kwanza.
         </p>
         <a class="back-btn" href="my_mikrotiks.php"><i class="fa-solid fa-plus"></i> Ongeza Router</a>
@@ -604,7 +240,7 @@ $can_submit = $selected !== null
             Salio Linalopatikana · <?php echo htmlspecialchars($selected['router_label']); ?>
         </div>
         <div class="bal-amount">TSh <?php echo number_format($available, 2); ?></div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">
+        <div style="font-size:11px;color:var(--ink-500);margin-top:4px;">
             Kimeshakatwa ada ya Snippe ya <?php echo GATEWAY_FEE_PERCENT; ?>% (Tech5G hatutozi chochote)
         </div>
 
@@ -625,16 +261,73 @@ $can_submit = $selected !== null
                 <span class="k">Maombi Yanayosubiri</span>
                 <span class="v held">− TSh <?php echo number_format($selected['held'], 2); ?></span>
             </div>
+            <?php if ((float)($selected['under_review'] ?? 0) > 0): ?>
+            <div class="bal-cell">
+                <span class="k">Inasubiri Ukaguzi wa Malipo</span>
+                <span class="v fee">− TSh <?php echo number_format($selected['under_review'], 2); ?></span>
+            </div>
+            <?php endif; ?>
         </div>
 
-        <div style="font-size:10.5px;color:var(--text-dim);margin-top:12px;font-family:'Space Mono',monospace;">
+        <?php
+        // ── NAMBA TATU ZA UKWELI ──
+        // Zinatoka getOwnerFinancialSummary() - server pekee. Dashboard ya
+        // zamani ilionyesha `net` peke yake, hivyo mkopo wa hewa wa
+        // 2026-10-28 ulionekana kama pesa inayoweza kutolewa.
+        $fin = getOwnerFinancialSummary($conn, $user_id);
+        ?>
+        <div class="bal-breakdown" style="margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px;">
+            <div class="bal-cell">
+                <span class="k">Mapato Yaliyothibitishwa (akaunti yote)</span>
+                <span class="v">TSh <?php echo number_format($fin['mapato_yaliyothibitishwa'], 2); ?></span>
+            </div>
+            <div class="bal-cell">
+                <span class="k">Jumla Iliyotolewa (imethibitishwa Snippe)</span>
+                <span class="v">TSh <?php echo number_format($fin['jumla_iliyotolewa'], 2); ?></span>
+            </div>
+            <div class="bal-cell">
+                <span class="k">Salio Halisi Lililobaki</span>
+                <span class="v" style="<?php echo $fin['salio_halisi'] < 0 ? 'color:#B42318;' : ''; ?>">
+                    TSh <?php echo number_format($fin['salio_halisi'], 2); ?>
+                </span>
+            </div>
+            <div class="bal-cell">
+                <span class="k">Inayoweza Kutolewa Sasa</span>
+                <span class="v" style="color:var(--good);font-weight:700;">
+                    TSh <?php echo number_format($fin['inayoweza_kutolewa'], 2); ?>
+                </span>
+            </div>
+        </div>
+
+        <?php if ($fin['hali'] === 'ukaguzi_unahitajika'): ?>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,181,71,.10);border:1px solid rgba(255,181,71,.35);font-size:11.5px;line-height:1.6;">
+            <strong style="color:#B45309;">Ukaguzi wa malipo unaendelea.</strong><br>
+            TSh <?php echo number_format($fin['mashakani'], 2); ?> ya salio lako inatokana na
+            miamala ambayo upatanishi na Snippe unaonyesha haikukamilika, hivyo
+            <strong>haiwezi kutolewa kwa sasa</strong>. Historia yako HAIJABADILISHWA.
+            Kama unaamini hii ni kosa, wasiliana na Tech5G na uwe na ushahidi wa malipo.
+            <?php if (!empty($fin['upatanishi_wa_mwisho'])): ?>
+            <br><span style="color:var(--ink-500);">Upatanishi wa mwisho:
+                <?php echo htmlspecialchars($fin['upatanishi_wa_mwisho']); ?></span>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
+        <?php if (!PAYOUTS_ENABLED): ?>
+        <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.35);font-size:11.5px;line-height:1.6;">
+            <strong style="color:#B42318;">Cash-out imesimama kwa muda.</strong><br>
+            Tunafanya ukaguzi wa mahesabu. Salio lako ni salama na linaendelea kukua.
+        </div>
+        <?php endif; ?>
+
+        <div style="font-size:10.5px;color:var(--ink-500);margin-top:12px;font-family:var(--mono);">
             <?php echo (int)$selected['txn_count']; ?> malipo yaliyokamilika kwenye router hii
         </div>
     </div>
 
     <!-- Cash Out Form -->
     <div class="form-card">
-        <h3><i class="fa-solid fa-hand-holding-dollar" style="color:var(--accent);"></i> Tuma Ombi la Payout</h3>
+        <h3><i class="fa-solid fa-hand-holding-dollar" style="color:var(--good);"></i> Tuma Ombi la Payout</h3>
 
         <form method="POST">
             <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
@@ -647,7 +340,7 @@ $can_submit = $selected !== null
             <label>Namba ya Simu ya Kupokelea (Registration Phone)</label>
             <input type="text" value="<?php echo htmlspecialchars($phone_display); ?>" readonly>
             <?php if ($user_phone === '' || $phone_provider === null): ?>
-                <p style="font-size:12px;color:var(--red);margin:-10px 0 16px;">
+                <p style="font-size:12px;color:var(--danger);margin:-10px 0 16px;">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                     <?php echo $user_phone === ''
                         ? 'Huna namba ya simu. Iweke kwenye Mipangilio kabla ya kuomba cash out.'
@@ -655,7 +348,7 @@ $can_submit = $selected !== null
                 </p>
             <?php endif; ?>
 
-            <p style="font-size:12px;color:var(--text-dim);margin:-6px 0 14px;line-height:1.6;">
+            <p style="font-size:12px;color:var(--ink-500);margin:-6px 0 14px;line-height:1.6;">
                 <i class="fa-solid fa-circle-info"></i>
                 Snippe hutoza <strong>TSh <?php echo number_format(calculatePayoutFee()); ?></strong>
                 kwa kila cash-out. Utapokea kiasi <strong>kamili</strong> unachoomba;
@@ -671,7 +364,7 @@ $can_submit = $selected !== null
                    <?php echo $can_submit ? '' : 'disabled'; ?> required>
 
             <?php if ($selected !== null && $available < MIN_PAYOUT): ?>
-                <p style="font-size:12px;color:var(--red);margin:-10px 0 16px;">
+                <p style="font-size:12px;color:var(--danger);margin:-10px 0 16px;">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                     Salio la router hii (TSh <?php echo number_format($available, 2); ?>)
                     halijafikia kiwango cha chini cha TSh <?php echo number_format(MIN_PAYOUT); ?>.
@@ -687,9 +380,9 @@ $can_submit = $selected !== null
 
     <!-- Historia ya cash-out ya router hii -->
     <div class="form-card" style="margin-top:20px;">
-        <h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--accent2);"></i> Historia ya Cash Out · <?php echo htmlspecialchars($selected['router_label']); ?></h3>
+        <h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--blue-600);"></i> Historia ya Cash Out · <?php echo htmlspecialchars($selected['router_label']); ?></h3>
         <?php if (!$history): ?>
-            <p style="font-size:13px;color:var(--text-dim);">Bado hujaomba cash out kwenye router hii.</p>
+            <p style="font-size:13px;color:var(--ink-500);">Bado hujaomba cash out kwenye router hii.</p>
         <?php else: ?>
         <div class="table-scroll">
             <table class="router-table">
@@ -704,14 +397,14 @@ $can_submit = $selected !== null
                 <?php foreach ($history as $hrow):
                     list($hlabel, $hcolor) = payoutStatusLabel($hrow['status']); ?>
                     <tr>
-                        <td style="font-family:'Space Mono',monospace;font-size:11.5px;color:var(--text-dim);">
+                        <td style="font-family:var(--mono);font-size:11.5px;color:var(--ink-500);">
                             <?php echo date('d M Y, H:i', strtotime($hrow['created_at'])); ?>
                         </td>
                         <td><?php echo number_format($hrow['amount'], 2); ?></td>
                         <td style="color:<?php echo $hcolor; ?>;font-family:'DM Sans',sans-serif;font-size:12px;">
                             <?php echo $hlabel; ?>
                             <?php if (!empty($hrow['fail_reason']) && in_array($hrow['status'], ['failed','rejected'], true)): ?>
-                                <div style="font-size:10.5px;color:var(--text-dim);margin-top:2px;">
+                                <div style="font-size:10.5px;color:var(--ink-500);margin-top:2px;">
                                     <?php echo htmlspecialchars($hrow['fail_reason']); ?>
                                 </div>
                             <?php endif; ?>
@@ -721,7 +414,7 @@ $can_submit = $selected !== null
                 </tbody>
             </table>
         </div>
-        <p style="font-size:11px;color:var(--text-dim);margin-top:12px;">
+        <p style="font-size:11px;color:var(--ink-500);margin-top:12px;">
             Maombi yaliyo <strong>Inasubiri</strong> au <strong>Imelipwa</strong> tayari yamepunguzwa
             kwenye salio hapo juu. Ombi likikataliwa, pesa inarudi yenyewe.
         </p>
@@ -731,7 +424,7 @@ $can_submit = $selected !== null
     <!-- Muhtasari wa routers ZOTE: pesa za router moja haziingiliani na nyingine -->
     <?php if (count($routers) > 1): ?>
     <div class="form-card" style="margin-top:20px;">
-        <h3><i class="fa-solid fa-list-ul" style="color:var(--accent2);"></i> Salio la Kila Router</h3>
+        <h3><i class="fa-solid fa-list-ul" style="color:var(--blue-600);"></i> Salio la Kila Router</h3>
         <div class="table-scroll">
             <table class="router-table">
                 <thead>
@@ -751,8 +444,8 @@ $can_submit = $selected !== null
                             </a>
                         </td>
                         <td><?php echo number_format($r['gross'], 2); ?></td>
-                        <td style="color:#ffb547;"><?php echo number_format($r['fees'], 2); ?></td>
-                        <td style="color:var(--accent);font-weight:700;"><?php echo number_format($r['available'], 2); ?></td>
+                        <td style="color:#B45309;"><?php echo number_format($r['fees'], 2); ?></td>
+                        <td style="color:var(--good);font-weight:700;"><?php echo number_format($r['available'], 2); ?></td>
                     </tr>
                 <?php endforeach; ?>
                     <tr class="total-row">
@@ -774,15 +467,15 @@ $can_submit = $selected !== null
 <!-- Pop-up Modal ya Logout Confirmation -->
 <div id="logoutModal" class="modal-overlay">
     <div class="modal-content">
-        <h4 style="font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:12px;color:#fff;">
-            <i class="fa-solid fa-right-from-bracket" style="color:var(--red);"></i> Unahakika Unataka Kutoka?
+        <h4 style="font-size:17px;font-weight:800;margin-bottom:12px;color:var(--ink-900);">
+            <i class="fa-solid fa-right-from-bracket" style="color:var(--danger);"></i> Unahakika Unataka Kutoka?
         </h4>
-        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;">
+        <p style="font-size:13px;color:var(--ink-500);margin-bottom:20px;">
             Je, una uhakika unataka kuondoka kwenye mfumo?
         </p>
         <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button onclick="fungaModal('logoutModal')" style="background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.15);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
-            <a href="logout.php" style="background:var(--red);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
+            <button onclick="fungaModal('logoutModal')" style="background:var(--ink-100);color:var(--ink-700);border:1px solid var(--ink-200);padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;">Ghairi</button>
+            <a href="logout.php" style="background:var(--danger);color:#fff;text-decoration:none;padding:9px 20px;border-radius:8px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;">Ndio, Logout</a>
         </div>
     </div>
 </div>
@@ -800,5 +493,4 @@ function fungaModal(id) {
 }
 </script>
 
-</body>
-</html>
+<?php t5Foot(); ?>

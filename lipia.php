@@ -35,11 +35,11 @@ function onyeshaUkurasaWaHitilafu($ujumbe) {
     http_response_code(400);
     echo "<!DOCTYPE html><html lang='sw'><head><meta charset='UTF-8'><title>Hitilafu</title>
     <meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
-    <body style='font-family:Arial,sans-serif;text-align:center;padding:60px 20px;background:#f4f4f4;'>
+    <body style='font-family:Inter,system-ui,-apple-system,sans-serif;text-align:center;padding:60px 20px;background:#F6F8FB;'>
     <div style='background:#fff;max-width:420px;margin:0 auto;padding:30px;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,0.1);'>
-    <h2 style='color:#d32f2f;'>⚠️ Hitilafu</h2>
-    <p style='color:#444;line-height:1.6;'>" . htmlspecialchars($ujumbe) . "</p>
-    <a href='index_backup.php' style='display:inline-block;margin-top:14px;padding:10px 20px;background:#1f8a3d;color:#fff;border-radius:8px;text-decoration:none;'>Rudi Nyuma</a>
+    <h2 style='color:#B42318;'>⚠️ Hitilafu</h2>
+    <p style='color:#3A4552;line-height:1.6;'>" . htmlspecialchars($ujumbe) . "</p>
+    <a href='index_backup.php' style='display:inline-block;margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border-radius:8px;text-decoration:none;'>Rudi Nyuma</a>
     </div></body></html>";
     exit();
 }
@@ -88,44 +88,82 @@ if (!PAYMENT_MOCK_MODE && $price < SNIPPE_MIN_AMOUNT) {
     onyeshaUkurasaWaHitilafu("Kifurushi hiki (TSh " . number_format($price) . ") kiko chini ya kiwango cha chini cha malipo (TSh " . number_format(SNIPPE_MIN_AMOUNT) . "). Tafadhali chagua kifurushi kingine.");
 }
 
-// ── 5. TENGENEZA REJEA YA KIPEKEE YA TRANSACTION ──
-$transaction_id = 'TXN-' . strtoupper(bin2hex(random_bytes(6)));
+// ── 5. JE KUNA MALIPO YALE YALE AMBAYO BADO YAPO NJIANI? ──
+//
+// Mteja asipoona STK push mara moja hurudi nyuma na kubonyeza "Lipa"
+// tena. Hapo awali kila mbonyezo lilitengeneza rekodi MPYA - lakini
+// Snippe HAWAANZISHI malipo mapya kwa namba na kiasi kile kile ndani
+// ya muda mfupi: wanarudisha reference ILE ILE ya malipo ya kwanza.
+//
+// Matokeo yake (2026-09-18): rekodi ZETU MBILI zikaelekeza kwenye
+// MALIPO MAMOJA, zote zikakamilika, na reseller akalipwa MARA MBILI
+// kwa pesa iliyotoka MARA MOJA. Rejea 11 ziliathirika.
+//
+// Hivyo: ombi la pili halianzishi malipo mapya. Linamrudisha mteja
+// kwenye ukurasa wa kusubiri wa muamala ULE ULE - push ya kwanza
+// bado ipo kwenye simu yake, na ndiyo atakayoilipia.
+//
+// DAKIKA 2: dirisha halisi la dedupe la Snippe lililopimwa kwenye data
+// yetu ni sekunde ~81 (rejea moja ilitumika tena baada ya sekunde 81).
+// Dakika 2 linaifunika kwa nafasi. Kupanua zaidi kungezuia mteja
+// anayetaka KWELI kununua vocha ya pili ya kifurushi kile kile -
+// jambo ambalo baada ya dirisha hilo Snippe huliruhusu kama malipo
+// mapya kabisa.
+$dup = $conn->prepare(
+    "SELECT transaction_id FROM payment_transactions
+      WHERE user_id = ? AND router_id = ? AND phone = ? AND package_type = ?
+        AND amount = ? AND status IN ('pending','paid_pending_voucher')
+        AND created_at >= DATE_SUB(NOW(), INTERVAL 2 MINUTE)
+      ORDER BY created_at DESC LIMIT 1"
+);
+$dup->bind_param("iissd", $user_id, $router_id, $namba_simu, $package_type, $price);
+$dup->execute();
+$linaloendelea = $dup->get_result()->fetch_assoc();
+$dup->close();
 
-// ── 6. HIFADHI KAMA "PENDING" (bado si voucher - malipo hayajathibitika) ──
-$ins = $conn->prepare("
-    INSERT INTO payment_transactions (user_id, router_id, phone, package_type, amount, transaction_id, status, client_mac, client_ip)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
-");
-$ins->bind_param("iissdsss", $user_id, $router_id, $namba_simu, $package_type, $price, $transaction_id, $client_mac, $client_ip);
-$ins->execute();
-$ins->close();
+if ($linaloendelea) {
+    // Tumia muamala uliopo. HAKUNA ombi jipya kwa Snippe.
+    $transaction_id = $linaloendelea['transaction_id'];
+} else {
+    // ── 6. TENGENEZA REJEA YA KIPEKEE NA HIFADHI KAMA "PENDING" ──
+    // (bado si voucher - malipo hayajathibitika)
+    $transaction_id = 'TXN-' . strtoupper(bin2hex(random_bytes(6)));
 
-// ── 7. ANZISHA MALIPO HALISI KWENYE GATEWAY (USSD prompt kwenye simu) ──
-// Rekodi ya 'pending' tayari ipo hapo juu KABLA ya ombi hili kwa makusudi:
-// kama gateway itapokea ombi lakini jibu lipotee njiani (timeout), tunataka
-// bado tuwe na rekodi yenye external_id ile ile ambayo callback itaitambua.
-if (!PAYMENT_MOCK_MODE) {
-    $malipo = snippeCreatePayment($namba_simu, $price, $transaction_id);
+    $ins = $conn->prepare("
+        INSERT INTO payment_transactions (user_id, router_id, phone, package_type, amount, transaction_id, status, client_mac, client_ip)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    ");
+    $ins->bind_param("iissdsss", $user_id, $router_id, $namba_simu, $package_type, $price, $transaction_id, $client_mac, $client_ip);
+    $ins->execute();
+    $ins->close();
 
-    if (!$malipo['ok']) {
-        markTransactionFailed($conn, $transaction_id, $malipo['error']);
-        logSystemError($conn, 'lipia.php', 'Kuanzisha malipo kumeshindikana: ' . $malipo['error'], [
-            'user_id'   => $user_id,
-            'router_id' => $router_id,
-            'context'   => ['transaction_id' => $transaction_id, 'phone' => $namba_simu],
-        ]);
-        onyeshaUkurasaWaHitilafu("Imeshindikana kuanzisha malipo: " . $malipo['error']);
+    // ── 7. ANZISHA MALIPO HALISI KWENYE GATEWAY (USSD prompt kwenye simu) ──
+    // Rekodi ya 'pending' tayari ipo hapo juu KABLA ya ombi hili kwa makusudi:
+    // kama gateway itapokea ombi lakini jibu lipotee njiani (timeout), tunataka
+    // bado tuwe na rekodi yenye external_id ile ile ambayo callback itaitambua.
+    if (!PAYMENT_MOCK_MODE) {
+        $malipo = snippeCreatePayment($namba_simu, $price, $transaction_id);
+
+        if (!$malipo['ok']) {
+            markTransactionFailed($conn, $transaction_id, $malipo['error']);
+            logSystemError($conn, 'lipia.php', 'Kuanzisha malipo kumeshindikana: ' . $malipo['error'], [
+                'user_id'   => $user_id,
+                'router_id' => $router_id,
+                'context'   => ['transaction_id' => $transaction_id, 'phone' => $namba_simu],
+            ]);
+            onyeshaUkurasaWaHitilafu("Imeshindikana kuanzisha malipo: " . $malipo['error']);
+        }
+
+        // Hifadhi reference ya Snippe. TOFAUTI na gateway iliyotangulia, hii
+        // INATUMIKA: check_payment_status.php huitumia kuuliza hali moja kwa
+        // moja, hivyo webhook ikipotea mteja bado anaunganishwa.
+        $g = $conn->prepare(
+            "UPDATE payment_transactions SET gateway_uuid=?, gateway_reference=? WHERE transaction_id=?"
+        );
+        $g->bind_param("sss", $malipo['reference'], $malipo['reference'], $transaction_id);
+        $g->execute();
+        $g->close();
     }
-
-    // Hifadhi reference ya Snippe. TOFAUTI na gateway iliyotangulia, hii
-    // INATUMIKA: check_payment_status.php huitumia kuuliza hali moja kwa
-    // moja, hivyo webhook ikipotea mteja bado anaunganishwa.
-    $g = $conn->prepare(
-        "UPDATE payment_transactions SET gateway_uuid=?, gateway_reference=? WHERE transaction_id=?"
-    );
-    $g->bind_param("sss", $malipo['reference'], $malipo['reference'], $transaction_id);
-    $g->execute();
-    $g->close();
 }
 
 // ── 7. ONYESHA UKURASA WA "KUSUBIRI MALIPO" (JS itapoll hadi ikamilike) ──
@@ -136,17 +174,20 @@ if (!PAYMENT_MOCK_MODE) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Inasubiri Malipo...</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-    body{font-family:Arial,sans-serif;background:#f4f4f4;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:20px;}
+    body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#F6F8FB;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:20px;}
     .card{background:#fff;max-width:400px;width:100%;padding:34px 28px;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,0.12);text-align:center;}
     .icon{font-size:54px;margin-bottom:12px;}
-    h2{margin:0 0 10px;color:#1f8a3d;}
-    p{color:#444;line-height:1.6;font-size:14px;}
-    .code-box{background:#f1f8e9;border:2px dashed #1f8a3d;border-radius:10px;padding:14px;margin:18px 0;font-size:22px;font-weight:700;letter-spacing:3px;color:#145a28;}
-    .warn{color:#d32f2f;font-size:13px;margin-top:10px;}
-    .spinner{width:44px;height:44px;border:4px solid #e0e0e0;border-top-color:#1f8a3d;border-radius:50%;margin:0 auto 16px;animation:spin 0.9s linear infinite;}
+    h2{margin:0 0 10px;color:#2450C4;}
+    p{color:#3A4552;line-height:1.6;font-size:14px;}
+    .code-box{background:#EAF0FE;border:2px dashed #2450C4;border-radius:10px;padding:14px;margin:18px 0;font-size:22px;font-weight:700;letter-spacing:3px;color:#1B3C9C;}
+    .warn{color:#B42318;font-size:13px;margin-top:10px;}
+    .spinner{width:44px;height:44px;border:4px solid #DFE5EE;border-top-color:#2450C4;border-radius:50%;margin:0 auto 16px;animation:spin 0.9s linear infinite;}
     @keyframes spin{to{transform:rotate(360deg);}}
-    .phone-hint{font-size:12px;color:#888;margin-top:14px;}
+    .phone-hint{font-size:12px;color:#616E80;margin-top:14px;}
 </style>
 </head>
 <body>
@@ -205,17 +246,17 @@ function onyeshaInaandaliwa(ujumbe) {
     document.getElementById('msg').innerHTML =
         (ujumbe || 'Malipo yako yamepokelewa. Tunaandaa vocha yako...') +
         '<br><br>Tafadhali subiri, usifunge ukurasa huu.' +
-        '<br><span style="font-size:12px;color:#888;">Namba ya rejea: <b>' + REF + '</b></span>';
+        '<br><span style="font-size:12px;color:#616E80;">Namba ya rejea: <b>' + REF + '</b></span>';
 }
 
 function onyeshaMafanikio(kodi) {
     document.getElementById('spinner').style.display = 'none';
     document.getElementById('card').innerHTML = `
         <div class="icon">✅</div>
-        <h2>Umeunganishwa Kikamilifu!</h2>
+        <h2 style="color:#0B5C37;">Umeunganishwa Kikamilifu!</h2>
         <p>Malipo yamekamilika. Furahia intaneti yako Asante!</p>
         <div class="code-box">${kodi}</div>
-        <p style="font-size:12px;color:#888;">Tunza namba hii ya vocha kwa rejea.</p>
+        <p style="font-size:12px;color:#616E80;">Tunza namba hii ya vocha kwa rejea.</p>
     `;
 }
 
@@ -227,13 +268,13 @@ function onyeshaMudaUmeisha() {
     document.getElementById('spinner').style.display = 'none';
     document.getElementById('card').innerHTML = `
         <div class="icon">⏳</div>
-        <h2 style="color:#b26a00;">Bado Tunasubiri Jibu</h2>
+        <h2 style="color:#B45309;">Bado Tunasubiri Jibu</h2>
         <p>Hatujapata uthibitisho wa malipo bado. <b>Kama pesa imetoka kwenye simu yako, usiwe na wasiwasi</b> - vocha yako itatolewa mara tu tutakapothibitisha.</p>
         <div class="code-box" style="font-size:15px;letter-spacing:1px;">${REF}</div>
-        <p style="font-size:12px;color:#888;">Tunza namba hii ya rejea.</p>
-        <button id="btn-angalia" style="margin-top:14px;padding:10px 20px;background:#1f8a3d;color:#fff;border:0;border-radius:8px;font-size:14px;cursor:pointer;">Angalia Tena</button>
+        <p style="font-size:12px;color:#616E80;">Tunza namba hii ya rejea.</p>
+        <button id="btn-angalia" style="margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border:0;border-radius:8px;font-size:14px;cursor:pointer;">Angalia Tena</button>
         <br>
-        <a href="index_backup.php" style="display:inline-block;margin-top:12px;font-size:13px;color:#1f8a3d;">Rudi Nyuma</a>
+        <a href="index_backup.php" style="display:inline-block;margin-top:12px;font-size:13px;color:#2450C4;">Rudi Nyuma</a>
     `;
     document.getElementById('btn-angalia').addEventListener('click', function () {
         this.disabled = true;
@@ -256,9 +297,9 @@ function onyeshaHitilafu(ujumbe) {
     document.getElementById('spinner').style.display = 'none';
     document.getElementById('card').innerHTML = `
         <div class="icon">⚠️</div>
-        <h2 style="color:#d32f2f;">Hitilafu</h2>
+        <h2 style="color:#B42318;">Hitilafu</h2>
         <p>${ujumbe}</p>
-        <a href="index_backup.php" style="display:inline-block;margin-top:14px;padding:10px 20px;background:#1f8a3d;color:#fff;border-radius:8px;text-decoration:none;">Rudi Nyuma</a>
+        <a href="index_backup.php" style="display:inline-block;margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border-radius:8px;text-decoration:none;">Rudi Nyuma</a>
     `;
 }
 

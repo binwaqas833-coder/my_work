@@ -26,6 +26,7 @@
 session_start();
 include 'login_signup.php';
 require_once 'payment_helper.php';
+require_once 'sms_helper.php';          // SMS ya vocha (Kliqo)
 require_once 'snippe_client.php';
 
 header('Content-Type: application/json');
@@ -50,6 +51,18 @@ function jibuLaVocha(array $res): array {
             'message' => 'Malipo yako yamepokelewa. Tunaandaa vocha yako...',
         ];
     }
+
+    // 'duplicate' = rekodi hii ni ya mbonyezo la pili la mteja, na malipo
+    // yale yale tayari yametolewa vocha kwenye rekodi mwenzake. Mteja
+    // ALILIPA (mara moja) na ANA haki ya vocha yake - hivyo tunamwonyesha
+    // kodi ILE ILE, siyo "hitilafu" wala kodi mpya.
+    if ($res['status'] === 'duplicate') {
+        return empty($res['voucher_code'])
+            ? ['status'  => 'processing',
+               'message' => 'Malipo yako yamepokelewa. Tunaandaa vocha yako...']
+            : ['status' => 'completed', 'voucher_code' => $res['voucher_code']];
+    }
+
     return [
         'status'       => $res['status'],
         'voucher_code' => $res['voucher_code'],
@@ -84,6 +97,16 @@ if ($txn['status'] === 'failed') {
     jibu(['status' => 'failed', 'message' => $txn['fail_reason'] ?: 'Malipo yameshindikana.']);
 }
 
+// ── REKODI HII NI NAKALA YA MALIPO YALE YALE ──
+// Mteja alibonyeza "Lipa" mara mbili; pesa ilitoka MARA MOJA na vocha
+// ilitolewa kwenye rekodi mwenzake. Tunamwonyesha vocha yake halali.
+if ($txn['status'] === 'duplicate') {
+    $kodi = voucherYaMalipoYaleYale($conn, $txn['gateway_reference']);
+    jibu($kodi
+        ? ['status' => 'completed', 'voucher_code' => $kodi]
+        : ['status' => 'processing', 'message' => 'Malipo yako yamepokelewa. Tunaandaa vocha yako...']);
+}
+
 // ── PESA IMEINGIA LAKINI VOCHA HAIJATOKA ──
 // Mteja hapa AMELIPA. Hatumwambii "imeshindikana" - hilo ndilo kosa
 // lililomkasirisha mteja wa tarehe 2026-09-04. Tunamwambia ukweli:
@@ -98,7 +121,8 @@ if ($txn['status'] === 'paid_pending_voucher') {
     $muda_umefika = empty($txn['next_attempt_at']) || strtotime($txn['next_attempt_at']) <= time();
 
     if ($muda_umefika) {
-        $res = completeVoucherPayment($conn, $ref);
+        // UTHIBITISHO_DENI: tawi hili ni la 'paid_pending_voucher' pekee.
+        $res = completeVoucherPayment($conn, $ref, UTHIBITISHO_DENI);
         if ($res['status'] === 'completed') {
             jibu(['status' => 'completed', 'voucher_code' => $res['voucher_code']]);
         }
@@ -113,7 +137,7 @@ if ($txn['status'] === 'paid_pending_voucher') {
 // ── MOCK (development bila API key): jikamilishe baada ya sekunde chache ──
 if (PAYMENT_MOCK_MODE) {
     if ((time() - strtotime($txn['created_at'])) >= PAYMENT_MOCK_DELAY_SECONDS) {
-        jibu(jibuLaVocha(completeVoucherPayment($conn, $ref)));
+        jibu(jibuLaVocha(completeVoucherPayment($conn, $ref, UTHIBITISHO_MOCK)));
     }
     jibu(['status' => 'pending']);
 }
@@ -135,7 +159,8 @@ if (!$hali['ok']) {
 }
 
 if ($hali['status'] === 'success') {
-    jibu(jibuLaVocha(completeVoucherPayment($conn, $ref)));
+    // UTHIBITISHO_POLL: tumeuliza Snippe mstari mmoja hapo juu.
+    jibu(jibuLaVocha(completeVoucherPayment($conn, $ref, UTHIBITISHO_POLL)));
 }
 
 if ($hali['status'] === 'failed') {

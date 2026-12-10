@@ -1,0 +1,34 @@
+# ============================================================
+# tech5g.logrotate — sakinisha kama /etc/logrotate.d/tech5g
+#
+#   sudo install -m 644 -o root -g root deploy/tech5g.logrotate /etc/logrotate.d/tech5g
+#   sudo logrotate -d /etc/logrotate.d/tech5g      # jaribio (haibadilishi kitu)
+#
+# ── KWA NINI FAILI HII IPO ──
+# Cron nne za tech5g huandika kwenye /var/log kila dakika 2-5 MILELE.
+# Hakukuwa na logrotate kabisa - tech5g-vouchers.log ilikuwa tayari
+# imefika 100KB ndani ya siku tatu tu. Bila mzunguko, disk ya VPS
+# ingejaa taratibu hadi MariaDB ishindwe kuandika (na hapo tovuti
+# nzima inakufa kwa sababu isiyoeleweka kabisa).
+#
+# MUHIMU: `create 644 tech5g tech5g` ni LAZIMA. Logrotate ikitengeneza
+# faili mpya ikiwa ya root, cron zinazoendeshwa kama `tech5g`
+# hushindwa kuandika, shell redirect hufeli, na cron huanza kutuma
+# barua za kosa - ndiyo mwanzo wa bounce loop ile ile ya 2026-09-04.
+# ============================================================
+/var/log/tech5g-*.log {
+    # `su root syslog` ni LAZIMA: /var/log ni root:syslog drwxrwxr-x, na
+    # logrotate hukataa kabisa kuzungusha faili iliyo kwenye folder
+    # inayoandikwa na group isiyo root ("insecure permissions"). Bila
+    # mstari huu, config hii ingesakinishwa ikaonekana sawa LAKINI
+    # isingezungusha hata faili moja - kimya kimya, milele.
+    su root syslog
+    weekly
+    rotate 8
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    create 644 tech5g tech5g
+}

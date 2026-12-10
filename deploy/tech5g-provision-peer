@@ -27,9 +27,38 @@ WG_IF="wg1"
 WG_CONF="/etc/wireguard/${WG_IF}.conf"
 WG_DIR="/etc/wireguard"
 SUBNET="10.60.0"
+SUBNET_RE="${SUBNET//./\\.}"   # dots literal kwa matumizi ya grep -E
 VPS_IP="66.29.143.116"
 WG_PORT="51821"
 MAX_PEERS=200
+
+# ── NAFASI YA CHINI YA HUB (downstream /22) ──
+# TUNNEL MOJA KWA HUB (uamuzi wa 2026-12-08): router za sites za mbali
+# HAZIPEWI tunnel yao. Zinafikiwa kwa ROUTE kupitia hub. Hivyo VPS
+# LAZIMA ijue kutuma trafiki ya anwani zao kwenye tunnel ya hub -
+# ndiyo maana AllowedIPs ya peer sasa ina /32 YAKE *na* /22 ya chini.
+# Bila /22, `AllowedIPs = x/32` peke yake inafanya VPS ishindwe KABISA
+# kufikia router ya site ya mbali.
+#
+# /22 inatokana na OCTET kwa HESABU, siyo kwa kutenga kwenye database:
+#   i = octet - 2  ->  10.(64 + (i*4)/256).((i*4)%256).0/22
+# Faida: hakuna hali ya kuhifadhi, hakuna mashindano (race), na
+# octet ile ile HUTOA /22 ile ile kila wakati - hivyo peer ya zamani
+# ikizalishwa upya inapata nafasi yake ile ile.
+# Octet 2..254 zinaishia 10.64.0.0 - 10.67.243.255, ndani ya 10.64.0.0/12.
+#
+# Kila peer inapata /22 yake (siyo hub pekee) kwa sababu hesabu
+# inahakikisha hazigongani, na router yoyote inaweza kupandishwa
+# kuwa hub baadaye bila kubadilisha WireGuard.
+DOWNSTREAM_BASE_SECOND=64
+nafasi_ya_chini() {
+    local octet="$1" i third_total second third
+    i=$(( octet - 2 ))
+    third_total=$(( i * 4 ))
+    second=$(( DOWNSTREAM_BASE_SECOND + third_total / 256 ))
+    third=$(( third_total % 256 ))
+    printf '10.%s.%s.0/22' "$second" "$third"
+}
 LOCK="/var/lock/tech5g-wg.lock"
 
 # Siri: VPS mpya (66.29.143.116) inazihifadhi kwenye private/secrets.env.
@@ -92,6 +121,7 @@ if [ "$MODE" = "--regenerate" ]; then
     [ -n "$TUNNEL_IP" ] || jibu_kosa "tunnel hiyo si yako au haipo"
 
     OLD_PUB="$(mysql_q "SELECT public_key FROM wg_peers WHERE id=${PEER_ID} LIMIT 1")"
+    DOWNSTREAM="$(nafasi_ya_chini "${TUNNEL_IP##*.}")"
     PRIV="$(wg genkey)"
     PUB="$(printf '%s' "$PRIV" | wg pubkey)"
     SRV_PUB="$(srv_pub)"
@@ -107,7 +137,7 @@ open(path, 'w').write(''.join(out))
 PY
     {
       printf '\n# ---- reseller user_id=%s peer=%s (regenerated %s) ----\n' "$USER_ID" "$PEER_ID" "$(date -u +%FT%TZ)"
-      printf '[Peer]\nPublicKey  = %s\nAllowedIPs = %s/32\n' "$PUB" "$TUNNEL_IP"
+      printf '[Peer]\nPublicKey  = %s\nAllowedIPs = %s/32, %s\n' "$PUB" "$TUNNEL_IP" "$DOWNSTREAM"
     } >> "$WG_CONF"
 
     wg syncconf "$WG_IF" <(wg-quick strip "$WG_IF") 2>/dev/null || jibu_kosa "imeshindikana kutekeleza WireGuard"
@@ -164,13 +194,19 @@ COUNT="$(grep -cE '^\[Peer\]' "$WG_CONF" || true)"
 
 OCTET=""
 for i in $(seq 2 254); do
-    if ! grep -qE "AllowedIPs\s*=\s*${SUBNET}\.${i}/32" "$WG_CONF" 2>/dev/null \
+    # MUHIMU: AllowedIPs sasa ina /32 NA /22 ("x/32, y/22"), hivyo pattern
+    # hii LAZIMA ilingane na /32 pekee bila kujali kinachofuata. Dots
+    # zimefanywa literal (\.) - awali zilikuwa regex "any char", ambayo
+    # ilikuwa huru kupita kiasi. Pattern ikivunjika, allocator hutoa
+    # anwani ILIYOTUMIKA tena - hivyo test ya mwisho wa faili hii.
+    if ! grep -qE "AllowedIPs[[:space:]]*=[[:space:]]*${SUBNET_RE}\.${i}/32([[:space:]]*,|[[:space:]]*$)" "$WG_CONF" 2>/dev/null \
        && [ -z "$(mysql_q "SELECT 1 FROM wg_peers WHERE tunnel_ip='${SUBNET}.${i}' AND revoked_at IS NULL LIMIT 1")" ]; then
         OCTET="$i"; break
     fi
 done
 [ -n "$OCTET" ] || jibu_kosa "hakuna anwani iliyobaki kwenye subnet"
 TUNNEL_IP="${SUBNET}.${OCTET}"
+DOWNSTREAM="$(nafasi_ya_chini "$OCTET")"
 
 PRIV="$(wg genkey)"
 PUB="$(printf '%s' "$PRIV" | wg pubkey)"
@@ -179,7 +215,7 @@ SRV_PUB="$(srv_pub)"
 cp -a "$WG_CONF" "${WG_CONF}.bak-$(date +%Y%m%d-%H%M%S)"
 {
   printf '\n# ---- reseller user_id=%s (self-service %s) ----\n' "$USER_ID" "$(date -u +%FT%TZ)"
-  printf '[Peer]\nPublicKey  = %s\nAllowedIPs = %s/32\n' "$PUB" "$TUNNEL_IP"
+  printf '[Peer]\nPublicKey  = %s\nAllowedIPs = %s/32, %s\n' "$PUB" "$TUNNEL_IP" "$DOWNSTREAM"
 } >> "$WG_CONF"
 
 wg syncconf "$WG_IF" <(wg-quick strip "$WG_IF") 2>/dev/null || jibu_kosa "imeshindikana kutekeleza WireGuard"

@@ -52,6 +52,7 @@ if (!file_exists($APP_DIR . '/login_signup.php') && file_exists('/var/www/tech5g
 chdir($APP_DIR);
 require_once $APP_DIR . '/login_signup.php';    // config.php + $conn
 require_once $APP_DIR . '/payment_helper.php';
+require_once $APP_DIR . '/sms_helper.php';      // SMS ya vocha (Kliqo)
 require_once $APP_DIR . '/error_logger.php';
 require_once $APP_DIR . '/mailer_helper.php';
 
@@ -114,7 +115,9 @@ $idadi = ['imetolewa' => 0, 'bado' => 0, 'imeonywa' => 0];
 while ($txn = $res->fetch_assoc()) {
     $ref = $txn['transaction_id'];
 
-    $out = completeVoucherPayment($conn, $ref);
+    // UTHIBITISHO_DENI: query hapo juu inachagua 'paid_pending_voucher'
+    // PEKEE - pesa ilikwisha thibitishwa, vocha tu imekwama.
+    $out = completeVoucherPayment($conn, $ref, UTHIBITISHO_DENI);
 
     if ($out['status'] === 'completed') {
         $idadi['imetolewa']++;
@@ -199,7 +202,7 @@ function onyaDeniLaVocha($conn, array $txn, string $sababu, int $dakika): bool
          <p>Mfumo unaendelea kujaribu kila baada ya muda kiotomatiki - vocha
          itatoka yenyewe mara router itakaporudi mtandaoni. <strong>Angalia
          umeme na intaneti kwenye eneo la router yako.</strong></p>
-         <p style='color:#888;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>"
+         <p style='color:#616E80;font-size:12px;'>Taarifa hii imetumwa moja kwa moja na mfumo wako wa Tech 5G Wi-Fi.</p>"
     );
 
     return $jibu['status'] === 'success';

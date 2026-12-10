@@ -1,0 +1,154 @@
+#!/bin/bash
+# =====================================================================
+# tech5g-wg-add-downstream
+# ---------------------------------------------------------------------
+# Inaongeza /22 ya nafasi ya chini kwenye AllowedIPs ya peers ZILIZOPO
+# za wg1, BILA kubadilisha funguo (keys) na BILA kukatisha tunnel.
+#
+# KWA NINI: tunnel MOJA kwa hub inamaanisha router za sites za mbali
+# zinafikiwa kwa ROUTE kupitia hub. VPS haiwezi kuzifikia ikiwa
+# AllowedIPs ya hub ina /32 YAKE pekee.
+#
+# MAMBO MAWILI YALIYOGUNDULIWA KWENYE PRODUCTION (2026-12-08):
+#   1. wg1.conf ina `Table = off`. Hivyo AllowedIPs HAITENGENEZI route
+#      za kernel. Route ya 10.64.0.0/12 LAZIMA iongezwe kwa mkono.
+#   2. Kwa sasa 10.64.0.0/12 inapita kwenye DEFAULT GATEWAY (eth0),
+#      siyo wg1. Route mpya inainasa.
+#
+# Inatumia `wg syncconf` (siyo wg-quick down/up): peers hazikatiki,
+# handshake zinaendelea, funguo HAZIBADILIKI.
+#
+# Kuitumia (kama root kwenye VPS):
+#   bash tech5g-wg-add-downstream --dry-run     # onyesha tu, usibadilishe
+#   bash tech5g-wg-add-downstream --apply
+# =====================================================================
+set -euo pipefail
+
+WG_IF="wg1"
+WG_CONF="/etc/wireguard/${WG_IF}.conf"
+SUBNET="10.60.0"
+SUBNET_RE="${SUBNET//./\\.}"
+DOWNSTREAM_SUPERNET="10.64.0.0/12"
+DOWNSTREAM_BASE_SECOND=64
+MODE="${1:---dry-run}"
+
+nafasi_ya_chini() {
+    local octet="$1" i third_total second third
+    i=$(( octet - 2 )); third_total=$(( i * 4 ))
+    second=$(( DOWNSTREAM_BASE_SECOND + third_total / 256 ))
+    third=$(( third_total % 256 ))
+    printf '10.%s.%s.0/22' "$second" "$third"
+}
+
+die() { printf 'KOSA: %s\n' "$1" >&2; exit 1; }
+
+# ── 0. ULINZI (abort guards) ─────────────────────────────────────────
+[ "$(id -u)" = "0" ]        || die "lazima uwe root"
+[ -f "$WG_CONF" ]           || die "$WG_CONF haipo"
+wg show "$WG_IF" >/dev/null 2>&1 || die "$WG_IF haifanyi kazi"
+
+# Hakikisha 10.64-10.79 haitumiwi na kitu kingine kwenye host hii.
+if ip -4 addr show 2>/dev/null | grep -qE "inet 10\.(6[4-9]|7[0-9])\."; then
+    die "interface nyingine inatumia 10.64-10.79 - SIMAMA, kagua kwanza"
+fi
+for f in /etc/wireguard/*.conf; do
+    [ "$f" = "$WG_CONF" ] && continue
+    if grep -qE "AllowedIPs.*10\.(6[4-9]|7[0-9])\." "$f" 2>/dev/null; then
+        die "$f inatumia 10.64-10.79 - SIMAMA, kagua kwanza"
+    fi
+done
+
+PEERS_BEFORE="$(grep -cE '^\[Peer\]' "$WG_CONF")"
+CONV_BEFORE="$(grep -cE '^AllowedIPs.*,' "$WG_CONF" || true)"
+HS_BEFORE="$(wg show "$WG_IF" dump | awk 'NR>1 && $5>0' | wc -l | tr -d ' ')"
+echo "kabla: peers=$PEERS_BEFORE zilizobadilishwa=$CONV_BEFORE zenye-handshake=$HS_BEFORE"
+
+# ── 1. ONYESHA MABADILIKO ────────────────────────────────────────────
+echo
+echo "mabadiliko yaliyokusudiwa:"
+grep -nE "^AllowedIPs[[:space:]]*=[[:space:]]*${SUBNET_RE}\.[0-9]+/32[[:space:]]*$" "$WG_CONF" \
+| while IFS=: read -r ln rest; do
+    ip="$(printf '%s' "$rest" | grep -oE "${SUBNET_RE}\.[0-9]+" | head -1)"
+    oct="${ip##*.}"
+    printf '  mstari %-4s  %s/32  ->  %s/32, %s\n' "$ln" "$ip" "$ip" "$(nafasi_ya_chini "$oct")"
+done
+
+if [ "$MODE" != "--apply" ]; then
+    echo
+    echo "(--dry-run: hakuna kilichobadilishwa. Tumia --apply kutekeleza.)"
+    exit 0
+fi
+
+# ── 2. BACKUP ────────────────────────────────────────────────────────
+TS="$(date +%Y%m%d-%H%M%S)"
+BK="${WG_CONF}.bak-${TS}"
+cp -a "$WG_CONF" "$BK"
+echo
+echo "backup: $BK"
+
+# ── 3. BADILISHA PAPO HAPO (funguo HAZIGUSWI) ────────────────────────
+python3 - "$WG_CONF" "$SUBNET" "$DOWNSTREAM_BASE_SECOND" <<'PY'
+import re, sys
+path, subnet, base = sys.argv[1], sys.argv[2], int(sys.argv[3])
+def down(octet):
+    i = octet - 2; t = i * 4
+    return "10.%d.%d.0/22" % (base + t // 256, t % 256)
+pat = re.compile(r'^(AllowedIPs\s*=\s*)(' + re.escape(subnet) + r'\.(\d+)/32)\s*$')
+out, n = [], 0
+for line in open(path):
+    m = pat.match(line.rstrip('\n'))
+    if m:
+        out.append("%s%s, %s\n" % (m.group(1), m.group(2), down(int(m.group(3))))); n += 1
+    else:
+        out.append(line)
+open(path, 'w').write(''.join(out))
+print("  mistari iliyobadilishwa: %d" % n)
+PY
+
+# ── 4. TEKELEZA (peers hazikatiki) ───────────────────────────────────
+wg syncconf "$WG_IF" <(wg-quick strip "$WG_IF") || {
+    echo "syncconf imeshindikana - inarejesha backup"; cp -a "$BK" "$WG_CONF"
+    wg syncconf "$WG_IF" <(wg-quick strip "$WG_IF") || true
+    die "imerejeshwa kwenye hali ya awali"
+}
+
+# ── 5. ROUTE YA KERNEL (kwa sababu Table = off) ──────────────────────
+if ip route show | grep -qE "^${DOWNSTREAM_SUPERNET//./\\.}[[:space:]]"; then
+    echo "  route ya $DOWNSTREAM_SUPERNET ipo tayari"
+else
+    ip route add "$DOWNSTREAM_SUPERNET" dev "$WG_IF"
+    echo "  route imeongezwa: $DOWNSTREAM_SUPERNET dev $WG_IF"
+fi
+
+# Iendelee kuwepo baada ya reboot
+if ! grep -qE "^PostUp.*${DOWNSTREAM_SUPERNET//./\\.}" "$WG_CONF"; then
+    python3 - "$WG_CONF" "$DOWNSTREAM_SUPERNET" "$WG_IF" <<'PY'
+import sys
+path, net, ifc = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = open(path).read().split('\n')
+out, done = [], False
+for l in lines:
+    out.append(l)
+    if not done and l.strip().startswith('Table'):
+        out.append('PostUp    = ip route add %s dev %s || true' % (net, ifc))
+        out.append('PostDown  = ip route del %s dev %s || true' % (net, ifc))
+        done = True
+open(path, 'w').write('\n'.join(out))
+print("  PostUp/PostDown imeongezwa (inadumu baada ya reboot)" if done
+      else "  ONYO: 'Table' haikupatikana - ongeza PostUp kwa mkono")
+PY
+fi
+
+# ── 6. THIBITISHA ────────────────────────────────────────────────────
+echo
+PEERS_AFTER="$(grep -cE '^\[Peer\]' "$WG_CONF")"
+CONV_AFTER="$(grep -cE '^AllowedIPs.*,' "$WG_CONF" || true)"
+HS_AFTER="$(wg show "$WG_IF" dump | awk 'NR>1 && $5>0' | wc -l | tr -d ' ')"
+echo "baada: peers=$PEERS_AFTER zilizobadilishwa=$CONV_AFTER zenye-handshake=$HS_AFTER"
+[ "$PEERS_AFTER" = "$PEERS_BEFORE" ] || die "idadi ya peers imebadilika! rejesha $BK"
+[ "$CONV_AFTER" = "$PEERS_BEFORE" ]  || echo "ONYO: siyo peers zote zimebadilishwa (angalia format)"
+echo "route: $(ip route get 10.64.0.1 2>/dev/null | head -1)"
+echo
+echo "KUREJESHA ikibidi:"
+echo "  cp -a $BK $WG_CONF && wg syncconf $WG_IF <(wg-quick strip $WG_IF)"
+echo "  ip route del $DOWNSTREAM_SUPERNET dev $WG_IF"

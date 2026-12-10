@@ -2,6 +2,7 @@
 session_start();
 include 'login_signup.php';
 require_once 'routeros_api.class.php';
+require_once 'layout.php';   // mpangilio wa pamoja
 require_once 'mikrotik_helper.php';     // helper mpya (mysqli version)
 require_once 'subscription_helper.php'; // startTrialSubscription(), n.k.
 require_once 'payout_helper.php';       // sendPayoutToGateway() - kutoa pesa Snippe
@@ -321,152 +322,14 @@ $payout_result = mysqli_query($conn, "
 // ── VUTA SUBSCRIPTION PLANS ──
 $plans_result = mysqli_query($conn, "SELECT * FROM subscription_plans ORDER BY price ASC");
 ?>
-<!DOCTYPE html>
-<html lang="sw">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin Panel · 5G Wi-Fi</title>
-<link rel="icon" type="image/x-icon" href="favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
-<link rel="apple-touch-icon" sizes="192x192" href="favicon-192.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-:root {
-    --surface: rgba(255,255,255,0.15);
-    --surface2: rgba(255,255,255,0.08);
-    --border: rgba(255,255,255,0.30);
-    --border2: rgba(255,255,255,0.15);
-    --accent:  #07f793;
-    --accent2: #3fc7fd;
-    --accent3: #ff6b35;
-    --text: #fff;
-    --text-dim: rgba(255,255,255,0.65);
-    --text-muted: rgba(255,255,255,0.35);
-    --red: #ff3d57;
-    --radius: 14px;
-    --blur: blur(18px);
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'DM Sans',sans-serif;background-image:linear-gradient(rgba(0,0,0,0.5)),url(beach5.jpg);background-size:cover;background-position:center;background-attachment:fixed;color:var(--text);min-height:100vh;padding:24px}
-body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.38);pointer-events:none;z-index:0}
-.wrapper{position:relative;z-index:1;max-width:1150px;margin:0 auto}
-
-/* ── HEADER ── */
-.page-header{background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border);border-radius:var(--radius);padding:20px 28px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;position:relative;overflow:hidden}
-.page-header::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(7,247,147,0.4),transparent)}
-.header-left h2{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;color:#fff;display:flex;align-items:center;gap:10px}
-.header-left h2 i{color:var(--red)}
-.header-left p{font-size:12px;color:var(--text-dim);margin-top:3px}
-.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-
-/* ── ALERT PENDING ── */
-.alert-pending{background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.30);border-left:4px solid #f59e0b;border-radius:var(--radius);padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;gap:12px;backdrop-filter:var(--blur);font-size:13px}
-.alert-pending i{color:#f59e0b;font-size:18px;flex-shrink:0}
-
-/* ── STAT CARDS ── */
-.stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:24px}
-.stat-card{background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border2);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden;transition:transform 0.2s,border-color 0.2s}
-.stat-card:hover{transform:translateY(-2px);border-color:var(--border)}
-.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
-.stat-card.c1::before{background:linear-gradient(90deg,var(--accent),transparent)}
-.stat-card.c2::before{background:linear-gradient(90deg,var(--accent2),transparent)}
-.stat-card.c3::before{background:linear-gradient(90deg,#f59e0b,transparent)}
-.stat-card.c4::before{background:linear-gradient(90deg,var(--red),transparent)}
-.stat-card.c5::before{background:linear-gradient(90deg,var(--accent3),transparent)}
-.stat-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);font-family:'Space Mono',monospace;margin-bottom:8px}
-.stat-value{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:#fff;line-height:1}
-.stat-sub{font-size:11px;color:var(--text-dim);margin-top:5px}
-.stat-icon{position:absolute;right:16px;top:16px;font-size:22px;opacity:0.12}
-
-/* ── SIMU (MOBILE): stats-row zijipange wima badala ya mstari mmoja ── */
-@media (max-width:768px){
-    .stats-row{grid-template-columns:1fr;gap:12px}
-    .stat-card{padding:20px}
-    .stat-value{font-size:30px}
-}
-
-/* ── PLANS SECTION STYLES ── */
-.plans-cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;}
-.plan-mini-card{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:16px;text-align:center}
-.plan-mini-name{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:6px}
-.plan-inactive-tag{display:block;font-size:9px;color:var(--red);font-weight:700;margin-top:3px}
-.plan-mini-price{font-family:'Syne',sans-serif;font-weight:800;color:var(--accent);font-size:15px}
-.plan-mini-routers{font-size:11px;color:var(--text-dim);margin-top:2px}
-.plan-edit-field{margin-bottom:12px;text-align:left}
-.plan-edit-field label{display:block;font-size:11px;color:var(--text-dim);margin-bottom:4px}
-.plan-edit-field input[type=number]{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--border2);background:rgba(0,0,0,0.2);color:var(--text);font-size:13px;outline:none}
-.plan-edit-field label.checkbox-label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);cursor:pointer}
-
-/* ── PANEL ── */
-.panel{background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--border2);border-radius:var(--radius);padding:24px;margin-bottom:24px;position:relative;overflow:hidden}
-.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(7,247,147,0.3),transparent)}
-.panel-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
-.panel-title h3{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
-.panel-title h3 i{color:var(--accent)}
-
-/* ── SEARCH ── */
-.search-wrap{margin-bottom:18px}
-.search-input{width:100%;padding:11px 16px;border-radius:10px;border:1px solid rgba(255,255,255,0.20);background:rgba(255,255,255,0.08);color:#fff;font-size:13px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color 0.2s}
-.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(7,247,147,0.10)}
-
-/* ── TABLE ── */
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px;min-width:850px}
-thead th{padding:11px 14px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,255,255,0.50);font-family:'Space Mono',monospace;font-weight:400;border-bottom:1px solid rgba(255,255,255,0.10);text-align:left;white-space:nowrap}
-tbody td{padding:13px 14px;border-bottom:1px solid rgba(255,255,255,0.05);color:#fff;vertical-align:middle}
-tbody tr{transition:background 0.15s,opacity 0.4s,transform 0.4s}
-tbody tr:hover{background:rgba(255,255,255,0.04)}
-
-/* ── BADGES ── */
-.badge{font-family:'Space Mono',monospace;font-size:9px;font-weight:700;padding:4px 9px;border-radius:5px;letter-spacing:0.5px;display:inline-block}
-.badge-admin   {background:rgba(255,107,53,0.15);color:var(--accent3);border:1px solid rgba(255,107,53,0.30)}
-.badge-user    {background:rgba(63,199,253,0.12);color:var(--accent2);border:1px solid rgba(63,199,253,0.25)}
-.badge-approved{background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.badge-pending {background:rgba(245,158,11,0.15);color:#f59e0b;border:1px solid rgba(245,158,11,0.30)}
-.badge-reset   {background:rgba(63,199,253,0.12);color:var(--accent2);border:1px solid rgba(63,199,253,0.25)}
-.badge-checking{background:rgba(255,255,255,0.08);color:var(--text-dim);border:1px solid rgba(255,255,255,0.15)}
-.badge-online  {background:rgba(7,247,147,0.12);color:var(--accent);border:1px solid rgba(7,247,147,0.25)}
-.badge-offline {background:rgba(255,61,87,0.12);color:var(--red,#ff3d57);border:1px solid rgba(255,61,87,0.25)}
-.badge-me      {background:rgba(255,107,53,0.15);color:var(--accent3);border:1px solid rgba(255,107,53,0.30);font-size:9px;padding:2px 7px;border-radius:4px;margin-left:6px;font-family:'Space Mono',monospace;font-weight:700}
-
-/* ── BUTTONS ── */
-.btn-nav{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:9px;font-size:13px;font-weight:600;text-decoration:none;border:none;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif}
-.btn-nav.gray{background:rgba(255,255,255,0.10);color:var(--text-dim);border:1px solid var(--border2)}
-.btn-nav.gray:hover{background:rgba(255,255,255,0.18);color:#fff}
-.btn-nav.blue{background:rgba(63,199,253,0.15);color:var(--accent2);border:1px solid rgba(63,199,253,0.30)}
-.btn-nav.red{background:rgba(255,61,87,0.15);color:var(--red);border:1px solid rgba(255,61,87,0.30)}
-
-.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:7px;font-size:11px;font-weight:700;border:none;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;white-space:nowrap}
-.btn-approve  {background:rgba(7,247,147,0.15);color:var(--accent);border:1px solid rgba(7,247,147,0.30)}
-.btn-resetpass{background:rgba(63,199,253,0.15);color:var(--accent2);border:1px solid rgba(63,199,253,0.30)}
-.btn-makeadmin{background:rgba(255,107,53,0.15);color:var(--accent3);border:1px solid rgba(255,107,53,0.30)}
-.btn-delete   {background:rgba(255,61,87,0.15);color:var(--red);border:1px solid rgba(255,61,87,0.30)}
-.actions-wrap{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-
-/* ── MODAL ── */
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:none;justify-content:center;align-items:center;z-index:1500}
-.modal-overlay.active{display:flex}
-.modal-content{background:rgba(15,30,50,0.92);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.15);padding:28px;border-radius:16px;width:90%;max-width:380px;color:#fff;text-align:center}
-.modal-icon{font-size:44px;margin-bottom:14px}
-.modal-btns{display:flex;gap:10px;justify-content:center;margin-top:16px;}
-.btn-cancel{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.70);border:1px solid rgba(255,255,255,0.15);padding:10px 22px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;}
-.btn-confirm{padding:10px 22px;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;border:none;background:var(--accent);color:#000}
-
-/* ── TOAST ── */
-#toastContainer{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px}
-.toast{min-width:300px;padding:14px 18px;border-radius:12px;color:#fff;display:flex;align-items:center;gap:12px;backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.15);font-size:13px}
-.toast.success{background:rgba(7,247,147,0.15);border-left:4px solid var(--accent)}
-.toast.error  {background:rgba(255,61,87,0.15); border-left:4px solid var(--red)}
-
-/* ── FOOTER ── */
-.footer{text-align:center;padding:22px;font-size:11px;color:rgba(255,255,255,0.35);font-family:'Space Mono',monospace}
-</style>
-<link rel="stylesheet" href="responsive.css">
-</head>
-<body>
+<?php
+// Mwonekano: mpangilio wa pamoja (assets/tech5g.css).
+// Markup ya ndani imebaki ILE ILE - assets/tech5g-bridge.css
+// inaipaka kwa muundo mpya. Ona kichwa cha faili hiyo.
+t5Head(t(nav_resellers), 'admin.php', true, [
+    'css' => ['assets/tech5g-bridge.css'],
+]);
+?>
 
 <div id="toastContainer"></div>
 
@@ -495,7 +358,7 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
             </button>
         </div>
         <?php if (mysqli_num_rows($plans_result) === 0): ?>
-            <p style="color:var(--text-dim);font-size:13px;padding:14px 0;">
+            <p style="color:var(--ink-500);font-size:13px;padding:14px 0;">
                 <i class="fa-solid fa-circle-info"></i>
                 Hakuna plan yoyote bado. Bila plan, kila reseller anabaki kwenye trial
                 (router <b>1</b> tu) na hawezi kuongeza router ya pili. Bonyeza
@@ -527,15 +390,15 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
         <div>
             <strong>Maombi yanayosubiri idhini yako:</strong> &nbsp;&nbsp;
             <?php if($total_pending > 0): ?>
-                <span style="color:var(--accent);"><i class="fa-solid fa-user-plus" style="font-size:11px;"></i> Usajili mpya: <strong><?php echo $total_pending; ?></strong></span>
+                <span style="color:var(--good);"><i class="fa-solid fa-user-plus" style="font-size:11px;"></i> Usajili mpya: <strong><?php echo $total_pending; ?></strong></span>
             <?php endif; ?>
             <?php if($total_resets > 0): ?>
                 &nbsp;·&nbsp;
-                <span style="color:var(--accent2);"><i class="fa-solid fa-key" style="font-size:11px;"></i> Password Reset: <strong><?php echo $total_resets; ?></strong></span>
+                <span style="color:var(--blue-600);"><i class="fa-solid fa-key" style="font-size:11px;"></i> Password Reset: <strong><?php echo $total_resets; ?></strong></span>
             <?php endif; ?>
             <?php if($total_payouts > 0): ?>
                 &nbsp;·&nbsp;
-                <span style="color:var(--accent3);"><i class="fa-solid fa-hand-holding-dollar" style="font-size:11px;"></i> Cash Out: <strong><?php echo $total_payouts; ?></strong></span>
+                <span style="color:var(--warn);"><i class="fa-solid fa-hand-holding-dollar" style="font-size:11px;"></i> Cash Out: <strong><?php echo $total_payouts; ?></strong></span>
             <?php endif; ?>
         </div>
     </div>
@@ -578,14 +441,14 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
     <!-- ── PAYOUT REQUESTS PANEL ── -->
     <div class="panel" style="border-color: rgba(255,107,53,0.30);">
         <div class="panel-title">
-            <h3><i class="fa-solid fa-money-bill-transfer" style="color:var(--accent3);"></i> Maombi ya Cash Out (Payout Requests)</h3>
-            <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);"><?php echo $total_payouts; ?> yanayosubiri</span>
+            <h3><i class="fa-solid fa-money-bill-transfer" style="color:var(--warn);"></i> Maombi ya Cash Out (Payout Requests)</h3>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--ink-500);"><?php echo $total_payouts; ?> yanayosubiri</span>
         </div>
 
         <div class="table-wrap">
             <?php if (mysqli_num_rows($payout_result) == 0): ?>
-                <p style="text-align:center; color:var(--text-dim); padding:20px; font-size:13px;">
-                    <i class="fa-solid fa-circle-check" style="color:var(--accent);"></i> Hakuna maombi mapya ya Cash Out kwa sasa.
+                <p style="text-align:center; color:var(--ink-500); padding:20px; font-size:13px;">
+                    <i class="fa-solid fa-circle-check" style="color:var(--good);"></i> Hakuna maombi mapya ya Cash Out kwa sasa.
                 </p>
             <?php else: ?>
                 <table>
@@ -604,12 +467,12 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
                     <tbody>
                     <?php $p_no = 1; while($p = mysqli_fetch_assoc($payout_result)): ?>
                     <tr id="payout-row-<?php echo $p['id']; ?>">
-                        <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:11px;"><?php echo $p_no++; ?></td>
+                        <td style="color:var(--ink-500);font-family:var(--mono);font-size:11px;"><?php echo $p_no++; ?></td>
                         <td><strong><?php echo htmlspecialchars($p['username']); ?></strong></td>
-                        <td style="font-size:12px;color:var(--text-dim);"><?php echo htmlspecialchars($p['router_label'] ?? '—'); ?></td>
-                        <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent2);"><?php echo htmlspecialchars($p['phone_number']); ?></td>
-                        <td style="font-family:'Space Mono',monospace;font-size:13px;color:var(--accent);font-weight:700;">TSh <?php echo number_format($p['amount'], 2); ?></td>
-                        <td style="font-size:11px;color:var(--text-dim);"><?php echo date('d M Y, H:i', strtotime($p['created_at'])); ?></td>
+                        <td style="font-size:12px;color:var(--ink-500);"><?php echo htmlspecialchars($p['router_label'] ?? '—'); ?></td>
+                        <td style="font-family:var(--mono);font-size:12px;color:var(--blue-600);"><?php echo htmlspecialchars($p['phone_number']); ?></td>
+                        <td style="font-family:var(--mono);font-size:13px;color:var(--good);font-weight:700;">TSh <?php echo number_format($p['amount'], 2); ?></td>
+                        <td style="font-size:11px;color:var(--ink-500);"><?php echo date('d M Y, H:i', strtotime($p['created_at'])); ?></td>
                         <td><span class="badge badge-pending">PENDING</span></td>
                         <td>
                             <div class="actions-wrap">
@@ -633,7 +496,7 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
     <div class="panel">
         <div class="panel-title">
             <h3><i class="fa-solid fa-users-gear"></i> Orodha ya Watumiaji</h3>
-            <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--text-dim);"><?php echo $total_users; ?> watumiaji wote</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--ink-500);"><?php echo $total_users; ?> watumiaji wote</span>
         </div>
 
         <div class="search-wrap">
@@ -680,24 +543,24 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
                     $created = $row['created_at'] ? date('d M Y', strtotime($row['created_at'])) : '—';
                 ?>
                 <tr id="user-row-<?php echo $row['id']; ?>">
-                    <td style="color:var(--text-dim);font-family:'Space Mono',monospace;font-size:11px;"><?php echo $no++; ?></td>
+                    <td style="color:var(--ink-500);font-family:var(--mono);font-size:11px;"><?php echo $no++; ?></td>
                     <td><strong><?php echo htmlspecialchars($row['username']); ?></strong> <?php if($is_me): ?><span class="badge-me">Wewe</span><?php endif; ?></td>
-                    <td style="color:var(--text-dim);font-size:12px;"><?php echo htmlspecialchars($row['email'] ?? '—'); ?></td>
-                    <td style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);"><?php echo htmlspecialchars($row['phone'] ?? '—'); ?></td>
-                    <td style="font-size:11px;color:var(--text-dim);white-space:nowrap;"><?php echo $created; ?></td>
+                    <td style="color:var(--ink-500);font-size:12px;"><?php echo htmlspecialchars($row['email'] ?? '—'); ?></td>
+                    <td style="font-family:var(--mono);font-size:11px;color:var(--blue-600);"><?php echo htmlspecialchars($row['phone'] ?? '—'); ?></td>
+                    <td style="font-size:11px;color:var(--ink-500);white-space:nowrap;"><?php echo $created; ?></td>
                     <td><?php echo $status_badge; ?></td>
                     <td><?php echo $role_badge; ?></td>
-                    <td style="font-family:'Space Mono',monospace;font-size:12px;">
+                    <td style="font-family:var(--mono);font-size:12px;">
                         <?php if (!empty($row['router_ids'])): $rid_list = explode(',', $row['router_ids']); ?>
                             <?php foreach ($rid_list as $rid): ?>
-                                <span style="color:var(--accent);font-weight:700;cursor:pointer;display:inline-block;margin:1px 3px 1px 0;"
+                                <span style="color:var(--good);font-weight:700;cursor:pointer;display:inline-block;margin:1px 3px 1px 0;"
                                       onclick="navigator.clipboard.writeText('<?php echo (int)$rid; ?>');showToast('Router ID imenakiliwa: <?php echo (int)$rid; ?>','info');">
                                     #<?php echo (int)$rid; ?>
                                 </span>
                             <?php endforeach; ?>
-                            <div style="color:var(--text-dim);font-size:10px;"><?php echo (int)$row['router_count']; ?> router(s)</div>
+                            <div style="color:var(--ink-500);font-size:10px;"><?php echo (int)$row['router_count']; ?> router(s)</div>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-style:italic;">Hajasajili</span>
+                            <span style="color:var(--ink-500);font-style:italic;">Hajasajili</span>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -706,21 +569,24 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
                                 <i class="fa-solid fa-circle-notch fa-spin"></i> Inakagua...
                             </span>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-style:italic;font-size:11.5px;">—</span>
+                            <span style="color:var(--ink-500);font-style:italic;font-size:11.5px;">—</span>
                         <?php endif; ?>
                     </td>
-                    <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);font-weight:700;">Tsh <?php echo number_format($row['mapato_mwezi'] ?? 0); ?></td>
+                    <td style="font-family:var(--mono);font-size:12px;color:var(--good);font-weight:700;">Tsh <?php echo number_format($row['mapato_mwezi'] ?? 0); ?></td>
                     <td style="font-size:11px;">
                         <?php
                         $ss = $row['sub_status'] ?? null;
-                        $sub_colors = ['trial' => '#3fc7fd', 'active' => '#07f793', 'grace' => '#ffb020', 'expired' => '#ff5c5c'];
-                        $sub_color  = $sub_colors[$ss] ?? '#8fa89c';
+                        // Palette ya HALI kutoka assets/tech5g.css. Rangi za zamani
+                        // zilipimwa juu ya mandhari ya giza; juu ya nyeupe
+                        // #07f793 ni 1.4:1 na #3fc7fd ni 1.9:1 - hazisomeki.
+                        $sub_colors = ['trial' => '#2450C4', 'active' => '#0E7C4A', 'grace' => '#B45309', 'expired' => '#B42318'];
+                        $sub_color  = $sub_colors[$ss] ?? '#616E80';
                         ?>
                         <?php if ($ss): ?>
                             <span style="color:<?php echo $sub_color; ?>;font-weight:700;text-transform:uppercase;"><?php echo htmlspecialchars($ss); ?></span>
-                            <?php if ($row['sub_plan_name']): ?><div style="color:var(--text-dim);"><?php echo htmlspecialchars($row['sub_plan_name']); ?></div><?php endif; ?>
+                            <?php if ($row['sub_plan_name']): ?><div style="color:var(--ink-500);"><?php echo htmlspecialchars($row['sub_plan_name']); ?></div><?php endif; ?>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-style:italic;">—</span>
+                            <span style="color:var(--ink-500);font-style:italic;">—</span>
                         <?php endif; ?>
                     </td>
                     <td>
@@ -736,7 +602,7 @@ tbody tr:hover{background:rgba(255,255,255,0.04)}
                             <?php endif; ?>
                             <button class="btn btn-delete" onclick="funguaConfirm('delete',<?php echo $row['id']; ?>,'<?php echo htmlspecialchars($row['username'],ENT_QUOTES); ?>')"><i class="fa-solid fa-trash-can"></i> Futa</button>
                         <?php else: ?>
-                            <span style="color:var(--text-muted);font-size:12px;font-style:italic;">Mstari wako</span>
+                            <span style="color:var(--ink-500);font-size:12px;font-style:italic;">Mstari wako</span>
                         <?php endif; ?>
                         </div>
                     </td>
@@ -983,5 +849,4 @@ function tekelezaAction() {
 })();
 </script>
 
-</body>
-</html>
+<?php t5Foot(); ?>

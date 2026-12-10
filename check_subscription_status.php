@@ -15,6 +15,7 @@ session_start();
 include 'login_signup.php';
 require_once 'subscription_helper.php';
 require_once 'snippe_client.php';
+require_once 'sms_helper.php';          // SMS ya usajili (Kliqo)
 header('Content-Type: application/json');
 
 $ref = trim($_GET['ref'] ?? '');

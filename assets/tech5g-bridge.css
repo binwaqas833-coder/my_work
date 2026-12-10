@@ -1,0 +1,224 @@
+/* ==========================================================================
+   TECH5G — DARAJA LA MARKUP YA ZAMANI
+   --------------------------------------------------------------------------
+   Kurasa 12 za reseller/admin bado zina markup ya zamani (.card, .btn,
+   .badge, .stat-card ...) na mistari ~6,500. Kuziandika upya zote kwa
+   mkono ni kazi ndefu, na kila mstari ulioandikwa upya ni nafasi ya
+   kuvunja fomu au kiungo kinachofanya kazi.
+
+   Badala yake: faili hii inapaka classes ZA ZAMANI kwa muundo WA
+   MPYA. Ukurasa unapoteza <style> yake, unapata t5Head()/t5Foot(),
+   na markup yake inabaki ILE ILE - lakini sasa inaonekana kama
+   mfumo mpya.
+
+   HII SIYO SULUHISHO LA MILELE. Ni njia ya kufika kwenye mwonekano
+   mmoja HARAKA na kwa HATARI NDOGO. Ukurasa ukiandikwa upya kwa
+   classes za .t5-*, hauhitaji faili hii tena.
+
+   KANUNI: hapa HAKUNA selector ya .t5-* hata moja. Faili hii
+   inagusa majina ya ZAMANI pekee, hivyo haiwezi kupigana na
+   assets/tech5g.css.
+   ========================================================================== */
+
+/* ── Vyombo ─────────────────────────────────────────────────────────── */
+.wrap, .wrapper, .container {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.card, .panel, .box, .section-card {
+    background: var(--ink-0);
+    border: 1px solid var(--ink-200);
+    border-radius: var(--r-lg);
+    box-shadow: var(--sh-1);
+    padding: var(--s-5);
+    margin-bottom: var(--s-4);
+    color: var(--ink-700);
+}
+
+.page-header, .head, .panel-title, .section-head {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: var(--s-4); flex-wrap: wrap;
+    margin-bottom: var(--s-4);
+}
+.page-header h1, .page-header h2, .panel-title h3, .head h1, .head h2 {
+    color: var(--ink-900); font-weight: 600; margin: 0;
+    font-size: var(--fs-xl); letter-spacing: -0.01em;
+}
+.page-header p, .sub, .subtitle {
+    color: var(--ink-500); font-size: var(--fs-sm); margin: 4px 0 0;
+}
+.header-left, .header-right { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.header-left { align-items: flex-start; flex-direction: column; gap: 0; }
+
+/* ── Vitufe ─────────────────────────────────────────────────────────── */
+.btn, .btn-primary, .btn-save, .btn-edit, .back-btn, .btn-nav {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    padding: 8px 14px;
+    border: 1px solid var(--ink-300);
+    border-radius: var(--r-md);
+    background: var(--ink-0);
+    color: var(--ink-700);
+    font-family: inherit; font-size: var(--fs-md); font-weight: 500;
+    line-height: 1.4; cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: background var(--t), border-color var(--t);
+}
+.btn:hover, .back-btn:hover, .btn-nav:hover { background: var(--ink-50); border-color: var(--ink-400); text-decoration: none; }
+
+.btn-main, .btn-primary, .btn-blue, .btn-save, .btn-green {
+    background: var(--blue-600); border-color: var(--blue-600); color: #fff;
+}
+.btn-main:hover, .btn-primary:hover, .btn-blue:hover, .btn-save:hover, .btn-green:hover {
+    background: var(--blue-700); border-color: var(--blue-700); color: #fff;
+}
+.btn-red, .btn-danger, .btn-delete {
+    background: var(--danger); border-color: var(--danger); color: #fff;
+}
+.btn-red:hover, .btn-danger:hover, .btn-delete:hover { background: #991b12; color: #fff; }
+.btn-ghost-red {
+    background: var(--ink-0); border: 1px solid var(--ink-300); color: var(--danger-ink);
+    border-radius: var(--r-md); padding: 5px 10px; cursor: pointer;
+}
+.btn-ghost-red:hover { background: var(--danger-soft); border-color: var(--danger); }
+.btn-gray, .btn-cancel, .btn-ghost {
+    background: var(--ink-0); border-color: var(--ink-300); color: var(--ink-700);
+}
+.btn-sm { padding: 5px 10px; font-size: var(--fs-sm); }
+.btn:disabled, .btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+/* ── Fomu ───────────────────────────────────────────────────────────── */
+input[type="text"], input[type="email"], input[type="tel"], input[type="number"],
+input[type="password"], input[type="search"], input[type="url"], input[type="date"],
+select, textarea, .mini-input, .modal-input, .search-input, .filter-select, .modal-select-field {
+    width: 100%;
+    padding: 9px var(--s-3);
+    border: 1px solid var(--ink-300);
+    border-radius: var(--r-md);
+    background: var(--ink-0);
+    color: var(--ink-900);
+    font-family: inherit; font-size: var(--fs-md);
+}
+input::placeholder, textarea::placeholder { color: var(--ink-400); }
+input:focus, select:focus, textarea:focus,
+.mini-input:focus, .modal-input:focus, .search-input:focus {
+    outline: none; border-color: var(--blue-500);
+    box-shadow: 0 0 0 3px var(--blue-100);
+}
+input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--blue-600); }
+label, .modal-label, .field-label {
+    display: block; margin-bottom: 6px;
+    font-size: var(--fs-sm); font-weight: 500; color: var(--ink-900);
+}
+.hint, .note, .help, .muted-note {
+    font-size: var(--fs-xs); color: var(--ink-500); margin-top: 5px;
+}
+.field-row-2, .grid2, .form-row-2 {
+    display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--s-4);
+}
+.mini-form { display: flex; gap: var(--s-2); align-items: flex-end; flex-wrap: wrap; }
+
+/* ── Jedwali ────────────────────────────────────────────────────────── */
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+thead th, th {
+    text-align: left; padding: var(--s-3) var(--s-4);
+    background: var(--ink-50); border-bottom: 1px solid var(--ink-200);
+    font-size: var(--fs-xs); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em;
+    color: var(--ink-500); white-space: nowrap;
+}
+td {
+    padding: var(--s-3) var(--s-4);
+    border-bottom: 1px solid var(--ink-100);
+    color: var(--ink-700); vertical-align: middle;
+}
+tbody tr:hover td { background: var(--ink-50); }
+.table-wrap, .scroll, .table-scroll {
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--ink-200); border-radius: var(--r-lg);
+    background: var(--ink-0);
+}
+th.num, td.num, .num, .t-num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono, code, .code { font-family: var(--mono); font-size: 0.92em; }
+
+/* ── Beji ───────────────────────────────────────────────────────────── */
+.badge, .pill, .tag, .chip, .speed-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: var(--r-full);
+    font-size: var(--fs-xs); font-weight: 500; white-space: nowrap;
+    background: var(--ink-100); color: var(--ink-700);
+    border: 1px solid var(--ink-200);
+}
+.badge.used, .badge.active, .pill.p-active, .badge-ok, .badge.g, .badge.siku {
+    background: var(--good-soft); color: var(--good-ink); border-color: #CBEBDA;
+}
+.badge.unused, .pill.p-sync, .badge-info, .badge.b, .badge.wiki {
+    background: var(--info-soft); color: var(--info-ink); border-color: var(--blue-200);
+}
+.badge.expired, .pill.p-exp, .badge-danger, .badge-error {
+    background: var(--danger-soft); color: var(--danger-ink); border-color: #F8D4D0;
+}
+.pill.p-susp, .badge-warn, .badge.o, .badge.mwezi {
+    background: var(--warn-soft); color: var(--warn-ink); border-color: #F8E3C2;
+}
+.pill.p-dis, .badge-muted { background: var(--ink-100); color: var(--ink-500); }
+.badge-admin { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
+
+/* ── Kadi za takwimu ────────────────────────────────────────────────── */
+.cards-grid, .stats, .stat-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+    gap: var(--s-4); margin-bottom: var(--s-5);
+}
+.stat-card, .stat {
+    background: var(--ink-0); border: 1px solid var(--ink-200);
+    border-radius: var(--r-lg); padding: var(--s-4);
+    box-shadow: var(--sh-1); position: relative; overflow: hidden;
+}
+.stat-label, .stat .l { color: var(--ink-500); font-size: var(--fs-sm); margin-bottom: var(--s-2); }
+.stat-value, .stat .n {
+    font-size: var(--fs-3xl); font-weight: 650; color: var(--ink-900);
+    line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+.stat-sub { font-size: var(--fs-xs); color: var(--ink-500); margin-top: var(--s-2); }
+.stat-icon {
+    position: absolute; right: var(--s-4); top: var(--s-4);
+    font-size: 18px; color: var(--blue-300); opacity: .5;
+}
+.stat.good .n, .stat-card.c1 .stat-value { color: var(--ink-900); }
+.stat.bad .n  { color: var(--danger-ink); }
+.stat.warn .n { color: var(--warn-ink); }
+
+/* ── Mpangilio ──────────────────────────────────────────────────────── */
+.grid { display: grid; gap: var(--s-4); }
+.divider, hr { height: 1px; background: var(--ink-100); border: 0; margin: var(--s-4) 0; }
+.empty, .empty-msg, .station-empty {
+    text-align: center; padding: var(--s-6) var(--s-4); color: var(--ink-500);
+    font-size: var(--fs-sm);
+}
+.empty i, .station-empty i { font-size: 28px; color: var(--ink-300); display: block; margin-bottom: var(--s-3); }
+.footer { text-align: center; padding: var(--s-5) 0 var(--s-3); font-size: var(--fs-xs); color: var(--ink-500); }
+
+/* ── Toast za zamani ────────────────────────────────────────────────── */
+.toast, #toastContainer .toast {
+    display: flex; align-items: flex-start; gap: var(--s-3);
+    padding: var(--s-3) var(--s-4);
+    background: var(--ink-0); border: 1px solid var(--ink-200);
+    border-left: 3px solid var(--ink-400);
+    border-radius: var(--r-md); box-shadow: var(--sh-3);
+    font-size: var(--fs-sm); color: var(--ink-700); margin-bottom: var(--s-2);
+}
+.toast.success, .toast.t-ok { border-left-color: var(--good); }
+.toast.error,   .toast.t-kosa { border-left-color: var(--danger); }
+.toast.warning, .toast.t-tahadhari { border-left-color: var(--warn); }
+#toastContainer { position: fixed; top: var(--s-4); right: var(--s-4); z-index: 100; max-width: 380px; }
+
+/* ── Maandishi ya rangi za zamani ───────────────────────────────────── */
+h1, h2, h3, h4 { color: var(--ink-900); }
+a { color: var(--blue-600); }
+.dim, .text-dim { color: var(--ink-500); }
+.muted, .text-muted { color: var(--ink-400); }
+
+@media (max-width: 760px) {
+    .field-row-2, .grid2, .form-row-2 { grid-template-columns: 1fr; }
+    .page-header { flex-direction: column; align-items: stretch; }
+}

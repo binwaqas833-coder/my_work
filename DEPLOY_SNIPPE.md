@@ -291,6 +291,12 @@ Cron ndiyo kinga:
 
 Ziko `/etc/cron.d/tech5g-vouchers` (zimewekwa 2026-09-04).
 
+> **Log rotation:** `/var/log` haikuwa na mzunguko wa log za tech5g hata
+> kidogo. Sakinisha `deploy/tech5g.logrotate`. Ina `su root syslog` kwa
+> lazima: `/var/log` ni `root:syslog drwxrwxr-x`, na logrotate hukataa
+> kuzungusha faili kwenye folder inayoandikwa na group isiyo root —
+> bila mstari huo config ingeonekana sawa lakini isizungushe kimya kimya.
+
 ```
 */2 * * * * root ... php retry_pending_vouchers.php >> /var/log/tech5g-vouchers.log 2>&1
 */5 * * * * root ... php router_health_check.php    >> /var/log/tech5g-router-health.log 2>&1
@@ -343,6 +349,81 @@ Router iliyozima: mpe mmiliki wake
 `downloads/tech5g_wireguard_repair.rsc` (maelezo yamo ndani ya faili).
 Router ikirudi, `router_health_check.php` inapanga madeni yake
 yajaribiwe **mara moja** badala ya kusubiri backoff.
+
+---
+
+## 5c. Cron ya muda kuisha — "vocha ikiisha, intaneti INAKATIKA"
+
+```
+*/5 * * * * tech5g ... php expire_vouchers.php >> /var/log/tech5g-expiry.log 2>&1
+```
+
+### Kwa nini ipo
+
+Tarehe **2026-09-16** iligundulika kuwa wateja wenye vocha **zilizoisha
+muda** walikuwa **bado wanapata intaneti**. Sababu mbili zilizoungana:
+
+1. **Hakukuwa na cron ya ku-expire kabisa.** `/etc/cron.d/tech5g` ilikuwa
+   na kazi tatu tu. Uthibitisho usio na shaka: safu ya
+   `vouchers.status='expired'` ilikuwa na rekodi **sifuri** tangu mfumo
+   uanze — hakuna kilichowahi kuzima vocha hata mara moja.
+
+2. **`limit-uptime` ya MikroTik SIYO kalenda.** Tunapotoa vocha ya siku
+   moja tunaweka `limit-uptime=1d`, lakini MikroTik huhesabu **muda
+   alioungana**, siyo muda uliopita. Mteja anayetumia saa 1 kwa siku
+   huendesha vocha ya "siku moja" kwa **siku 24**.
+
+Hali halisi ya router ya TAVETA siku hiyo — vocha **18** zilizoisha muda
+zikiwa bado na haki ya kuingia, **watatu wakiwa online**:
+
+| Vocha | Muda uliisha | Uptime / limit |
+|---|---|---|
+| `SK-7441` | 2026-09-14 | 14m10s / 1d |
+| `637671`  | 2026-09-15 | 48m19s / 1d |
+
+`expiry_date` ya database ndiyo **ukweli**. `limit-uptime` ni backstop tu:
+uptime kamwe haizidi muda uliopita, hivyo haiwezi kumkata mtu **kabla** ya
+wakati wake — inachelewa tu. Cron hii ndiyo inayotekeleza kalenda.
+
+### Hatua tatu, zote LAZIMA
+
+Kuondoa session **pekee** hakutoshi — somo lile lile la `kick_user.php`:
+profile zetu zina `login-by=cookie` na `http-cookie-lifetime=3d`, hivyo
+kivinjari hujirudisha sekunde ile ile.
+
+1. **futa cookie** — asijirudishe mwenyewe
+2. **kata session zote** — vocha ya `shared-users>1` ina vifaa kadhaa
+3. **zima user MikroTik** — asiandike code ile ile tena
+
+### Kwa nini `disabled` na siyo `remove`
+
+`renew.php` inahitaji user **awepo** MikroTik (`renewHotspotUser()`
+hurudisha `false` kama hayupo). Tukimfuta kila anayeisha muda, kitufe cha
+"Renew" kingevunjika kwa kila mteja wa zamani.
+
+> Kwa sababu hiyo hiyo, `renewHotspotUser()` sasa inatuma `disabled=no` na
+> `reset-counters`. Bila `reset-counters`, aliyemaliza `1d/1d` akipewa
+> `limit-uptime` mpya ya 24h anabaki amezuiliwa **papo hapo** — uptime yake
+> bado ni 24h, na "Renew" ingeonekana imefanikiwa bila mteja kupata kitu.
+
+### Haigusi database kama MikroTik haijathibitisha
+
+Vocha inawekwa `expired` **tu** baada ya router kuthibitisha. Router ikiwa
+imezima, vocha inabaki `used` na mzunguko ujao utajaribu tena — bora
+kuliko dashboard kusema "amezimwa" wakati mteja bado yupo mtandaoni.
+
+### Kuikagua
+
+```bash
+set -a; . /var/www/tech5g/private/secrets.env; set +a
+php /var/www/tech5g/app/expire_vouchers.php --dry-run   # haibadilishi kitu
+tail -f /var/log/tech5g-expiry.log
+```
+
+```sql
+-- LAZIMA irudishe 0. Ikirudisha zaidi, cron haifanyi kazi.
+SELECT COUNT(*) FROM vouchers WHERE status='used' AND expiry_date < NOW();
+```
 
 ---
 

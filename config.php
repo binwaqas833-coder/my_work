@@ -86,6 +86,37 @@ define('SNIPPE_WEBHOOK_MAX_AGE', (int)(getenv('SNIPPE_WEBHOOK_MAX_AGE') ?: 300))
 // DEPLOY_SNIPPE.md §2 kwa query ya kuzitafuta kabla ya kuwasha.
 define('SNIPPE_MIN_AMOUNT', (int)(getenv('SNIPPE_MIN_AMOUNT') ?: 500));
 
+// ══════════════════════════════════════════════════════════════════
+//  VIKOMO VYA CASH-OUT (tukio la 2026-10-28)
+// ══════════════════════════════════════════════════════════════════
+// Hizi ni vikomo VYA SNIPPE, siyo matakwa yetu. Zimethibitishwa kwa
+// majibu HALISI ya gateway, siyo kudhania:
+//
+//   max 1,000,000 - ombi #95 (TSh 1,135,000) lilikataliwa 2026-10-28:
+//                   "amount 1135000 exceeds maximum of 1000000"
+//   min     5,000 - "VAL_001 amount 1 is below minimum of 5000" (2026-09-22)
+//
+// ⚠️ cash_out.php ilikuwa na MAX_PAYOUT = 5,000,000 - MARA TANO kikomo
+// halisi. Ombi la 1,135,000 lilipita ukaguzi WETU wote na likazuiwa na
+// Snippe pekee. Kikomo kinapaswa kuwa chetu, siyo cha bahati.
+//
+// Vikomo vya Snippe vinaweza kubadilika na vinaweza kutofautiana kwa
+// kila njia ya kutuma. Vinaweza kupangwa kwa env bila kugusa code.
+define('SNIPPE_PAYOUT_MIN', (int)(getenv('SNIPPE_PAYOUT_MIN') ?: 5000));
+define('SNIPPE_PAYOUT_MAX', (int)(getenv('SNIPPE_PAYOUT_MAX') ?: 1000000));
+
+// ── SWICHI YA KUZIMA CASH-OUT (containment) ──
+// Inazuia maombi MAPYA ya cash-out bila kuzima kitu kingine: kuingia,
+// kuona salio, kuuza vocha na uchunguzi vyote vinaendelea.
+//
+// Kuzima:  PAYOUTS_ENABLED=0  kwenye /var/www/tech5g/private/secrets.env
+//          kisha: systemctl reload php8.3-fpm
+// Kuwasha: PAYOUTS_ENABLED=1 (au iondoe kabisa) kisha reload ile ile.
+//
+// SIYO mbadala wa uthibitisho - ni kizuizi cha dharura wakati
+// tunachunguza. Angalia incident/2026-10-28-payment-integrity/.
+define('PAYOUTS_ENABLED', strtolower((string)(getenv('PAYOUTS_ENABLED') ?: '1')) !== '0');
+
 // Domain ya barua pepe za kujaza nafasi kwa wateja wa hotspot (Snippe
 // inalazimisha email kwa kila malipo; mteja wa vocha hatupi barua pepe).
 // Haitumiki kutuma chochote.
@@ -93,6 +124,109 @@ define('SNIPPE_PLACEHOLDER_EMAIL_DOMAIN', getenv('SNIPPE_PLACEHOLDER_EMAIL_DOMAI
 
 // Gateway inafanya kazi tu ikiwa API key ipo.
 define('SNIPPE_ENABLED', SNIPPE_API_KEY !== '');
+
+// ══════════════════════════════════════════════════════════════════
+//  KLIQO — SMS (api.kliqo.klikcel.com)
+// ══════════════════════════════════════════════════════════════════
+//
+// Lango la SMS. Tofauti na Snippe (malipo), hii HAIGUSI pesa za mteja —
+// inagusa pochi (wallet) yetu ya Kliqo. Kila SMS inalipiwa kwa sehemu
+// (segment): herufi 160 kwa Kilatini, 70 ikiwa na emoji/herufi za pekee.
+// Hivyo ujumbe mrefu = SMS mbili = bei mara mbili. Ndiyo maana kila
+// template kwenye sms_helper.php imepimwa iwe chini ya 160.
+//
+// KINACHOJULIKANA (kutoka docs.kliqo.klikcel.com, 2026-12-09):
+//   POST /v1/sms          {to, message, sender?, reference?} + Idempotency-Key
+//   GET  /v1/sms/{id}     status: queued|sending|sent|delivered|failed
+//                         outcome: delivered|failed|waiting|no_report
+//   GET  /v1/sms/senders  majina yaliyoidhinishwa
+//
+// KISICHOJULIKANA: jina la header ya saini ya webhook wala algorithm.
+// Docs wanasema "verify the signature before acting" lakini HAWATAJI
+// header yake popote. Hivyo kliqo_webhook.php imeandikwa FAIL-CLOSED:
+// bila KLIQO_WEBHOOK_SECRET + KLIQO_WEBHOOK_SIG_HEADER, inakataa kutenda
+// LAKINI inaandika header zote zilizofika, ili tukio moja halisi
+// litufichulie muundo. Angalia DEPLOY_KLIQO.md.
+define('KLIQO_BASE_URL', rtrim(getenv('KLIQO_BASE_URL') ?: 'https://api.kliqo.klikcel.com', '/'));
+
+// Siri. Haipo kwenye git. Inatoka secrets.env (seva) au secrets.local.php (dev).
+define('KLIQO_API_KEY', getenv('KLIQO_API_KEY') ?: '');
+
+// Jina la mtumaji lililoidhinishwa. Likiwa tupu, Kliqo wanatumia la
+// kwanza la biashara yetu. Tunalitaja wazi ili tujue kinachoonekana
+// kwenye simu ya mteja.
+define('KLIQO_SENDER', getenv('KLIQO_SENDER') ?: 'TECH5G WIFI');
+
+// Saini ya webhook. Inatoka console ya Kliqo (hakuna API ya kuisajili).
+define('KLIQO_WEBHOOK_SECRET', getenv('KLIQO_WEBHOOK_SECRET') ?: '');
+// Majina ya header ya saini na ya muda: HAYAHITAJIKI TENA.
+// kliqoWebhookVerify() inachambua header ZOTE na kutambua saini kwa
+// muundo wake, hivyo hatuhitaji kujua jina mapema. Zimebaki hapa kwa
+// utangamano tu; hazitumiki.
+define('KLIQO_WEBHOOK_SIG_HEADER', getenv('KLIQO_WEBHOOK_SIG_HEADER') ?: '');
+define('KLIQO_WEBHOOK_TS_HEADER',  getenv('KLIQO_WEBHOOK_TS_HEADER')  ?: '');
+
+// MUUNDO ULIOBANWA, mfano 'id.ts.body|base64|base64'.
+//
+// Tupu = hali ya KUJIFUNZA: tunajaribu miundo 18. YOTE ni HMAC halisi
+// kwa siri yetu, hivyo hakuna udhaifu - mtu asiyekuwa na siri hawezi
+// kutoa saini sahihi kwa muundo wowote (ona kliqo_webhook_verify.php,
+// na majaribio ya 'siri ya mshambuliaji'). Tukio la kwanza
+// linaloingia linaandika muundo uliolingana kwenye error_logs; weka
+// thamani hiyo hapa.
+//
+// Kubana pia hubadilisha jibu kwa saini mbaya: ukiwa umebana, tunajua
+// muundo unafanya kazi, hivyo kushindwa ni jambo la kutiliwa shaka
+// -> 401. Bila kubana tunajibu 200 BILA KUTENDA, ili Kliqo wasizime
+// endpoint kabla tujifunze muundo.
+define('KLIQO_WEBHOOK_SIG_SCHEME', getenv('KLIQO_WEBHOOK_SIG_SCHEME') ?: '');
+
+// Webhook inaweza kuthibitisha mara SIRI ipo. Jina la header
+// haihitajiki - verifier inalitafuta yenyewe.
+define('KLIQO_WEBHOOK_READY', KLIQO_WEBHOOK_SECRET !== '');
+
+// Tumebana muundo? Ikiwa ndiyo, saini mbaya inapata 401.
+define('KLIQO_WEBHOOK_STRICT', KLIQO_WEBHOOK_SIG_SCHEME !== '');
+
+// Tukio la zamani linakataliwa (sekunde). Docs: "reject anything older
+// than a few minutes".
+define('KLIQO_WEBHOOK_MAX_AGE', (int)(getenv('KLIQO_WEBHOOK_MAX_AGE') ?: 300));
+
+// Lango linafanya kazi tu kama kuna key. Bila hiyo, sms_helper.php
+// inaandika rekodi ya 'skipped' na HAITUMI chochote (mfano wa dev).
+define('KLIQO_ENABLED', KLIQO_API_KEY !== '');
+
+// Swichi ya mkono: inaweza kuzima SMS zote bila kuondoa key.
+define('SMS_ENABLED', strtolower((string)(getenv('SMS_ENABLED') ?: '1')) !== '0');
+
+// Bei ya SEHEMU MOJA ya SMS, kwa TSh.
+//
+// KWA NINI HII IMEWEKWA KWA MKONO NA HAIULIZWI: key yetu haina scope
+// ya `wallet.view` wala `usage.view`, na POST /v1/sms/quote inarudisha
+// 404 kwa business keys. Zote zimejaribiwa. Hivyo HAKUNA njia ya
+// kuuliza bei kwa API - kadirio la kampeni lingekuwa sifuri bila
+// thamani hii.
+//
+// 0 inamaanisha "hatujui": UI itasema "bei haijulikani" badala ya
+// kuonyesha TSh 0 ambayo ni uongo. Weka thamani halisi kutoka
+// console ya Kliqo (Billing -> Pricing) ili kadirio la kampeni liwe
+// na maana.
+define('SMS_BEI_KWA_SEHEMU', (float)(getenv('SMS_BEI_KWA_SEHEMU') ?: 0));
+
+// Aina za SMS ZILIZOZIMWA, zikitenganishwa kwa koma.
+//
+// KWA NINI HII IPO: bei ya SMS moja HAIJULIKANI (quote ni 404,
+// wallet.view haipo, na price_tzs inarudi 0.00). Vocha ni ~45 kwa
+// siku, hivyo SMS ya vocha pekee ni ~1,350 kwa mwezi. Bila swichi
+// hii, njia PEKEE ya kuzima aina moja ingekuwa kubadilisha code na
+// kupeleka upya - na hiyo si kitu unachotaka kufanya saa 11 usiku
+// salio likiisha.
+//
+// Mfano: SMS_AINA_ZIMEZIMWA="voucher_expired,router_alert"
+// Aina: voucher_issued, voucher_expired, reseller_welcome,
+//       subscription_active, cashout_paid, router_alert,
+//       ppp_expiry_warning, ppp_expired, ppp_payment
+define('SMS_AINA_ZIMEZIMWA', getenv('SMS_AINA_ZIMEZIMWA') ?: '');
 
 // MOCK: bila API key (mfano PC yako ya development) mfumo unaiga malipo
 // yanayofanikiwa baada ya sekunde chache, ili uweze kutest bila pesa halisi.

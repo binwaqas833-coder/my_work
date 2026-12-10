@@ -51,6 +51,10 @@
  * ------------------------------------------------------------------
  */
 
+// Kizuizi cha cash-out cha reseller mmoja. Inatajwa kwenye
+// requestRouterPayout() PEKEE - HAIGUSI kukokotoa salio hata kidogo.
+require_once __DIR__ . '/payout_hold_helper.php';
+
 /**
  * Ada ya Snippe kwa malipo yanayoingia (%). HII NDIYO SEHEMU PEKEE
  * inayoifafanua. SIYO faida ya Tech5G - ni gharama halisi ya Snippe
@@ -141,6 +145,8 @@ function getOwnerRouterBalances($conn, int $user_id): array
             'txn_count'    => 0,
             'paid_out'     => 0.0,
             'held'         => 0.0,
+            'under_review' => 0.0,   // mkopo ulio mashakani - HAUTOLEWI
+            'verified_net' => 0.0,   // net - under_review
             'available'    => 0.0,
         ];
     }
@@ -195,6 +201,41 @@ function getOwnerRouterBalances($conn, int $user_id): array
     $p->execute();
     $ps = $p->get_result();
 
+    // ── MKOPO ULIO MASHAKANI (tukio la 2026-10-28) ──
+    // transaction_disputes inaweka alama kwa muamala ambao upatanishi na
+    // Snippe unaonyesha pesa HAIKUINGIA. Historia HAIGUSWI - alama pekee
+    // inashikilia pesa isitolewe wakati marekebisho yanasubiri idhini.
+    //
+    // 'confirmed' PEKEE inashikilia. 'probable'/'unresolved' inaripotiwa
+    // kwenye dashboard lakini HAIZUII kutoa - hatumzuii mtu pesa yake kwa
+    // shaka isiyothibitika.
+    //
+    // try/catch: jedwali likiwa halipo (migration haijaendeshwa), salio
+    // linakokotolewa kama zamani. HII NI HATARI inayojulikana: bila
+    // jedwali, mkopo wa hewa unaweza kutolewa. Angalia
+    // incident/2026-10-28-payment-integrity/REPORT.md.
+    try {
+        $d = $conn->prepare(
+            "SELECT router_id, COALESCE(SUM(net_amount), 0) AS mashakani
+               FROM transaction_disputes
+              WHERE user_id = ? AND resolved_at IS NULL AND confidence = 'confirmed'
+                AND router_id IS NOT NULL
+              GROUP BY router_id"
+        );
+        $d->bind_param("i", $user_id);
+        $d->execute();
+        $drs = $d->get_result();
+        while ($row = $drs->fetch_assoc()) {
+            $rid = (int)$row['router_id'];
+            if (isset($routers[$rid])) {
+                $routers[$rid]['under_review'] = (float)$row['mashakani'];
+            }
+        }
+        $d->close();
+    } catch (\Throwable $e) {
+        // Jedwali halipo bado - endelea bila kushikilia chochote.
+    }
+
     $legacy_held = 0.0;
     while ($row = $ps->fetch_assoc()) {
         $paid = (float)$row['paid_out'];
@@ -216,20 +257,33 @@ function getOwnerRouterBalances($conn, int $user_id): array
 
     $totals = ['gross' => 0.0, 'fees' => 0.0, 'net' => 0.0, 'txn_count' => 0,
                'paid_out' => 0.0, 'held' => 0.0, 'legacy_held' => $legacy_held,
-               'available' => 0.0];
+               'under_review' => 0.0, 'verified_net' => 0.0,
+               'net_position' => 0.0, 'available' => 0.0];
 
     foreach ($routers as $rid => $b) {
-        // Salio la router hii: net iliyoingia, kasoro kila kilichoshaombwa.
-        $available = round($b['net'] - $b['paid_out'] - $b['held'], 2);
-        $routers[$rid]['available'] = max(0.0, $available);
+        // Mapato YALIYOTHIBITISHWA: net iliyoingia, kasoro mkopo ulio mashakani.
+        $verified = round($b['net'] - $b['under_review'], 2);
+        $routers[$rid]['verified_net'] = $verified;
 
-        $totals['gross']     += $b['gross'];
-        $totals['fees']      += $b['fees'];
-        $totals['net']       += $b['net'];
-        $totals['txn_count'] += $b['txn_count'];
-        $totals['paid_out']  += $b['paid_out'];
-        $totals['held']      += $b['held'];
-        $totals['available'] += $routers[$rid]['available'];
+        // Hali HALISI ya kifedha - inaweza kuwa HASI (ametolewa zaidi ya
+        // alivyopata). Tunaihifadhi kama ilivyo kwa ripoti.
+        $nafasi = round($verified - $b['paid_out'] - $b['held'], 2);
+        $routers[$rid]['net_position'] = $nafasi;
+
+        // Kinachoweza KUTOLEWA: KAMWE siyo hasi. Hali hasi inamaanisha
+        // "hakuna cha kutoa", SIYO "deni linaloweza kuombwa".
+        $routers[$rid]['available'] = max(0.0, $nafasi);
+
+        $totals['gross']        += $b['gross'];
+        $totals['fees']         += $b['fees'];
+        $totals['net']          += $b['net'];
+        $totals['txn_count']    += $b['txn_count'];
+        $totals['paid_out']     += $b['paid_out'];
+        $totals['held']         += $b['held'];
+        $totals['under_review'] += $b['under_review'];
+        $totals['verified_net'] += $verified;
+        $totals['net_position'] += $nafasi;
+        $totals['available']    += $routers[$rid]['available'];
     }
 
     $totals['available'] = max(0.0, round($totals['available'] - $legacy_held, 2));
@@ -242,6 +296,62 @@ function getRouterBalance($conn, int $user_id, int $router_id): ?array
 {
     $all = getOwnerRouterBalances($conn, $user_id);
     return $all['routers'][$router_id] ?? null;
+}
+
+/**
+ * NAMBA TATU ZA MMILIKI - chanzo kimoja kwa dashboard, API na exports.
+ *
+ * Kila ukurasa unaoonyesha pesa LAZIMA utumie hii, siyo kukokotoa yenyewe.
+ * Dashboard ya zamani ilionyesha `net` peke yake, hivyo mkopo wa hewa wa
+ * 2026-10-28 ulionekana kama pesa inayoweza kutolewa.
+ *
+ *   mapato_yaliyothibitishwa  - alipata kihalali (net, kasoro yaliyo mashakani)
+ *   jumla_iliyotolewa         - Snippe wamethibitisha ilitoka kweli
+ *   salio_halisi              - hali yake HALISI (inaweza kuwa HASI)
+ *   inayoweza_kutolewa        - KAMWE siyo hasi; baada ya hold na mashaka
+ *   inayoshikiliwa            - maombi yanayosubiri
+ *   mashakani                 - inasubiri upatanishi; HAITOLEWI
+ *
+ * ⚠️ salio_halisi HASI SIYO deni linaloweza kudaiwa kiotomatiki. Ni ishara
+ * kuwa ametolewa zaidi ya alivyothibitishwa - inahitaji uamuzi wa biashara.
+ *
+ * @return array namba + 'hali' ('sawa' | 'ukaguzi_unahitajika') + muda
+ */
+function getOwnerFinancialSummary($conn, int $user_id): array
+{
+    $b = getOwnerRouterBalances($conn, $user_id);
+    $t = $b['totals'];
+
+    // Ni lini upatanishi ulifanyika mara ya mwisho kwa mmiliki huyu?
+    $muda = null;
+    try {
+        $s = $conn->prepare(
+            "SELECT MAX(detected_at) AS m FROM transaction_disputes WHERE user_id = ?"
+        );
+        $s->bind_param("i", $user_id);
+        $s->execute();
+        $muda = $s->get_result()->fetch_assoc()['m'] ?? null;
+        $s->close();
+    } catch (\Throwable $e) {
+        // jedwali halipo - muda haujulikani
+    }
+
+    $mashakani = (float)$t['under_review'];
+
+    return [
+        'mapato_yaliyothibitishwa' => round((float)$t['verified_net'], 2),
+        'jumla_iliyotolewa'        => round((float)$t['paid_out'], 2),
+        'salio_halisi'             => round((float)$t['net_position'], 2),
+        'inayoweza_kutolewa'       => round((float)$t['available'], 2),
+        'inayoshikiliwa'           => round((float)$t['held'], 2),
+        'mashakani'                => round($mashakani, 2),
+        'ada_zilizokatwa'          => round((float)$t['fees'], 2),
+        'mapato_ghafi'             => round((float)$t['gross'], 2),
+        'idadi_ya_miamala'         => (int)$t['txn_count'],
+        'hali'                     => $mashakani > 0 ? 'ukaguzi_unahitajika' : 'sawa',
+        'upatanishi_wa_mwisho'     => $muda,
+        'routers'                  => $b['routers'],
+    ];
 }
 
 /**
@@ -259,6 +369,17 @@ function getRouterBalance($conn, int $user_id, int $router_id): ?array
 function requestRouterPayout($conn, int $user_id, int $router_id, string $phone,
                              float $amount, float $min, float $max): array
 {
+    // ── SWICHI YA DHARURA (safu ya huduma) ──
+    // Ukaguzi uko HAPA, siyo kwenye cash_out.php peke yake: ukurasa mmoja
+    // ukilindwa, njia yoyote nyingine (API mpya, script, admin tool)
+    // ingepita. Angalia config.php kwa utaratibu wa kuzima/kuwasha.
+    if (defined('PAYOUTS_ENABLED') && !PAYOUTS_ENABLED) {
+        return ['ok' => false,
+                'msg' => 'Cash-out imesimama kwa muda tunapofanya ukaguzi wa mahesabu. '
+                       . 'Salio lako ni salama.',
+                'available' => 0.0];
+    }
+
     $conn->begin_transaction();
     try {
         // Foleni kwa kila mmiliki (siyo kwa kila router - mmiliki mmoja
@@ -268,6 +389,37 @@ function requestRouterPayout($conn, int $user_id, int $router_id, string $phone,
         $lk->execute();
         $lk->get_result();
         $lk->close();
+
+        // ── HOLD YA RESELLER MMOJA ──
+        // Ukaguzi uko NDANI ya transaction, BAADA ya lock ya mtumiaji.
+        // payoutHoldPlace() inashika lock ILE ILE, hivyo kuweka hold na
+        // kuomba cash-out haviwezi kupishana: ya pili inasoma hali
+        // iliyokwisha badilika. Ukaguzi ukiwa kabla ya lock, hold
+        // iliyowekwa sekunde ile ile ingeweza kukosa ombi hili.
+        $hold = payoutActiveHold($conn, $user_id, $router_id);
+        if (!empty($hold['found'])) {
+            // Rollback KWANZA: tukio la kuzuia linarekodiwa BAADA, la
+            // sivyo lingerudishwa pamoja na transaction na hatungekuwa
+            // na ushahidi kwamba kizuizi kilifanya kazi.
+            $conn->rollback();
+            payoutHoldEvent($conn, [
+                'hold_id'   => isset($hold['hold']['id']) ? (int)$hold['hold']['id'] : null,
+                'user_id'   => $user_id,
+                'actor_user_id' => $user_id,
+                'actor_role'    => 'user',
+                'action'    => 'request.blocked',
+                'scope'     => (string)($hold['hold']['scope'] ?? ''),
+                'router_id' => $router_id,
+                'amount'    => number_format($amount, 2, '.', ''),
+                'reason'    => (string)($hold['hold']['reason'] ?? ($hold['error'] ?? '')),
+                'authorization_ref' => $hold['hold']['authorization_ref'] ?? null,
+                'detail'    => ['phone' => $phone, 'error' => $hold['error'] ?? null],
+            ]);
+            return ['ok' => false,
+                    'msg' => payoutHoldBlockMessage($hold),
+                    'held' => true,
+                    'available' => 0.0];
+        }
 
         // Thibitisha router ni YAKE (usalama - router_id inatoka kwa mteja)
         $own = $conn->prepare("SELECT router_label FROM mikrotik_configs WHERE router_id = ? AND user_id = ? LIMIT 1");

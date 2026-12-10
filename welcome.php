@@ -24,6 +24,10 @@ while ($pl_res && $pl_row = mysqli_fetch_assoc($pl_res)) {
 <html lang="sw">
 <head>
 <meta charset="UTF-8">
+<!-- Uthibitisho wa domain kwa Facebook Business. LAZIMA iwe ndani ya
+     <head> na iandikwe na seva - siyo kuwekwa na JavaScript,
+     vinginevyo ukaguzi wa Facebook unashindwa. -->
+<meta name="facebook-domain-verification" content="5stibzg3frcrsljh7snrtwlu8e4ex0" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tech 5G Wi-Fi · Mfumo wa Malipo na Vocha</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -45,33 +49,38 @@ while ($pl_res && $pl_row = mysqli_fetch_assoc($pl_res)) {
 <meta name="twitter:image" content="logo.png">
 <meta name="description" content="Tech 5G Wi-Fi ni mfumo kamili wa kusimamia hotspot za Wi-Fi Zanzibar — vocha za kiotomatiki, malipo ya mtandao wa simu, na udhibiti wa router zako sehemu moja.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-    --surface: rgba(255,255,255,0.18);
-    --surface2: rgba(255,255,255,0.10);
-    --border: rgba(255,255,255,0.35);
-    --border2: rgba(255,255,255,0.20);
-    --accent:  #07f793;
-    --accent2: #3fc7fd;
-    --accent3: #ff6b35;
-    --text: #fff;
-    --text-dim: rgba(255,255,255,0.65);
-    --text-muted: rgba(255,255,255,0.35);
-    --red: #ff3d57;
+    /* Tokens hizi zinalingana na assets/tech5g.css - chanzo kimoja cha
+       ukweli. Ukurasa huu ni MWANGA (uamuzi wa 2026-12-09: hakuna dark
+       theme), hivyo kila jozi ya maandishi/mandhari imepimwa kwa WCAG. */
+    --surface:  #FFFFFF;                /* card */
+    --surface2: #EDF1F7;                /* ujazo hafifu: strip, footer */
+    --border:   #DFE5EE;
+    --border2:  #E7ECF4;
+    --accent:   #2450C4;                /* blue-600   6.95:1 juu ya nyeupe */
+    --accent2:  #1B3C9C;                /* blue-700   9.66:1 */
+    --accent3:  #C2410C;                /* chungwa (chart-2) */
+    --accent4:  #0D9488;                /* kijani-bahari (chart-3) */
+    --good:     #0E7C4A;  --good-soft: #E7F6EE;
+    --text:      #141B23;               /* ink-900   17.34:1 */
+    --text-dim:  #3A4552;               /* ink-700    9.75:1 */
+    --text-muted:#616E80;               /* ink-500    5.18:1 (kiwango cha chini) */
+    --red: #B42318;
     --radius: 14px;
     --blur: blur(18px);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{
-    font-family:'DM Sans',sans-serif;
-    background-color:#0d1b17;
-    background-image:linear-gradient(rgba(0,0,0,0.5)),url(beach5.jpg);
-    background-size:cover;background-position:center;background-attachment:fixed;
+    font-family:'Inter',sans-serif;
+    background-color:#F6F8FB;
+    background-image:radial-gradient(1100px 520px at 50% -140px,#E6EEFD 0%,rgba(230,238,253,0) 70%);
+    background-repeat:no-repeat;background-attachment:fixed;
     color:var(--text);min-height:100vh;overflow-x:hidden;
 }
-body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);pointer-events:none;z-index:0}
+/* Kifuniko cha giza kiliondolewa pamoja na picha ya mandhari. */
 .wrap{position:relative;z-index:1}
 
 /* ── NAV ── */
@@ -80,21 +89,21 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
     padding:18px 28px;background:var(--surface2);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
     border-bottom:1px solid var(--border2);position:sticky;top:0;z-index:50;
 }
-.nav-brand{display:flex;align-items:center;gap:10px;font-family:'Syne',sans-serif;font-weight:800;font-size:17px}
+.nav-brand{display:flex;align-items:center;gap:10px;font-family:'Inter',sans-serif;font-weight:800;font-size:17px}
 .nav-brand img{width:38px;height:38px;border-radius:9px;object-fit:cover}
 .nav-actions{display:flex;gap:10px;align-items:center}
 .lang-toggle{display:flex;background:var(--surface2);border:1px solid var(--border2);border-radius:20px;padding:3px;gap:2px}
 .lang-btn{
     border:none;background:transparent;color:var(--text-dim);font-size:11.5px;font-weight:700;
-    padding:6px 12px;border-radius:16px;cursor:pointer;transition:all 0.2s;font-family:'DM Sans',sans-serif;
+    padding:6px 12px;border-radius:16px;cursor:pointer;transition:all 0.2s;font-family:'Inter',sans-serif;
 }
-.lang-btn.active{background:var(--accent);color:#04231a}
+.lang-btn.active{background:var(--accent);color:#fff}
 .btn{
     display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:10px;
     font-weight:700;font-size:13.5px;cursor:pointer;border:none;text-decoration:none;transition:all 0.2s;
-    font-family:'DM Sans',sans-serif;
+    font-family:'Inter',sans-serif;
 }
-.btn-primary{background:var(--accent);color:#04231a}
+.btn-primary{background:var(--accent);color:#fff}
 .btn-primary:hover{filter:brightness(1.1);transform:translateY(-1px)}
 .btn-outline{background:transparent;color:var(--text);border:1px solid var(--border)}
 .btn-outline:hover{background:var(--surface2);border-color:var(--accent)}
@@ -108,9 +117,16 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
     padding:7px 16px;border-radius:30px;font-size:12.5px;color:var(--accent);margin-bottom:22px;
 }
 .hero h1{
-    font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(28px,5vw,48px);line-height:1.15;margin-bottom:18px;
+    font-family:'Inter',sans-serif;font-weight:800;font-size:clamp(28px,5vw,48px);line-height:1.15;margin-bottom:18px;
 }
-.hero h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero h1{color:var(--text)}
+/* Sehemu ya kuangaziwa PEKEE ndiyo yenye rangi - siyo kichwa chote.
+   Selector ya zamani (.hero h1 span) iligusa span zote mbili.
+   @supports inalinda forced-colors: color:transparent ingeufuta. */
+.hero h1 span.highlight{color:var(--accent)}
+@supports (background-clip:text) and (not (forced-colors:active)){
+  .hero h1 span.highlight{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+}
 .hero p{color:var(--text-dim);font-size:15.5px;line-height:1.75;max-width:620px;margin:0 auto 32px}
 .hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
 .hero-actions .btn{padding:14px 28px;font-size:14.5px}
@@ -123,14 +139,14 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
     background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
     border:1px solid var(--border2);border-radius:var(--radius);padding:18px 14px;text-align:center;
 }
-.stat-card .num{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:var(--accent)}
+.stat-card .num{font-family:'Inter',sans-serif;font-weight:800;font-size:22px;color:var(--accent)}
 .stat-card .lbl{font-size:11.5px;color:var(--text-dim);margin-top:4px}
 
 /* ── FEATURES ── */
 .section{max-width:1100px;margin:0 auto;padding:20px 24px 80px}
 .section-head{text-align:center;margin-bottom:44px}
 .section-head .eyebrow{color:var(--accent2);font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px}
-.section-head h2{font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(22px,3.5vw,32px)}
+.section-head h2{font-family:'Inter',sans-serif;font-weight:800;font-size:clamp(22px,3.5vw,32px)}
 .section-head p{color:var(--text-dim);font-size:14px;margin-top:10px;max-width:520px;margin-left:auto;margin-right:auto}
 
 .features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
@@ -142,9 +158,9 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
 .feature-icon{
     width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:18px;margin-bottom:16px;
 }
-.feature-icon.g{background:rgba(7,247,147,0.15);color:var(--accent)}
-.feature-icon.b{background:rgba(63,199,253,0.15);color:var(--accent2)}
-.feature-icon.o{background:rgba(255,107,53,0.15);color:var(--accent3)}
+.feature-icon.g{background:#EAF0FE;color:var(--accent)}
+.feature-icon.b{background:#E3F4F2;color:var(--accent4)}
+.feature-icon.o{background:#FBEDE5;color:var(--accent3)}
 .feature-card h3{font-size:15.5px;font-weight:700;margin-bottom:8px}
 .feature-card p{color:var(--text-dim);font-size:13px;line-height:1.65}
 
@@ -153,15 +169,15 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
 .step-card{position:relative;padding:24px 18px;text-align:center}
 .step-num{
     width:38px;height:38px;border-radius:50%;background:var(--surface);border:1px solid var(--border);
-    display:grid;place-items:center;margin:0 auto 14px;font-family:'Space Mono',monospace;font-weight:700;color:var(--accent);
+    display:grid;place-items:center;margin:0 auto 14px;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent);
 }
 .step-card h4{font-size:14px;font-weight:700;margin-bottom:6px}
 .step-card p{font-size:12.5px;color:var(--text-dim);line-height:1.6}
 
 /* ── PRICING / SUBSCRIPTION PLANS ── */
 .pricing-note{
-    text-align:center;font-size:12.5px;color:var(--accent2);background:rgba(63,199,253,0.10);
-    border:1px solid rgba(63,199,253,0.25);display:inline-flex;gap:8px;align-items:center;
+    text-align:center;font-size:12.5px;color:var(--accent2);background:#EAF0FE;
+    border:1px solid #C2D5FB;display:inline-flex;gap:8px;align-items:center;
     padding:7px 16px;border-radius:30px;margin:0 auto 30px;
 }
 .pricing-note-wrap{text-align:center}
@@ -172,14 +188,14 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
     transition:transform 0.25s,border-color 0.25s;display:flex;flex-direction:column;
 }
 .price-card:hover{transform:translateY(-4px);border-color:var(--accent)}
-.price-card.featured{border-color:var(--accent);background:rgba(7,247,147,0.08)}
+.price-card.featured{border-color:var(--accent);background:#F4F8FF}
 .price-popular{
-    position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--accent);color:#04231a;
+    position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;
     font-size:10.5px;font-weight:800;padding:5px 14px;border-radius:20px;text-transform:uppercase;letter-spacing:0.5px;
 }
-.price-plan-name{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;margin-bottom:6px}
-.price-amount{font-family:'Syne',sans-serif;font-weight:800;font-size:30px;color:var(--accent);margin-bottom:2px}
-.price-amount span{font-size:13px;color:var(--text-dim);font-weight:400;font-family:'DM Sans',sans-serif}
+.price-plan-name{font-family:'Inter',sans-serif;font-weight:800;font-size:18px;margin-bottom:6px}
+.price-amount{font-family:'Inter',sans-serif;font-weight:800;font-size:30px;color:var(--accent);margin-bottom:2px}
+.price-amount span{font-size:13px;color:var(--text-dim);font-weight:400;font-family:'Inter',sans-serif}
 .price-billed{font-size:11.5px;color:var(--text-muted);margin-bottom:20px}
 .price-features{list-style:none;margin:0 0 26px;padding:0;flex:1}
 .price-features li{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text-dim);padding:7px 0;border-bottom:1px solid var(--border2)}
@@ -204,8 +220,7 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
 .logo-slide{display:flex;width:fit-content;align-items:center;animation:tembeaLogo 26s linear infinite;will-change:transform;}
 .logo-slide img{
     height:34px;width:auto;margin:0 26px;flex-shrink:0;display:block;
-    filter:drop-shadow(0 2px 8px rgba(0,0,0,0.35));
-    opacity:0.92;transition:opacity 0.2s,transform 0.2s;
+    opacity:0.95;transition:opacity 0.2s,transform 0.2s;
 }
 .logo-slide img:hover{opacity:1;transform:scale(1.06)}
 @keyframes tembeaLogo{from{transform:translateX(0)}to{transform:translateX(-25%)}}
@@ -213,31 +228,31 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
 /* ── FINAL CTA ── */
 .cta-section{
     max-width:760px;margin:0 auto 80px;padding:46px 32px;text-align:center;
-    background:linear-gradient(135deg,rgba(7,247,147,0.12),rgba(63,199,253,0.10));
-    border:1px solid var(--border2);border-radius:20px;
+    background:linear-gradient(135deg,#EAF0FE,#F4F8FF);
+    border:1px solid #C2D5FB;border-radius:20px;
 }
-.cta-section h2{font-family:'Syne',sans-serif;font-weight:800;font-size:24px;margin-bottom:12px}
+.cta-section h2{font-family:'Inter',sans-serif;font-weight:800;font-size:24px;margin-bottom:12px}
 .cta-section p{color:var(--text-dim);font-size:14px;margin-bottom:24px}
 
 /* ── DASHBOARD PREVIEW MOCKUP ── */
 .preview-wrap{
     max-width:1000px;margin:0 auto;background:var(--surface);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
-    border:1px solid var(--border2);border-radius:20px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,0.35);
+    border:1px solid var(--border2);border-radius:20px;padding:16px;box-shadow:0 20px 60px rgba(20,27,35,0.10);
 }
 .preview-topbar{display:flex;align-items:center;gap:7px;padding:6px 10px 14px}
-.preview-topbar span{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,0.25)}
+.preview-topbar span{width:11px;height:11px;border-radius:50%;background:#DFE5EE}
 .preview-body{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
 .preview-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 .preview-stat{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:14px}
-.preview-stat .p-num{font-family:'Syne',sans-serif;font-weight:800;font-size:19px;color:var(--accent)}
+.preview-stat .p-num{font-family:'Inter',sans-serif;font-weight:800;font-size:19px;color:var(--accent)}
 .preview-stat .p-lbl{font-size:10.5px;color:var(--text-dim);margin-top:3px}
 .preview-chart{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:16px;display:flex;align-items:flex-end;gap:8px;height:130px}
 .preview-chart .bar{flex:1;background:linear-gradient(180deg,var(--accent),var(--accent2));border-radius:4px 4px 0 0;opacity:0.85}
 .preview-list{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .preview-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding-bottom:9px;border-bottom:1px dashed var(--border2)}
 .preview-row:last-child{border-bottom:none;padding-bottom:0}
-.preview-row .code{font-family:'Space Mono',monospace;color:var(--text-dim)}
-.preview-row .ok{color:var(--accent);font-weight:700;font-size:10.5px;background:rgba(7,247,147,0.15);padding:2px 8px;border-radius:20px}
+.preview-row .code{font-family:'JetBrains Mono',monospace;color:var(--text-dim)}
+.preview-row .ok{color:var(--good);font-weight:700;font-size:10.5px;background:var(--good-soft);padding:2px 8px;border-radius:20px}
 @media(max-width:700px){.preview-body{grid-template-columns:1fr}}
 
 /* ── TRUST BADGES ── */
@@ -256,7 +271,7 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
 .contact-row{display:flex;align-items:center;gap:14px}
 .contact-row .c-icon{
     width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-size:16px;flex-shrink:0;
-    background:rgba(7,247,147,0.15);color:var(--accent);
+    background:#EAF0FE;color:var(--accent);
 }
 .contact-row .c-text .c-lbl{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px}
 .contact-row .c-text a, .contact-row .c-text span{color:var(--text);font-weight:700;font-size:14.5px;text-decoration:none}
@@ -264,11 +279,11 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
 .map-wrap{border-radius:var(--radius);overflow:hidden;border:1px solid var(--border2);min-height:280px;position:relative}
 .map-wrap iframe{width:100%;height:100%;min-height:280px;border:0;filter:grayscale(0.15) contrast(1.05);display:block}
 .map-fallback{
-    position:absolute;bottom:10px;right:10px;background:rgba(13,27,23,0.85);backdrop-filter:blur(8px);
+    position:absolute;bottom:10px;right:10px;background:rgba(255,255,255,0.94);backdrop-filter:blur(8px);
     color:var(--text);font-size:11.5px;font-weight:600;padding:7px 12px;border-radius:8px;
     text-decoration:none;display:flex;align-items:center;gap:6px;border:1px solid var(--border2);transition:background 0.2s;
 }
-.map-fallback:hover{background:rgba(7,247,147,0.25);color:var(--accent)}
+.map-fallback:hover{background:#EAF0FE;color:var(--accent)}
 @media(max-width:700px){.contact-grid{grid-template-columns:1fr}}
 
 /* ── FAQ (MASWALI) ── */
@@ -278,7 +293,7 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
     border:1px solid var(--border2);border-radius:14px;margin-bottom:12px;overflow:hidden;
     transition:transform 0.25s,border-color 0.25s,box-shadow 0.25s;
 }
-.faq-item:hover{transform:translateX(4px);border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,0.25)}
+.faq-item:hover{transform:translateX(4px);border-color:var(--accent);box-shadow:0 8px 24px rgba(20,27,35,0.08)}
 .faq-q{
     display:flex;align-items:center;justify-content:space-between;gap:14px;
     padding:18px 22px;cursor:pointer;font-weight:700;font-size:14.5px;user-select:none;
@@ -366,6 +381,8 @@ body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,0.30);point
     .hero-actions{flex-direction:column}
     .hero-actions .btn{width:100%;justify-content:center}
     .stats{grid-template-columns:repeat(2,1fr)}
+    /* Kadi ya tano ingebaki peke yake upande wa kushoto. */
+    .stats .stat-card:last-child{grid-column:1/-1}
     .steps{grid-template-columns:1fr}
     .logo-slide img{height:22px;margin:0 16px}
 }

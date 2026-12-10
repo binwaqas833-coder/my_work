@@ -129,11 +129,11 @@ function onyeshaHitilafuVocha($ujumbe, $lang_code, $kamusi) {
     http_response_code(400);
     echo "<!DOCTYPE html><html lang='" . $lang_code . "'><head><meta charset='UTF-8'><title>" . $kamusi[$lang_code]['hitilafu'] . "</title>
     <meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
-    <body style='font-family:Arial,sans-serif;text-align:center;padding:60px 20px;background:#f4f4f4;'>
+    <body style='font-family:Inter,system-ui,-apple-system,sans-serif;text-align:center;padding:60px 20px;background:#F6F8FB;'>
     <div style='background:#fff;max-width:420px;margin:0 auto;padding:30px;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,0.1);'>
-    <h2 style='color:#d32f2f;'>⚠️ " . $kamusi[$lang_code]['hitilafu'] . "</h2>
-    <p style='color:#444;line-height:1.6;'>" . htmlspecialchars($ujumbe) . "</p>
-    <a href='index_backup.php' style='display:inline-block;margin-top:14px;padding:10px 20px;background:#1f8a3d;color:#fff;border-radius:8px;text-decoration:none;'> " . $kamusi[$lang_code]['rudi_nyuma'] . "</a>
+    <h2 style='color:#B42318;'>⚠️ " . $kamusi[$lang_code]['hitilafu'] . "</h2>
+    <p style='color:#3A4552;line-height:1.6;'>" . htmlspecialchars($ujumbe) . "</p>
+    <a href='index_backup.php' style='display:inline-block;margin-top:14px;padding:10px 20px;background:#2450C4;color:#fff;border-radius:8px;text-decoration:none;'> " . $kamusi[$lang_code]['rudi_nyuma'] . "</a>
     </div></body></html>";
     exit();
 }
@@ -187,6 +187,54 @@ if ($voucher['status'] === 'used') {
 if ($voucher['status'] === 'expired') {
     ongezaJaribioLisilofanikiwa($conn, $kitambulisho_mteja);
     onyeshaHitilafuVocha($msg[$lang]['imeisha_muda'], $lang, $msg);
+}
+
+// ── 3b. VOCHA ISIYOSIMAMIWA NA MALIPO ──
+// Tukio la 2026-10-28 lilitoa vocha 1,388 kwa miamala ambayo Snippe
+// inathibitisha HAIKULIPWA; 1,315 zilibaki 'unused'. Zisipozuiwa,
+// yeyote aliyepewa kodi hizo anapata intaneti ya bure.
+//
+// MUHIMU KWA HAKI: tunazuia zile ZILIZOTHIBITISHWA PEKEE
+// (confidence='confirmed'), na HATUGUSI vocha ya mteja aliyelipa kweli.
+// Mteja aliyelipa na kuzuiwa kimakosa anaambiwa awasiliane na msaada -
+// HATUMWAMBII "vocha haipo", kwa sababu anaweza kuwa na haki halali.
+//
+// try/catch: jedwali likiwa halipo, vocha inapita kama zamani (hatari
+// inayojulikana - angalia REPORT.md).
+try {
+    $dq = $conn->prepare(
+        "SELECT net_amount, gateway_status
+           FROM transaction_disputes
+          WHERE transaction_id = ? AND resolved_at IS NULL AND confidence = 'confirmed'
+          LIMIT 1"
+    );
+    $tid_ya_vocha = (string)($voucher['transaction_id'] ?? '');
+    if ($tid_ya_vocha !== '') {
+        $dq->bind_param("s", $tid_ya_vocha);
+        $dq->execute();
+        $mashaka = $dq->get_result()->fetch_assoc();
+        $dq->close();
+
+        if ($mashaka) {
+            logSystemError($conn, 'unganisha_vocha.php',
+                'Vocha isiyosimamiwa na malipo imezuiwa kutumika.',
+                ['user_id'   => (int)$voucher['user_id'],
+                 'router_id' => (int)$voucher['router_id'],
+                 'context'   => ['voucher_code'    => $kodi_vocha,
+                                 'transaction_id'  => $tid_ya_vocha,
+                                 'hali_ya_gateway' => $mashaka['gateway_status']]]);
+
+            ongezaJaribioLisilofanikiwa($conn, $kitambulisho_mteja);
+            onyeshaHitilafuVocha(
+                'Vocha hii imezuiwa kwa ukaguzi wa malipo. Kama ulilipa kweli, '
+                . 'tafadhali wasiliana na msaada na uwe na ushahidi wa malipo yako - '
+                . 'haki yako itarejeshwa.', $lang, $msg);
+        }
+    } else {
+        $dq->close();
+    }
+} catch (\Throwable $e) {
+    // Jedwali la mashaka halipo - endelea kama zamani.
 }
 
 $reseller_id_halisi = (int)$voucher['user_id'];
@@ -264,12 +312,15 @@ if ($login_njia === 'redirect') {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?php echo $msg[$lang]['umeunganishwa']; ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-    body{font-family:Arial,sans-serif;background:#f4f4f4;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:20px;}
+    body{font-family:Inter,system-ui,-apple-system,sans-serif;background:#F6F8FB;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;padding:20px;}
     .card{background:#fff;max-width:400px;width:100%;padding:34px 28px;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,0.12);text-align:center;}
     .icon{font-size:54px;margin-bottom:12px;}
-    h2{margin:0 0 10px;color:#1f8a3d;}
-    p{color:#444;line-height:1.6;font-size:14px;}
+    h2{margin:0 0 10px;color:#0B5C37;}
+    p{color:#3A4552;line-height:1.6;font-size:14px;}
 </style>
 </head>
 <body>

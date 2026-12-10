@@ -30,6 +30,8 @@ include 'login_signup.php';
 require_once 'snippe_client.php';
 require_once 'payment_helper.php';
 require_once 'subscription_helper.php';
+require_once 'ppp_payment_helper.php';   // PPPoE - rejea zinaanza 'PPP-'
+require_once 'sms_helper.php';           // SMS ya uthibitisho (Kliqo)
 require_once 'payout_helper.php';
 require_once 'error_logger.php';
 
@@ -98,11 +100,29 @@ if (strncmp($aina, 'payment.', 8) === 0) {
     $external_id = trim((string)($metadata['transaction_id'] ?? ''));
 
     if ($external_id === '' && $snippe_ref !== '') {
-        $q = $conn->prepare("SELECT transaction_id FROM payment_transactions WHERE gateway_reference = ? LIMIT 1");
+        // Muamala MMOJA anaweza kuwa amekwisha dai malipo haya (mteja
+        // alibonyeza "Lipa" mara mbili). Huyo ndiye mmiliki halali - siyo
+        // "wa kwanza tuliyemkuta", ambaye LIMIT 1 bila ORDER BY humpa
+        // MySQL uhuru wa kuchagua tofauti kila mara.
+        $q = $conn->prepare("SELECT transaction_id FROM gateway_payment_claims WHERE gateway_reference = ? LIMIT 1");
         $q->bind_param("s", $snippe_ref);
         $q->execute();
         if ($row = $q->get_result()->fetch_assoc()) $external_id = $row['transaction_id'];
         $q->close();
+
+        if ($external_id === '') {
+            // Bado hakuna aliyedai - chukua rekodi ya KWANZA kwa muda.
+            // completeVoucherPayment() ndiyo itakayoamua mmiliki kwa njia
+            // ya atomic; hapa tunahitaji tu mahali pa kuanzia.
+            $q = $conn->prepare(
+                "SELECT transaction_id FROM payment_transactions
+                  WHERE gateway_reference = ? ORDER BY created_at ASC, id ASC LIMIT 1"
+            );
+            $q->bind_param("s", $snippe_ref);
+            $q->execute();
+            if ($row = $q->get_result()->fetch_assoc()) $external_id = $row['transaction_id'];
+            $q->close();
+        }
 
         if ($external_id === '') {
             $q2 = $conn->prepare("SELECT payment_transaction_id FROM subscriptions WHERE gateway_reference = ? LIMIT 1");
@@ -120,16 +140,96 @@ if (strncmp($aina, 'payment.', 8) === 0) {
         webhookJibu(200, ['received' => true, 'message' => 'Rejea haitambuliki hapa.']);
     }
 
-    // Hifadhi reference ya Snippe (ya kunukuu kwa support yao)
-    if ($snippe_ref !== '') {
-        if (strncmp($external_id, 'SUB-', 4) === 0) {
-            $g = $conn->prepare("UPDATE subscriptions SET gateway_reference=? WHERE payment_transaction_id=?");
-        } else {
-            $g = $conn->prepare("UPDATE payment_transactions SET gateway_reference=? WHERE transaction_id=?");
+    // ══════════════════════════════════════════════════════════════
+    //  PPPoE  —  rejea zetu zinaanza 'PPP-'
+    // ══════════════════════════════════════════════════════════════
+    // Inakaa KABLA ya kuhifadhi reference na kabla ya njia ya vocha
+    // kwa sababu PPPoE haitumii payment_transactions kabisa: UPDATE
+    // ya chini ingekuwa ya bure, na completeVoucherPayment() haina
+    // mteja wa kumpa siku.
+    //
+    // HII NDIYO NJIA PEKEE ambayo malipo ya lango huongeza siku za
+    // PPPoE. Hakuna ukurasa unaoweza kuifanya - somo la
+    // retry_payment.php, pale kukamilisha malipo yasiyolipwa kwa
+    // mkono kulizalisha TSh 2.24M ya hewa.
+    if (strncmp($external_id, 'PPP-', 4) === 0) {
+
+        if (!$ni_mafanikio) {
+            // 'failed' hapa ina maana moja: MTEJA HAKULIPA.
+            $m = pppPataMalipoKwaRef($conn, $external_id);
+            if ($m) {
+                pppMarkMalipoFailed($conn, (int) $m['user_id'], (int) $m['id'],
+                    mb_substr('Malipo hayakukamilika: '
+                        . ($data['failure_reason'] ?? $aina), 0, 255));
+            }
+            webhookJibu(200, ['received' => true]);
         }
-        $g->bind_param("ss", $snippe_ref, $external_id);
-        $g->execute();
-        $g->close();
+
+        // Kiasi kinapitishwa kama lango lilivyosema; pppKamilishaKwaLango()
+        // inaukaguzi. Saini inathibitisha CHANZO, siyo KIASI.
+        $kiasi_cha_gateway = isset($data['amount']['value'])
+            ? (float) $data['amount']['value']
+            : (isset($data['amount']) && is_numeric($data['amount'])
+                ? (float) $data['amount'] : null);
+        $sarafu = strtoupper((string) ($data['amount']['currency'] ?? $data['currency'] ?? 'TZS'));
+
+        try {
+            $r = pppKamilishaKwaLango($conn, $external_id, $snippe_ref,
+                                      $kiasi_cha_gateway, $sarafu);
+        } catch (\Throwable $e) {
+            // Lisitupe 500: webhook isiyojibu 2xx huanzisha mzunguko
+            // wa Snippe wa kujaribu tena, na jaribio la pili
+            // litakutana na hali ileile.
+            logSystemError($conn, 'snippe_webhook.php',
+                'PPPoE: kukamilisha kumeshindikana: ' . $e->getMessage(),
+                ['context' => ['order_ref' => $external_id, 'snippe_ref' => $snippe_ref]]);
+            webhookJibu(200, ['received' => true, 'message' => 'Imeandikwa kwa ukaguzi.']);
+        }
+
+        // amount_mismatch: pesa IMEINGIA lakini kiasi kinatofautiana.
+        // Haikukamilishwa (siku zingekuwa za bure) wala haikuitwa
+        // 'failed' (mteja ALILIPA). Mtu LAZIMA aiangalie.
+        if ($r['hali'] === 'amount_mismatch' || $r['hali'] === 'failed'
+            || $r['hali'] === 'not_found') {
+            logSystemError($conn, 'snippe_webhook.php',
+                'PPPoE: ' . $r['hali'] . ' - ' . $r['ujumbe'],
+                ['context' => ['order_ref' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        } elseif ($r['hali'] === 'completed' && !empty($r['ujumbe'])
+                  && $r['ujumbe'] !== 'Siku zimeongezwa.'
+                  && $r['ujumbe'] !== 'Yalikwisha kamilika.') {
+            // Siku zimeongezwa lakini router haijarekebishwa. Mteja
+            // AMELIPA - hili ni onyo la kusawazisha, siyo hasara.
+            logSystemError($conn, 'snippe_webhook.php',
+                'PPPoE: siku zimeongezwa lakini router haijarekebishwa: ' . $r['ujumbe'],
+                ['context' => ['order_ref' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        }
+
+        webhookJibu(200, ['received' => true, 'hali' => $r['hali']]);
+    }
+
+    // Hifadhi reference ya Snippe (ya kunukuu kwa support yao)
+    //
+    // try/catch: uq_completed_gateway_ref inakataa reference moja kuwa na
+    // miamala miwili 'completed'. Rekodi iliyokamilishwa bila reference
+    // (mfano admin alibonyeza "Kukamilisha") ikipokea reference ya malipo
+    // ambayo tayari yana muamala mwingine uliokamilika, UPDATE hii
+    // inakataliwa - na hilo ni SAHIHI. Lakini lisitupe 500: webhook
+    // isiyojibu 2xx huanzisha mzunguko wa Snippe wa kujaribu tena.
+    if ($snippe_ref !== '') {
+        try {
+            if (strncmp($external_id, 'SUB-', 4) === 0) {
+                $g = $conn->prepare("UPDATE subscriptions SET gateway_reference=? WHERE payment_transaction_id=?");
+            } else {
+                $g = $conn->prepare("UPDATE payment_transactions SET gateway_reference=? WHERE transaction_id=?");
+            }
+            $g->bind_param("ss", $snippe_ref, $external_id);
+            $g->execute();
+            $g->close();
+        } catch (\Throwable $e) {
+            logSystemError($conn, 'snippe_webhook.php',
+                'Imeshindikana kuhifadhi reference ya Snippe: ' . $e->getMessage(),
+                ['context' => ['transaction_id' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        }
     }
 
     if (strncmp($external_id, 'SUB-', 4) === 0) {
@@ -143,7 +243,48 @@ if (strncmp($aina, 'payment.', 8) === 0) {
     }
 
     if ($ni_mafanikio) {
-        $res = completeVoucherPayment($conn, $external_id);
+
+        // ── KIASI LAZIMA KILINGANE ──
+        // Saini halali inathibitisha kuwa TUKIO limetoka Snippe. HAITHIBITISHI
+        // kuwa kiasi kilicholipwa ni kile tulichoomba. Bila ukaguzi huu, malipo
+        // ya TSh 1,000 kwenye muamala wa TSh 50,000 yangetoa vocha ya 50,000 na
+        // kumkopesha mmiliki net ya 50,000 - pesa ambayo haikuwahi kuingia.
+        //
+        // Mkopo unakokotolewa kutoka payment_transactions.amount (YETU), hivyo
+        // tofauti yoyote ni hasara ya kweli. Tunaiweka kama deni la ukaguzi
+        // badala ya kuikamilisha au kuiita 'failed' - pesa IMEINGIA, kiasi tu
+        // ndicho kinachotofautiana, na mtu LAZIMA aiangalie.
+        $kiasi_cha_gateway = isset($data['amount']['value'])
+            ? (float)$data['amount']['value']
+            : (isset($data['amount']) && is_numeric($data['amount']) ? (float)$data['amount'] : null);
+
+        $sarafu = strtoupper((string)($data['amount']['currency'] ?? $data['currency'] ?? 'TZS'));
+
+        $q = $conn->prepare("SELECT amount FROM payment_transactions WHERE transaction_id=? LIMIT 1");
+        $q->bind_param("s", $external_id);
+        $q->execute();
+        $tarajiwa = $q->get_result()->fetch_assoc();
+        $q->close();
+
+        if ($tarajiwa && $kiasi_cha_gateway !== null
+            && (abs((float)$tarajiwa['amount'] - $kiasi_cha_gateway) > 0.01 || $sarafu !== 'TZS')) {
+
+            logSystemError($conn, 'snippe_webhook.php',
+                'KIASI HAKILINGANI: webhook inasema ' . $kiasi_cha_gateway . ' ' . $sarafu
+                . ' lakini muamala ni ' . $tarajiwa['amount'] . ' TZS. Haikukamilishwa.',
+                ['context' => ['transaction_id'    => $external_id,
+                               'snippe_ref'        => $snippe_ref,
+                               'kiasi_cha_gateway' => $kiasi_cha_gateway,
+                               'kiasi_tarajiwa'    => (float)$tarajiwa['amount'],
+                               'sarafu'            => $sarafu]]);
+
+            markTransactionPaidPendingVoucher($conn, $external_id,
+                'Kiasi cha webhook hakilingani na muamala - inahitaji ukaguzi wa mkono.');
+
+            webhookJibu(200, ['received' => true, 'message' => 'Kiasi hakilingani - kimewekwa kwa ukaguzi.']);
+        }
+
+        $res = completeVoucherPayment($conn, $external_id, UTHIBITISHO_WEBHOOK);
 
         // Pesa ipo kwetu lakini vocha haijatoka. SIYO mwisho wa safari:
         // muamala umewekwa 'paid_pending_voucher' na retry_pending_vouchers.php
@@ -152,6 +293,11 @@ if (strncmp($aina, 'payment.', 8) === 0) {
             logSystemError($conn, 'snippe_webhook.php',
                 'Malipo yamepokelewa lakini vocha bado haijatolewa (itajaribiwa tena): ' . $res['message'],
                 ['context' => ['transaction_id' => $external_id, 'snippe_ref' => $snippe_ref]]);
+        } elseif ($res['status'] === 'duplicate') {
+            // Mteja alibonyeza "Lipa" mara mbili na Snippe wakarudisha
+            // reference ile ile; vocha ilikwisha tolewa kwenye rekodi
+            // mwenzake. Hakuna hatua - na MUHIMU: hakuna mkopo wa pili
+            // kwa reseller. Tunakubali kimya kimya.
         } elseif ($res['status'] === 'failed') {
             // Haitokei kwa muamala uliolipiwa (mfano: transaction_id haipo
             // kwenye database kabisa). Ni ishara ya tatizo kubwa la data.
