@@ -60,19 +60,103 @@ function startTrialSubscription($conn, $user_id): bool
 }
 
 /**
+ * Je, safu `subscription_plans.has_pppoe` ipo?
+ *
+ * Migration huchelewa kukimbia kwenye seva hii (mfano
+ * 2026-10-31_opening_baselines.sql haijawahi kukimbia hadi leo), na
+ * mysqli iko STRICT - swali kwa safu isiyokuwepo HUTUPA exception,
+ * siyo kurudisha false. Bila ukaguzi huu, migration iliyochelewa
+ * ingezima dashibodi ya KILA reseller, siyo PPPoE pekee.
+ *
+ * Inaulizwa mara MOJA kwa request (static).
+ */
+function _pppoeSafuIpo($conn): bool
+{
+    static $ipo = null;
+    if ($ipo !== null) return $ipo;
+    try {
+        $r   = $conn->query("SHOW COLUMNS FROM subscription_plans LIKE 'has_pppoe'");
+        $ipo = ($r instanceof mysqli_result) && $r->num_rows > 0;
+    } catch (Throwable $e) {
+        $ipo = false;
+    }
+    return $ipo;
+}
+
+/**
+ * Je, reseller huyu anaruhusiwa PPPoE?
+ *
+ * PPPoE si kipengele cha kila mtu - kinafunguliwa na plan yenye
+ * has_pppoe=1 (kwa sasa Tech-Max pekee, Tsh 350,000/mwaka).
+ *
+ * MUHIMU - HII NDIYO LANGO HALISI, siyo kuficha menyu. Kuficha kiungo
+ * kunamzuia asiyejua; mtu akiandika ppp_customers.php kwenye URL bar
+ * lazima azuiwe hapa hapa. Kila ukurasa wa PPPoE unaita
+ * hakikishaPppoe() kabla ya kutoa output yoyote.
+ *
+ * - Admin: ruhusa kila wakati (kama ilivyo kwenye gate ya dashibodi).
+ * - trial: HAPANA - trial haina plan_id, ni router moja tu.
+ * - grace: NDIYO - plan bado ni yake, muda tu ndio umepita kidogo.
+ *          Hii inalingana na user_dashboard.php inayoruhusu 'grace'.
+ * - expired / no_subscription: HAPANA.
+ */
+function pppoeInaruhusiwa($conn, $user_id, bool $is_admin = false): bool
+{
+    if ($is_admin) return true;
+
+    $hali = getSubscriptionStatus($conn, (int) $user_id);
+
+    if (!in_array($hali['status'], ['active', 'grace'], true)) return false;
+
+    return !empty($hali['has_pppoe']);
+}
+
+/**
+ * Lango la ukurasa wa PPPoE. Huita exit() endapo hairuhusiwi.
+ *
+ * $json = true kwa endpoint zinazorudisha JSON (ppp_malipo_status.php):
+ * redirect ingeharibu fetch() ya JavaScript - inahitaji JSON yenye
+ * status 403, siyo HTML ya ukurasa wa kuboresha plan.
+ */
+function hakikishaPppoe($conn, $user_id, bool $is_admin = false, bool $json = false): void
+{
+    if (pppoeInaruhusiwa($conn, $user_id, $is_admin)) return;
+
+    if ($json) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'hali'   => 'kosa',
+            'ujumbe' => 'PPPoE inahitaji plan ya Tech-Max.',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    header('Location: ppp_upgrade.php');
+    exit;
+}
+
+/**
  * Pata hali ya sasa ya subscription ya reseller huyu, ikifanya
  * "lazy transition" endapo muda umepita tangu mara ya mwisho
  * ilipoangaliwa.
  *
- * @return array{status:string, plan_name:?string, max_routers:int, expires_at:?string, grace_until:?string}
+ * @return array{status:string, plan_name:?string, max_routers:int, expires_at:?string, grace_until:?string, has_pppoe:bool}
  */
 function getSubscriptionStatus($conn, $user_id): array
 {
     $user_id = (int)$user_id;
 
+    // has_pppoe inaweza kukosekana endapo migration
+    // 2026-12-10_pppoe_plan_gate.sql bado haijakimbia. Tukiiuliza bila
+    // kuangalia, mysqli (STRICT) ingetupa exception na dashibodi NZIMA
+    // ingekuwa ukurasa mtupu. Ikikosekana, PPPoE inabaki imefungwa -
+    // ndiyo hali salama.
+    $ppp_col = _pppoeSafuIpo($conn) ? 'p.has_pppoe' : '0 AS has_pppoe';
+
     $stmt = $conn->prepare(
         "SELECT s.id, s.status, s.expires_at, s.grace_until, s.plan_id,
-                p.plan_name, p.max_routers
+                p.plan_name, p.max_routers, $ppp_col
          FROM subscriptions s
          LEFT JOIN subscription_plans p ON p.id = s.plan_id
          WHERE s.user_id = ?
@@ -86,7 +170,7 @@ function getSubscriptionStatus($conn, $user_id): array
     if (!$row) {
         // Hakuna subscription kabisa (haipaswi kutokea kwa reseller
         // aliye-approved kwa njia ya kawaida, lakini tunajilinda).
-        return ['status' => 'no_subscription', 'plan_name' => null, 'max_routers' => 0, 'expires_at' => null, 'grace_until' => null];
+        return ['status' => 'no_subscription', 'plan_name' => null, 'max_routers' => 0, 'expires_at' => null, 'grace_until' => null, 'has_pppoe' => false];
     }
 
     $now = time();
@@ -118,6 +202,7 @@ function getSubscriptionStatus($conn, $user_id): array
         'max_routers' => $max_routers,
         'expires_at'  => $row['expires_at'],
         'grace_until' => $row['grace_until'],
+        'has_pppoe'   => !empty($row['has_pppoe']),
     ];
 }
 

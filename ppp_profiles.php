@@ -22,6 +22,13 @@
 session_start();
 include 'auth_check.php';
 include 'login_signup.php';
+require_once 'subscription_helper.php';
+
+// ── LANGO LA PLAN: PPPoE ni kipengele cha Tech-Max ──
+// Kuficha kiungo kwenye menyu HAKUTOSHI - mtu anaweza kuandika
+// ukurasa huu kwenye URL bar. Ukaguzi halisi ni hapa, kabla ya
+// output yoyote na kabla ya kugusa database au router.
+hakikishaPppoe($conn, (int) $_SESSION['user_id'], (($_SESSION['role'] ?? '') === 'admin'));
 require_once 'routeros_api.class.php';
 require_once 'error_logger.php';
 require_once 'mikrotik_helper.php';

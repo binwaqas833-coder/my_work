@@ -210,4 +210,19 @@ return [
     'auth_art_1' => 'Vouchers that generate themselves',
     'auth_art_2' => 'M-Pesa, Airtel Money, Mixx and HaloPesa',
     'auth_art_3' => '7-day free trial',
+
+    // ── PPPoE: lango la plan (2026-12-10) ──
+    'ppp_upg_kichwa'      => 'PPPoE requires Tech-Max',
+    'ppp_upg_sub'         => 'This feature is on the top plan',
+    'ppp_upg_maelezo'     => 'PPPoE gives you permanent customers with their own accounts - not temporary vouchers. Payments extend days on the same account, and the internet cuts off by itself when time runs out.',
+    'ppp_upg_f1'          => 'Permanent customers with their own username and password',
+    'ppp_upg_f2'          => 'Payments extend days - no new code to generate',
+    'ppp_upg_f3'          => 'Automatic cut-off and reconnection when time expires',
+    'ppp_upg_f4'          => 'Different speed packages at different prices',
+    'ppp_upg_mwaka'       => 'year',
+    'ppp_upg_routers'     => 'routers',
+    'ppp_upg_sasa'        => 'Your current plan:',
+    'ppp_upg_hakuna_plan' => 'No plan',
+    'ppp_upg_boresha'     => 'Upgrade your plan',
+    'ppp_upg_rudi'        => 'Back to dashboard',
 ];

@@ -36,19 +36,59 @@
  */
 
 require_once __DIR__ . '/lang.php';
+// Menyu inahitaji kujua plan ya mtumiaji ili kuficha PPPoE kwa
+// wasiolipia Tech-Max. Faili hii ina function pekee (hakuna output,
+// hakuna $conn inayohitajika wakati wa ku-include).
+require_once __DIR__ . '/subscription_helper.php';
 
 if (!function_exists('h')) {
     function h($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 }
 
 /**
- * Menyu. [kundi => [[url, ikoni, lebo, admin_pekee], ...]]
+ * Menyu. [kundi => [[url, ikoni, lebo, admin_pekee, uwezo?], ...]]
+ *
+ * uwezo (hiari) = kipengele kinachohitaji plan fulani. 'pppoe'
+ * kinaonekana kwa Tech-Max pekee. Kuficha hapa ni UREMBO; lango halisi
+ * liko ndani ya kila ukurasa (hakikishaPppoe()), kwa sababu kiungo
+ * kilichofichwa bado kinafikika kwa kuandika URL.
  *
  * admin_pekee = true inamaanisha reseller HAIONI kabisa. Kwa kampeni
  * za SMS hiyo siyo mapambo: pochi ya Kliqo ni MOJA ya Tech5G, hivyo
  * kampeni ya reseller ingetumia pesa za Tech5G (ona
  * smsCampRuhusaKutuma()).
  */
+/**
+ * Uwezo wa mtumiaji wa sasa, kwa ajili ya kuchuja menyu.
+ *
+ * Inahesabiwa MARA MOJA kwa request. Admin ana kila kitu. Reseller
+ * anapata 'pppoe' endapo plan yake ina has_pppoe=1.
+ *
+ * Ikikosa $conn (ukurasa usiopakia login_signup.php) inarudisha
+ * uwezo mtupu - kipengele kinafichwa badala ya kuvuja.
+ */
+function t5Uwezo(): array
+{
+    static $uwezo = null;
+    if ($uwezo !== null) return $uwezo;
+
+    $is_admin = (($_SESSION['role'] ?? '') === 'admin');
+    if ($is_admin) return $uwezo = ['pppoe' => true];
+
+    $conn = $GLOBALS['conn'] ?? null;
+    $uid  = (int) ($_SESSION['user_id'] ?? 0);
+
+    $ppp = false;
+    if ($uid > 0 && $conn instanceof mysqli && function_exists('pppoeInaruhusiwa')) {
+        try {
+            $ppp = pppoeInaruhusiwa($conn, $uid, false);
+        } catch (Throwable $e) {
+            $ppp = false;   // menyu kamwe isizime ukurasa
+        }
+    }
+    return $uwezo = ['pppoe' => $ppp];
+}
+
 function t5Menu(): array
 {
     return [
@@ -57,8 +97,8 @@ function t5Menu(): array
         ],
         'nav_mtandao' => [
             ['my_mikrotiks.php',  'server',           'nav_routers',      false],
-            ['ppp_customers.php', 'users-rectangle',  'nav_ppp_wateja',   false],
-            ['ppp_profiles.php',  'sliders',          'nav_ppp_profiles', false],
+            ['ppp_customers.php', 'users-rectangle',  'nav_ppp_wateja',   false, 'pppoe'],
+            ['ppp_profiles.php',  'sliders',          'nav_ppp_profiles', false, 'pppoe'],
         ],
         'nav_hotspot' => [
             // SIYO generate_vouchers.php: hiyo ni endpoint ya AJAX
@@ -131,8 +171,12 @@ function t5Head(string $kichwa, string $hapa = '', bool $is_admin = false, array
             <?php foreach (t5Menu() as $kundi => $vitu):
                 // Kundi lenye vitu vya admin pekee linafichwa kabisa
                 // kwa reseller - siyo kuonyesha kichwa cha kundi tupu.
-                $vinavyoonekana = array_filter($vitu, function ($v) use ($is_admin) {
-                    return !$v[3] || $is_admin;
+                $uwezo = t5Uwezo();
+                $vinavyoonekana = array_filter($vitu, function ($v) use ($is_admin, $uwezo) {
+                    if ($v[3] && !$is_admin) return false;          // admin pekee
+                    $hitaji = $v[4] ?? null;                        // plan inahitajika?
+                    if ($hitaji !== null && empty($uwezo[$hitaji])) return false;
+                    return true;
                 });
                 if (!$vinavyoonekana) continue;
             ?>

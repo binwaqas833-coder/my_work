@@ -210,4 +210,19 @@ return [
     'auth_art_1' => 'Vocha zinazotengenezwa zenyewe',
     'auth_art_2' => 'M-Pesa, Airtel Money, Mixx na HaloPesa',
     'auth_art_3' => 'Trial ya siku 7 bila malipo',
+
+    // ── PPPoE: lango la plan (2026-12-10) ──
+    'ppp_upg_kichwa'      => 'PPPoE inahitaji Tech-Max',
+    'ppp_upg_sub'         => 'Kipengele hiki kiko kwenye plan ya juu',
+    'ppp_upg_maelezo'     => 'PPPoE inakupa wateja wa kudumu wenye akaunti zao - siyo vocha za muda. Malipo yanaongeza siku kwenye akaunti ileile, na intaneti inakatika yenyewe muda ukiisha.',
+    'ppp_upg_f1'          => 'Wateja wa kudumu wenye jina na nywila zao',
+    'ppp_upg_f2'          => 'Malipo yanaongeza siku - hakuna kutengeneza msimbo mpya',
+    'ppp_upg_f3'          => 'Kukata na kuwasha kiotomatiki muda ukiisha',
+    'ppp_upg_f4'          => 'Vifurushi vya kasi tofauti kwa bei tofauti',
+    'ppp_upg_mwaka'       => 'mwaka',
+    'ppp_upg_routers'     => 'routers',
+    'ppp_upg_sasa'        => 'Plan yako ya sasa:',
+    'ppp_upg_hakuna_plan' => 'Hakuna plan',
+    'ppp_upg_boresha'     => 'Boresha plan yako',
+    'ppp_upg_rudi'        => 'Rudi kwenye dashibodi',
 ];
