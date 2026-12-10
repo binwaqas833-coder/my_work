@@ -180,7 +180,7 @@ $can_submit = $selected !== null
 // Mwonekano: mpangilio wa pamoja (assets/tech5g.css).
 // Markup ya ndani imebaki ILE ILE - assets/tech5g-bridge.css
 // inaipaka kwa muundo mpya. Ona kichwa cha faili hiyo.
-t5Head(t(nav_cashout), 'cash_out.php', $is_admin ?? false, [
+t5Head(t('nav_cashout'), 'cash_out.php', $is_admin ?? false, [
     'css' => ['assets/tech5g-bridge.css'],
 ]);
 ?>

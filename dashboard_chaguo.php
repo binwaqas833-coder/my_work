@@ -166,7 +166,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <td>
                         <strong style="color:var(--blue-600);"><?php echo htmlspecialchars($row['username']); ?></strong>
                         <?php if($is_me): ?>
-                        <span class="badge-admin" style="margin-left:6px;display:block;margin-top:4px;">Wewe</span>
+                        <span class="badge-me" style="margin-top:4px;">Wewe</span>
                         <?php endif; ?>
                     </td>
 
@@ -187,8 +187,9 @@ document.addEventListener('DOMContentLoaded', function() {
                             <input type="hidden" name="user_id"    value="<?php echo $row['id']; ?>">
                             <input type="hidden" name="router_id"  value="<?php echo (int)$mt['router_id']; ?>">
                             <input type="hidden" name="mteja_name" value="<?php echo htmlspecialchars($row['username']); ?>">
-                            <div style="font-size:11px;color:var(--blue-600);margin-bottom:2px;">
-                                #<?php echo (int)$mt['router_id']; ?> &middot; <?php echo htmlspecialchars($mt['router_label']); ?>
+                            <div class="mini-head">
+                                <span class="rtr-chip">#<?php echo (int)$mt['router_id']; ?></span>
+                                <span class="rtr-name"><?php echo htmlspecialchars($mt['router_label']); ?></span>
                             </div>
                             <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router"
                                    value="<?php echo htmlspecialchars($mt['mikrotik_ip']); ?>" required>
@@ -203,11 +204,14 @@ document.addEventListener('DOMContentLoaded', function() {
                         </form>
                         <?php endforeach; ?>
 
-                        <?php /* Fomu ya kuongeza router MPYA (haina router_id) */ ?>
+                        <?php /* Fomu ya kuongeza router MPYA (haina router_id).
+                                 Imekunjwa: haihitajiki mara nyingi, na ikiwa wazi
+                                 kwa kila mteja ilifanya jedwali lisisomeke. */ ?>
+                        <details class="rtr-add">
+                        <summary><i class="fa-solid fa-plus"></i> Router mpya</summary>
                         <form action="save_mikrotik.php" method="POST" class="mini-form">
                             <input type="hidden" name="user_id"    value="<?php echo $row['id']; ?>">
                             <input type="hidden" name="mteja_name" value="<?php echo htmlspecialchars($row['username']); ?>">
-                            <div style="font-size:11px;color:var(--blue-600);margin-bottom:2px;">+ Router mpya</div>
                             <input type="text"     name="mikrotik_ip" class="mini-input" placeholder="IP ya Router" required>
                             <input type="text"     name="api_user"    class="mini-input" placeholder="API User" required>
                             <input type="password" name="api_pass"    class="mini-input" placeholder="API Pass"
@@ -216,6 +220,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <i class="fa-solid fa-plus"></i> Ongeza
                             </button>
                         </form>
+                        </details>
                     </td>
 
                     <!-- Ongeza Station -->

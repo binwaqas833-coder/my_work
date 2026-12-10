@@ -249,7 +249,7 @@ t5Head(t('nav_dashibodi'), 'user_dashboard.php', $is_admin, [
     'vitendo' => $vitendo,
     // Sehemu tatu bado zina markup ya zamani - CSS yao imefungwa
     // chini ya .t5-legacy. Ondoa mstari huu zikihama zote.
-    'css' => ['assets/legacy-dashboard.css'],
+    'css' => ['assets/legacy-dashboard.css', 'assets/tech5g-bridge.css'],
 ]);
 
 if (($subscription_info['status'] ?? '') === 'grace') {
