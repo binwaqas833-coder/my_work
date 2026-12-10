@@ -326,7 +326,7 @@ $plans_result = mysqli_query($conn, "SELECT * FROM subscription_plans ORDER BY p
 // Mwonekano: mpangilio wa pamoja (assets/tech5g.css).
 // Markup ya ndani imebaki ILE ILE - assets/tech5g-bridge.css
 // inaipaka kwa muundo mpya. Ona kichwa cha faili hiyo.
-t5Head(t(nav_resellers), 'admin.php', true, [
+t5Head(t('nav_resellers'), 'admin.php', true, [
     'css' => ['assets/tech5g-bridge.css'],
 ]);
 ?>
