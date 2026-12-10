@@ -61,15 +61,15 @@ if ($missing) {
     echo '<!DOCTYPE html><html lang="sw"><meta charset="utf-8">'
        . '<title>Recovery - migration inahitajika</title>'
        . '<body style="font-family:system-ui;max-width:680px;margin:60px auto;padding:0 20px;'
-       . 'background:var(--ink-50);color:var(--ink-700);line-height:1.7">'
+       . 'background:var(--ink-50, #F6F8FB);color:var(--ink-700, #3A4552);line-height:1.7">'
        . '<h1 style="font-size:20px">Migration bado haijakimbia</h1>'
-       . '<p>Jedwali hizi hazipo: <code style="color:var(--warn-ink)">'
+       . '<p>Jedwali hizi hazipo: <code style="color:var(--warn-ink, #8A3F07)">'
        . htmlspecialchars(implode(', ', $missing)) . '</code></p>'
        . '<p>Tumia hizi kwa mpangilio huu:</p>'
-       . '<pre style="background:var(--ink-100);padding:14px;border-radius:8px;overflow:auto">'
+       . '<pre style="background:var(--ink-100, #EDF1F7);padding:14px;border-radius:8px;overflow:auto">'
        . "migrations/2026-10-29_reseller_recovery_claims.sql\n"
        . "migrations/2026-10-30_recovery_waivers.sql</pre>"
-       . '<p style="color:var(--ink-500);font-size:13px">Hakuna rekodi yoyote ya kifedha '
+       . '<p style="color:var(--ink-500, #616E80);font-size:13px">Hakuna rekodi yoyote ya kifedha '
        . 'iliyoguswa. Ukurasa huu hauwezi kufanya kazi bila jedwali zote nne.</p>'
        . '</body></html>';
     exit;
