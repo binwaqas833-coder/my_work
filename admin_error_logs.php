@@ -172,9 +172,8 @@ t5Head(t('nav_kumbukumbu'), 'admin_error_logs.php', true, [
     </div>
 </div>
 
-<footer class="footer">
-    &copy; <?php echo date('Y'); ?> Tech 5G Wi-Fi System. Haki zote zimehifadhiwa.
-</footer>
+<!-- Footer ya zamani imeondolewa: t5Foot() ndiyo inayotoa footer moja,
+     iliyotafsiriwa (te('haki_zote')). Mbili zilikuwa zinaonekana. -->
 
 <script>
 function thibitishaLogout() {

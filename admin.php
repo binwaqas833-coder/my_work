@@ -615,7 +615,8 @@ t5Head(t('nav_resellers'), 'admin.php', true, [
 
 </div>
 
-<footer class="footer">© <?php echo date('Y'); ?> Tech 5G Wi-Fi System &nbsp;·&nbsp; Haki zote zimehifadhiwa</footer>
+<!-- Footer ya zamani imeondolewa: t5Foot() ndiyo inayotoa footer moja,
+     iliyotafsiriwa (te('haki_zote')). Mbili zilikuwa zinaonekana. -->
 
 <!-- ═══ MODAL: HARIRI PLAN ═══ -->
 <div class="modal-overlay" id="planModal">

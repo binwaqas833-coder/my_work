@@ -195,7 +195,8 @@ t5Head('MikroTik setup', 'my_mikrotiks.php', $is_admin ?? false, [
 </div>
 <?php endif; ?>
 
-<footer class="footer">© <?php echo date('Y'); ?> Tech 5G Wi-Fi Billing System &nbsp;·&nbsp; Haki zote zimehifadhiwa</footer>
+<!-- Footer ya zamani imeondolewa: t5Foot() ndiyo inayotoa footer moja,
+     iliyotafsiriwa (te('haki_zote')). Mbili zilikuwa zinaonekana. -->
 
 </div>
 

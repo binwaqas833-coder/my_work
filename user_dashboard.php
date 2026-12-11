@@ -1314,7 +1314,11 @@ if (($subscription_info['status'] ?? '') === 'grace') {
         <?php endif; ?>
 
         </div><!-- END .t5-remap -->
-    <!-- (kifuniko cha legacy kimeondolewa) --><!-- END #mipangilio -->
+    </div><!-- END #mipangilio - KUFUNGA HALISI.
+         Sehemu hii ilikuwa inafungwa na tagi ya kufunga iliyokaa CHINI ya
+         modals zote, hivyo modals 7 zilikuwa NDANI yake. Sehemu isiyo hai ni
+         display:none (.t5-tab[hidden]), kwa hiyo modal yoyote iliyofunguliwa
+         haikuonekana kamwe na kitufe kilionekana "hakifanyi kazi". -->
 
 
 
@@ -1592,7 +1596,7 @@ if (($subscription_info['status'] ?? '') === 'grace') {
 <!-- Print Area -->
 <div id="vmPrintArea" style="display:none;"></div>
 
-</div>
+<!-- Tagi ya kufunga yatima imeondolewa: #mipangilio inafungwa juu, kabla ya modals. -->
 
 <?php
 ob_start();

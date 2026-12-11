@@ -510,9 +510,8 @@ add chain=input in-interface=wg-tech5g action=accept comment="Tech5G VPN trusted
     </div>
 </div>
 
-<footer class="footer">
-    &copy; <?php echo date('Y'); ?> Tech 5G Wi-Fi System. Haki zote zimehifadhiwa.
-</footer>
+<!-- Footer ya zamani imeondolewa: t5Foot() ndiyo inayotoa footer moja,
+     iliyotafsiriwa (te('haki_zote')). Mbili zilikuwa zinaonekana. -->
 
 <script>
 function thibitishaLogout() {

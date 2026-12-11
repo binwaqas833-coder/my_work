@@ -286,7 +286,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </div>
 
-<footer class="footer">© <?php echo date('Y'); ?> Bin Waqas Wi-Fi System &nbsp;·&nbsp; Haki zote zimehifadhiwa</footer>
+<!-- Footer ya zamani imeondolewa: t5Foot() ndiyo inayotoa footer moja,
+     iliyotafsiriwa (te('haki_zote')). Mbili zilikuwa zinaonekana. -->
 
 <!-- ═══ MODAL: ONGEZA STATION ═══ -->
 <div class="modal-overlay" id="stationModal">
