@@ -152,6 +152,7 @@ return [
     'vocha_hazijapanda'   => '{n} not uploaded',
     'vocha_mfumo'         => 'Voucher system',
     'vocha_tengeneza'     => 'Generate vouchers',
+    'vocha_bure'          => 'Give a free voucher',
     'vocha_chapisha'      => 'Print selected',
     'vocha_futa_zilizo'   => 'Delete selected',
     'vocha_hakuna'        => 'No vouchers yet',

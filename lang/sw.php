@@ -152,6 +152,7 @@ return [
     'vocha_hazijapanda'   => '{n} hazijapanda',
     'vocha_mfumo'         => 'Vocha mfumo',
     'vocha_tengeneza'     => 'Tengeneza vocha',
+    'vocha_bure'          => 'Gawa vocha ya bure',
     'vocha_chapisha'      => 'Chapisha zilizochaguliwa',
     'vocha_futa_zilizo'   => 'Futa zilizochaguliwa',
     'vocha_hakuna'        => 'Hakuna vocha bado',

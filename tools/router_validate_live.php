@@ -26,6 +26,7 @@ require_once '/var/www/tech5g/app/router_safety.php';
 require_once '/var/www/tech5g/app/ppp_helper.php';
 
 $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+t5WekaSaaZaMysql($conn);   // saa za Tanzania kwa cron pia
 $hai  = explode(',', $argv[1] ?? '');
 
 $rs = $conn->query("SELECT router_id, router_label, mikrotik_ip, api_port, api_user, api_pass

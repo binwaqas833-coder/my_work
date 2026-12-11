@@ -35,6 +35,52 @@ if (is_readable($__secrets_local)) {
 }
 unset($__secrets_local);
 
+// ── SAA ZA TANZANIA ──
+// Seva iko UTC (timedatectl: Etc/UTC) na php.ini ya FPM haikuweka
+// date.timezone kabisa. MySQL nayo ilikuwa time_zone=SYSTEM = UTC.
+// Matokeo: KILA muhuri wa saa ulikuwa nyuma kwa saa 3 kuliko saa halisi
+// za Dar es Salaam, na "leo" kwenye ripoti ilikuwa inaanza saa 3 usiku
+// badala ya saa 6 usiku (CURDATE() ya UTC).
+//
+// EAT HAINA daylight saving - offset ni +03:00 mwaka mzima, hivyo
+// '+03:00' na 'Africa/Dar_es_Salaam' hazitofautiani kamwe.
+//
+// MUHIMU: PHP pekee HAITOSHI. Nusu ya mfumo unatumia NOW()/CURDATE()
+// za MySQL, ambazo hazijui chochote kuhusu timezone ya PHP. Lazima
+// pande ZOTE MBILI ziwekwe, vinginevyo saa mbili tofauti zingelinganishwa
+// (mfano expiry_date ya PHP dhidi ya NOW() ya MySQL).
+define('APP_TIMEZONE', getenv('APP_TIMEZONE') ?: 'Africa/Dar_es_Salaam');
+define('APP_TIMEZONE_OFFSET', getenv('APP_TIMEZONE_OFFSET') ?: '+03:00');
+date_default_timezone_set(APP_TIMEZONE);
+
+/**
+ * Weka timezone ya MySQL kwa muunganisho huu.
+ *
+ * Inaitwa mara tu baada ya kila mysqli kuundwa (login_signup.php na
+ * kila script ya cron). Tunatumia offset '+03:00' na SIYO jina
+ * 'Africa/Dar_es_Salaam': majina yanahitaji majedwali ya
+ * mysql.time_zone_name ambayo HAYAJAPAKIWA kwenye seva hii, na
+ * yangeshindwa kimyakimya yakiachwa hivyo.
+ *
+ * Ikishindikana hatuzimi ukurasa - tunarekodi tu. Ukurasa unaofanya
+ * kazi kwa saa isiyo sahihi ni bora kuliko ukurasa usiofunguka.
+ */
+function t5WekaSaaZaMysql($conn): bool
+{
+    if (!($conn instanceof mysqli)) return false;
+    try {
+        $tz = APP_TIMEZONE_OFFSET;
+        $st = $conn->prepare("SET time_zone = ?");
+        $st->bind_param('s', $tz);
+        $ok = $st->execute();
+        $st->close();
+        return (bool) $ok;
+    } catch (Throwable $e) {
+        error_log('t5WekaSaaZaMysql: ' . $e->getMessage());
+        return false;
+    }
+}
+
 // ── Mazingira: 'development' (PC yako) au 'production' (VPS ya online) ──
 // Badilisha kuwa 'production' pindi utakapoiweka online (au weka env APP_ENV).
 define('APP_ENV', getenv('APP_ENV') ?: 'development');

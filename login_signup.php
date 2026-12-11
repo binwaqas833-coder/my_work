@@ -29,4 +29,10 @@ if (!$conn) {
         ? 'Samahani, tatizo la muunganisho la muda. Tafadhali jaribu tena baadaye.'
         : ('Connection failed: ' . $db_error));
 }
+
+// Muunganisho umefanikiwa: weka saa za Tanzania kwa session hii ya MySQL.
+// Bila hii NOW()/CURDATE() zingebaki UTC wakati PHP iko EAT, na saa mbili
+// tofauti zingekuwa zinalinganishwa.
+t5WekaSaaZaMysql($conn);
+
 // Hakuna PHP closing tag mwishoni — kuepuka trailing whitespace inayovunja header()/redirect.

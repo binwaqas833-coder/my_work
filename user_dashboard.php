@@ -542,6 +542,13 @@ if (($subscription_info['status'] ?? '') === 'grace') {
                 <div class="t5-row t5-wrap">
                     <button class="t5-btn t5-btn-primary t5-btn-sm" onclick="vmFunguaGenModal()">
                         <i class="fa-solid fa-plus"></i> <?= te('vocha_tengeneza') ?></button>
+                    <!-- Kitufe hiki HAKIKUWEPO KABISA. Modal #vochaModal,
+                         tengenezaVochaBure() na mode=free kwenye
+                         generate_vouchers.php vyote vilikuwepo tangu mwanzo,
+                         lakini hakuna kilichokuwa kinaifungua - kipengele
+                         kilikuwa hakifikiki kwa njia yoyote. -->
+                    <button class="t5-btn t5-btn-sm" onclick="funguaModal('vochaModal')">
+                        <i class="fa-solid fa-gift"></i> <?= te('vocha_bure') ?></button>
                     <button class="t5-btn t5-btn-sm" onclick="vmPrintSelected()">
                         <i class="fa-solid fa-print"></i> <?= te('vocha_chapisha') ?></button>
                     <button class="t5-btn t5-btn-danger t5-btn-sm" id="vm-futa-btn" hidden

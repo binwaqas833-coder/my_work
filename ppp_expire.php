@@ -74,6 +74,7 @@ function pppLog(string $ujumbe): void
 }
 
 $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+t5WekaSaaZaMysql($conn);   // saa za Tanzania kwa cron pia
 if ($conn->connect_error) {
     pppLog('DATABASE HAIPATIKANI: ' . $conn->connect_error);
     exit(1);

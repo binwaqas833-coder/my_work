@@ -46,6 +46,7 @@ require_once $app . '/config.php';
 require_once $app . '/sms_helper.php';
 
 $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+t5WekaSaaZaMysql($conn);   // saa za Tanzania kwa cron pia
 if ($conn->connect_error) {
     exit("DB: " . $conn->connect_error . "\n");
 }
